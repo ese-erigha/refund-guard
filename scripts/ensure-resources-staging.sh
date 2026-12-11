@@ -7,7 +7,7 @@ EVENTS=refund-guard-staging-events
 GATEWAY=refund-guard-staging-ai-gateway
 
 queue_exists() {
-  cf queues list | jq -e --arg name "$1" '.[] | select(.queue_name == $name)' >/dev/null
+  cf queues list -q | jq -e --arg name "$1" '.[] | select(.queue_name == $name)' >/dev/null
 }
 
 if queue_exists "$DLQ"; then
@@ -24,14 +24,10 @@ else
   echo "Created queue $EVENTS."
 fi
 
-if cf ai-gateway gateways get "$GATEWAY" >/dev/null 2>&1; then
+gateway=$(cf ai-gateway gateways get "$GATEWAY" 2>&1 || true)
+if ! printf '%s' "$gateway" | grep -q 'APIError'; then
   echo "AI Gateway $GATEWAY exists."
-else
-  errors=$(cf ai-gateway gateways get "$GATEWAY" 2>&1 || true)
-  if ! printf '%s' "$errors" | grep -q '404 Not Found'; then
-    printf '%s\n' "$errors" >&2
-    exit 1
-  fi
+elif printf '%s' "$gateway" | grep -q '404 Not Found'; then
   cf ai-gateway gateways create \
     --id "$GATEWAY" \
     --authentication \
@@ -41,4 +37,10 @@ else
     --rate-limiting-interval 0 \
     --rate-limiting-limit 0
   echo "Created AI Gateway $GATEWAY."
+elif printf '%s' "$gateway" | grep -q '403 Forbidden'; then
+  echo "The CI token cannot read AI Gateway. $GATEWAY already exists, so this deploy continues."
+  echo "Add AI Gateway Edit to the CI token before a later deploy creates a missing gateway."
+else
+  printf '%s\n' "$gateway" >&2
+  exit 1
 fi
