@@ -264,7 +264,7 @@ These are targets for the live demo. Workers traces measure them.
 ### 7.5 Recovery
 
 - A lost alarm cannot strand a run. A sweeper restarts runs that have not changed for 5 minutes.
-- The control database can restore to any point in the last 30 days with D1 Time Travel.
+- The engine database can restore to any point in the last 30 days with D1 Time Travel.
 
 ## 8. Success metrics
 

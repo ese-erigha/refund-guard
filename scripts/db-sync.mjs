@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
 const migrationsDir = join(root, 'infra/migrations')
-const folders = ['commerce', 'control']
+const folders = ['commerce', 'engine']
 
 for (const folder of folders) {
   checkFolder(join(migrationsDir, folder), folder)

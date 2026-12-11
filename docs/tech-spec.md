@@ -14,7 +14,7 @@ When this file and the architecture disagree, fix one of them in the same pull r
 - **Runtime.** Cloudflare Workers, Durable Objects with SQLite storage, D1, Queues, AI Gateway.
 - **HTTP.** Hono.
 - **Validation.** Zod 4.5 or later. Earlier Zod versions use much more memory per schema, and a Worker isolate has 128 MB.
-- **D1 access.** Drizzle for the control database and the commerce database. Raw `sql.exec` inside the Durable Object.
+- **D1 access.** Drizzle for the engine database and the commerce database. Raw `sql.exec` inside the Durable Object.
 - **Screens.** React and Vite in `apps/web`, served by its own Worker as static assets. Vite dev answers `/api/v1` from fixtures.
 - **API.** `apps/api` is its own Worker. It serves no screens.
 - **Workspace.** pnpm and Turborepo, copied from https://github.com/ese-erigha/cloudflare-app in stage 3 of [delivery.md](delivery.md). Never npm or yarn. Do not add a second workspace by hand.
@@ -74,9 +74,9 @@ refund-guard/
       src/run-eval.ts
   packages/
     domain/                       closed sets, constants, schemas, policy engine
-    db/                           Drizzle tables and repositories for the control database
+    db/                           Drizzle tables and repositories for the engine database
   infra/
-    migrations/control/           SQL for refund-guard-staging-db
+    migrations/engine/            SQL for the engine database refund-guard-staging-db
     migrations/commerce/          SQL for refund-guard-staging-commerce-db
   docs/
 ```
@@ -151,7 +151,7 @@ Timestamps are integers in epoch milliseconds. The caller sets them. No SQL defa
 
 ## 4. Data schemas
 
-### 4.1 Control database: `refund-guard-staging-db`
+### 4.1 Engine database: `refund-guard-staging-db`
 
 ```sql
 CREATE TABLE tenant (
@@ -856,7 +856,7 @@ The rate-limit bindings are approximate and count per location. They stop bursts
 One environment, `staging`. It hosts the public demo.
 
 - Workers: `refund-guard-staging-api`, `refund-guard-staging-web`, `refund-guard-staging-commerce`.
-- D1: `refund-guard-staging-db` (`4e4372af-f7a6-42f0-9e24-45d11536afed`), `refund-guard-staging-commerce-db` (`46ac473c-a1ea-468a-a421-8513767c0b1f`). Both exist. Do not create them again.
+- D1 engine database: `refund-guard-staging-db` (`4e4372af-f7a6-42f0-9e24-45d11536afed`). D1 shop database: `refund-guard-staging-commerce-db` (`46ac473c-a1ea-468a-a421-8513767c0b1f`). Both exist. Do not create them again.
 - Queues: `refund-guard-staging-events`, `refund-guard-staging-events-dlq`. `scripts/ensure-resources-staging.sh` creates a missing queue on the stage 10 deploy. It matches `queue_name` from `cf queues list`. It creates the dead-letter queue first.
 - AI Gateway: `refund-guard-staging-ai-gateway`, with authentication on. It already exists. The stage 11 script leaves it in place. When `cf ai-gateway gateways get` returns `404 Not Found`, the script creates it. Logs stay on. The cache and the gateway rate limit stay off.
 - Turnstile widget: one, for the web hostname.
@@ -998,7 +998,7 @@ Four GitHub workflows. The two deploy workflows stay apart, so a screen change d
 
 - `ci.yml`, on every pull request. `pnpm install --frozen-lockfile`, then `pnpm turbo run lint typecheck test build`.
 - `deploy-api.yml`. A push to `develop` that changes `apps/api`, `apps/commerce`, `packages`, `infra`, the lockfile, or itself.
-  - Order: apply control migrations, apply commerce migrations, deploy the commerce Worker, run `scripts/ensure-resources-staging.sh`, deploy the API Worker. The API Worker binds to the commerce Worker, so commerce deploys first.
+  - Order: apply engine migrations, apply commerce migrations, deploy the commerce Worker, run `scripts/ensure-resources-staging.sh`, deploy the API Worker. The API Worker binds to the commerce Worker, so commerce deploys first.
   - The script creates a missing queue or the gateway. An existing resource stays as it is. A `cf` failure other than a missing resource stops the script.
   - Each deploy passes `--message <sha>`.
 - `deploy-web.yml`. A push to `develop` that changes `apps/web`, `packages/domain`, the lockfile, or itself. It builds and deploys the web Worker only.
@@ -1020,7 +1020,7 @@ The CI token has Workers Scripts Edit, D1 Edit, Queues Edit, and Account Setting
 - **A script gets error 1010.** Browser Integrity Check on `workers.dev` blocked its user agent. The request never reached the Worker, so Worker logs show nothing. Send a descriptive `User-Agent`, such as `refund-guard-smoke/1.0`.
 - **Demo abuse.** Lower the sandbox limits or the demo budget, then deploy.
 - **Bad release.** Roll back to the previous Worker version. A rollback does not undo a migration, so migrations stay backward compatible.
-- **Data loss in the control database.** Restore with D1 Time Travel. It covers the last 30 days. Sandboxes live for 24 hours, so a restore to any recent point is enough.
+- **Data loss in the engine database.** Restore with D1 Time Travel. It covers the last 30 days. Sandboxes live for 24 hours, so a restore to any recent point is enough.
 
 ## 16. Items to verify before the build
 

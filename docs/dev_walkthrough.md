@@ -11,7 +11,7 @@ Sandbox creation does this once, before any complaint.
 3. A parser pulls out the dollar limit, the delivery window, the evidence rules, and the page of each clause.
 4. The result is kept only when it matches the known demo policy. A missing or contradictory sentence is stored as `needs_review`, with no guessed number. Complaints in that sandbox wait for a person.
 
-The PDF and the extracted policy sit in the control database, one row per sandbox, in `policy_document`. A complaint copies that policy onto the case. Later edits to the file do not change a case that already started.
+The PDF and the extracted policy sit in the engine database, one row per sandbox, in `policy_document`. A complaint copies that policy onto the case. Later edits to the file do not change a case that already started.
 
 The demo parser is code, so tests do not need a model. A live model may propose the same fields. Its proposal is accepted only when it matches the code parser.
 

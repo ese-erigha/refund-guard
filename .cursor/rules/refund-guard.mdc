@@ -31,9 +31,11 @@ RefundGuard runs one dispute at a time for a sandbox shop. The model proposes. C
 
 Money is an integer in minor units. Timestamps are integers in epoch milliseconds. The caller sets `updated_at`. The SQL sets no default. Do not store those times as text.
 
-`packages/db` holds the Drizzle tables and the repositories for the control database. One repository class serves one table. A method names one action. Do not pass a whole row into one update. The commerce Worker keeps its own repositories.
+`packages/db` holds the Drizzle tables and the repositories for the engine database. One repository class serves one table. A method names one action. Do not pass a whole row into one update. The commerce Worker keeps its own repositories.
 
-`infra/migrations/control` and `infra/migrations/commerce` hold the SQL files. `pnpm db:sync` checks that each journal lists its files. It changes nothing when the journal is already in sync.
+`infra/migrations/engine` holds the sandboxes, the policy document, and the dispute index. `infra/migrations/commerce` holds the shop. `pnpm db:sync` checks that each journal lists its files. It changes nothing when the journal is already in sync.
+
+Name a folder, a database, and a binding for what it stores. Do not use `control`, `data`, `common`, `manager`, or `helper` as a name.
 
 ## Web
 

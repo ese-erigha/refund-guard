@@ -61,8 +61,8 @@ One environment, staging. Each resource name is `refund-guard-staging-<role>`.
 
 **Done.** Both databases exist. Do not create them again. A D1 binding needs the database id, and CI cannot commit that id.
 
-- `refund-guard-staging-db`: `4e4372af-f7a6-42f0-9e24-45d11536afed`. Stage 7 writes this id into the API Worker config.
-- `refund-guard-staging-commerce-db`: `46ac473c-a1ea-468a-a421-8513767c0b1f`. Stage 6 writes this id into the commerce Worker config.
+- Engine database `refund-guard-staging-db`: `4e4372af-f7a6-42f0-9e24-45d11536afed`. It holds sandboxes, the policy document, and the dispute index. Stage 7 writes this id into the API Worker config. The migration folder is `infra/migrations/engine`.
+- Shop database `refund-guard-staging-commerce-db`: `46ac473c-a1ea-468a-a421-8513767c0b1f`. Stage 6 writes this id into the commerce Worker config. The migration folder is `infra/migrations/commerce`.
 
 The two queues are not created here. Stage 10 creates a missing queue. The gateway `refund-guard-staging-ai-gateway` already exists. Stage 11 leaves it in place and creates it only when `cf` reports `404 Not Found`. `.env.var` holds `AI_GATEWAY_TOKEN` and `OPENROUTER_API_KEY`. Stage 11 sets those two secrets on the API Worker. Do not commit `.env.var`.
 
@@ -99,7 +99,7 @@ Do not rebuild the workspace by hand. Copy https://github.com/ese-erigha/cloudfl
 ### Stage 6. Mock commerce service (F-7, F-8)
 
 - **Build**
-  - Commerce migrations in `infra/migrations/commerce`, with the box of each order line. The template script reads one folder, `infra/migrations`. Teach `db-sync` to check `infra/migrations/commerce` and, from stage 7, `infra/migrations/control`.
+  - Commerce migrations in `infra/migrations/commerce`, with the box of each order line. The template script reads one folder, `infra/migrations`. Teach `db-sync` to check `infra/migrations/commerce` and, from stage 7, `infra/migrations/engine`.
   - `apps/commerce`: `CommerceService`, the repositories, the 20 seeded scenarios, the fault rules, and the idempotent mutations
   - Extend the template `deploy-api.yml` so it applies the commerce migrations and deploys the commerce Worker before the API Worker.
   - Write the commerce database id from stage 2 into the commerce Worker config. Do not create the database.
@@ -113,10 +113,10 @@ Do not rebuild the workspace by hand. Copy https://github.com/ese-erigha/cloudfl
 The web shell is W1 in [delivery-web.md](delivery-web.md). Do not build screens in this stage. `deploy-web.yml` already came from the template.
 
 - **Build**
-  - Control migrations in `infra/migrations/control` for `tenant`, `dispute_index`, and `policy_document`. `db-sync` checks this folder too.
+  - Engine migrations in `infra/migrations/engine` for `tenant`, `dispute_index`, and `policy_document`. `db-sync` checks this folder too.
   - Extend the template API. Keep `GET /health` and the error body. Add CORS for the web origin and `POST /api/v1/sandboxes` with `X-Eval-Token`. Sandbox creation renders the policy PDF, extracts it, stores the confirmed policy, and seeds the 20 scenarios through `CommerceService`.
-  - Extend `deploy-api.yml` so it applies the control migrations, then deploys the API Worker after the commerce Worker.
-  - Write the control database id from stage 2 into the API Worker config. Do not create the database.
+  - Extend `deploy-api.yml` so it applies the engine migrations, then deploys the API Worker after the commerce Worker.
+  - Write the engine database id from stage 2 into the API Worker config. Do not create the database.
 - **Local check:** the checks of F-9.
 - **You, after the develop push:** generate `SESSION_SIGNING_KEY` and `EVAL_TOKEN` when you do not hold them yet. Each value is 32 random bytes. Set both on the API Worker. Keep them in a password manager. Do not commit them. `EVAL_TOKEN` becomes a GitHub Actions secret in stage 21.
 - **Staging check:** the staging web address shows the API health result. A curl with `X-Eval-Token` creates a sandbox and returns a token.

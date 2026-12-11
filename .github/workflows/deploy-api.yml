@@ -42,11 +42,11 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: pnpm exec cf d1 migrations apply 46ac473c-a1ea-468a-a421-8513767c0b1f --dir infra/migrations/commerce
-      - name: Apply the control migrations
+      - name: Apply the engine migrations
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: pnpm exec cf d1 migrations apply 4e4372af-f7a6-42f0-9e24-45d11536afed --dir infra/migrations/control
+        run: pnpm exec cf d1 migrations apply 4e4372af-f7a6-42f0-9e24-45d11536afed --dir infra/migrations/engine
       - run: pnpm turbo run build --filter=api...
       - name: Deploy the API Worker
         working-directory: apps/api

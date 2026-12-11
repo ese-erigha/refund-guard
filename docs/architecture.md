@@ -14,7 +14,7 @@ RefundGuard runs on Cloudflare. Every component is a Worker, a Durable Object, o
 - **Web Worker.** It serves the console and the demo screens as static assets. The browser calls the API Worker from this origin. It holds no business rules and no data.
 - **`DisputeRun` Durable Object.** One object per dispute. It owns the state machine, the step log, and the outbox for that dispute. It drives itself with alarms.
 - **Commerce Worker.** The mock downstream system. It owns orders, shipments, risk profiles, the refund ledger, and the replacement records. Only a service binding reaches it.
-- **Control database.** One D1 database. It holds the sandboxes and the dispute index.
+- **Engine database.** One D1 database. It holds the sandboxes, the policy document, and the dispute index.
 - **Events queue.** It carries state events from each `DisputeRun` to the dispute index.
 - **AI Gateway.** Every model call goes through it.
 - **`SpendGuard` Durable Object.** It enforces the shared daily demo budget and the run cap of each sandbox.
@@ -101,7 +101,7 @@ The object name is `{tenantId}:{disputeId}`. The same dispute always reaches the
 - It enforces idempotency on `executeRefund` and `createReplacement`. The key table and the ledger row commit in one D1 batch.
 - It applies fault rules from `chaos_rule`. The demo needs them, so they stay on.
 
-### 4.5 Control database
+### 4.5 Engine database
 
 - D1 database `refund-guard-staging-db`.
 - `tenant` holds each sandbox and its expiry.
@@ -137,7 +137,7 @@ Each fact has one owner.
 
 - Run status, the trace, and the pending action belong to `DisputeRun`.
 - Orders, shipments, risk profiles, the ledger, replacements, and idempotency records belong to the commerce database.
-- Sandboxes belong to the control database.
+- Sandboxes belong to the engine database.
 - `dispute_index` is a projection. It belongs to the projector.
 
 ### 5.1 Transactional outbox
