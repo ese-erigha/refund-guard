@@ -1,0 +1,38 @@
+name: Deploy Web
+
+on:
+  push:
+    branches:
+      - develop
+    paths:
+      - 'apps/web/**'
+      - 'packages/domain/**'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'package.json'
+      - 'turbo.json'
+      - '.github/workflows/deploy-web.yml'
+  workflow_dispatch:
+
+env:
+  CF_SEND_TELEMETRY: "false"
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    name: Deploy the web Worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm turbo run build --filter=web...
+      - name: Deploy
+        working-directory: apps/web
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: pnpm exec cf deploy --force --message "${{ github.sha }}"

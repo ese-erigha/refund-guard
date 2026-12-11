@@ -1,14 +1,14 @@
 # Web delivery
 
-This file is the build order for `apps/web` only. A second agent can follow it while the API agent follows [delivery.md](delivery.md).
+This file is the build order for `apps/web` only. A second agent follows it after stage 3 of [delivery.md](delivery.md). That stage creates the workspace, including `apps/web`.
 
-The screen does not wait on the API. Vite dev answers `/api/v1` from fixtures. Production calls the API origin from the public config. The response shapes are in [tech-spec.md](tech-spec.md), section 7. The visit those screens must match is in [user_walkthrough.md](user_walkthrough.md).
+The screen does not wait on a deployed API. Vite dev answers `/api/v1` from fixtures. Production calls the API origin from the public config. The response shapes are in [tech-spec.md](tech-spec.md), section 7. The visit those screens must match is in [user_walkthrough.md](user_walkthrough.md).
 
-Do not edit `apps/api`, `apps/commerce`, or `packages/db`. One file calls `fetch`: `apps/web/src/services/api/http-client.ts`.
+Do not start before `apps/web` exists. Do not edit `apps/api`, `apps/commerce`, or `packages/db`. One file calls `fetch`: `apps/web/src/services/api/http-client.ts`.
 
 ## 1. How a web stage ships
 
-Each stage is one pull request. It may merge before the matching API stage. The local check is `pnpm turbo run lint typecheck test build` for `apps/web`.
+The stages are the screen order. They are not separate pull requests. The local check is `pnpm turbo run lint typecheck test build` for `apps/web`. The `develop` push is the one push in [delivery.md](delivery.md), section 1.
 
 A fixture is a recorded response, not a live case. The dispute fixture can advance one step every 2 seconds so the working stage is visible without a Durable Object.
 

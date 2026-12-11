@@ -66,7 +66,7 @@ These rules hold in every component.
    │                           │ replacement, idempotency_key, chaos_rule     │
    │                           └──────────────────────────────────────────────┘
    │
-   └── HTTPS ──> [ AI Gateway refund-guard-staging ] ──> model provider
+   └── HTTPS ──> [ AI Gateway refund-guard-staging-ai-gateway ] ──> model provider
 ```
 
 The web app and the API are separate Workers on separate origins. The browser sends no cookie to the API. It sends the sandbox token as a bearer token.
@@ -120,7 +120,7 @@ The object name is `{tenantId}:{disputeId}`. The same dispute always reaches the
 
 ### 4.8 AI Gateway
 
-- Gateway `refund-guard-staging` forwards to OpenRouter. The model is `anthropic/claude-haiku-5.5`. The gateway logs every request and routes to a fallback model when the first model fails.
+- Gateway `refund-guard-staging-ai-gateway` forwards to OpenRouter. The model is `anthropic/claude-haiku-5.5`. The gateway logs every request and routes to a fallback model when the first model fails.
 - The engine sends temperature 0 and a JSON schema for the output.
 - `MODEL_MODE` selects `live` or `scripted`. The scripted planner is deterministic code with the same interface. It makes no network call. CI, runtime tests, and the demo budget fallback use it.
 
@@ -129,7 +129,7 @@ The object name is `{tenantId}:{disputeId}`. The same dispute always reaches the
 - The object of each sandbox counts its runs against the run cap.
 - The `demo-global` object holds the shared daily model budget. `reserve()` checks it before a model call. `commit()` records the real cost after the call.
 - A Durable Object gives a strict count. The rate-limit binding counts per Cloudflare location and is approximate, so it cannot enforce a budget.
-- An evaluation sandbox skips both checks. The spend ceiling on the provider key limits its cost.
+- An evaluation sandbox skips both checks. The credit limit on the OpenRouter key limits its cost.
 
 ## 5. Data ownership and consistency
 

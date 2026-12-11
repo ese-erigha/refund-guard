@@ -6,18 +6,20 @@ This file is the build order. It breaks the work into small stages.
 - [architecture.md](architecture.md) owns the design.
 - [tech-spec.md](tech-spec.md) owns the schemas, the contracts, and the config.
 - [features.md](features.md) lists each feature and its checks. A stage here names the features it ships. It does not repeat their checks.
-- [delivery-web.md](delivery-web.md) is the screen build. A second agent can follow it in parallel. This file does not rebuild those screens.
+- [delivery-web.md](delivery-web.md) is the screen build. A second agent follows it after stage 3. This file does not rebuild those screens.
 
-## 1. How a stage ships
+## 1. How the build ships
 
-Ship one stage at a time. A stage starts only after the stage before it is done. Each code stage is one pull request to `develop`. A push to `develop` deploys staging. Do not skip a failing check.
+The stages below are the build order and the checks. They are not separate pull requests. One agent builds the backend in one pass, from stage 3 through stage 19. Each stage keeps its local check. The scripted tests ship with the code. Do not skip a failing check.
 
 A step marked **You** needs your Cloudflare or GitHub account. Every other step is code.
 
-Each code stage has two checks.
+- **Local check.** `pnpm turbo run lint typecheck test build` passes. Every feature check for the stages in the pass has a passing test.
+- **One push.** After that command passes, push `develop` once. A push to `develop` deploys staging. Do not push a stage on its own.
+- **Staging check.** The workflow is green, and the staging checks for the shipped stages pass. When one fails, fix it and push `develop` again.
+- **Evaluations.** Stages 20 and 21 start after a live staging run completes. The first good report becomes the baseline. A live failure is a prompt or a guard. It does not restart the backend.
 
-- **Local check.** `pnpm turbo run lint typecheck test build` passes, and every feature check of the stage has a passing test in the same pull request.
-- **Staging check.** After the merge, the workflow is green, and the staging check of the stage passes. When it fails, fix it in a new pull request before the next stage starts.
+The web agent starts after stage 3. That stage creates `apps/web`. The web agent does not need a deployed API. It uses fixtures. It edits `apps/web` only. The backend agent does not edit `apps/web` after the copy.
 
 The tools:
 
@@ -27,13 +29,14 @@ The tools:
 The workspace starts from the template at https://github.com/ese-erigha/cloudflare-app. Stage 3 copies it in. `ci.yml`, `deploy-api.yml`, and `deploy-web.yml` come with that copy. Later stages extend them.
 
 - Stage 6 extends `deploy-api.yml` so it also deploys `apps/commerce` and applies both migration folders.
+- Stage 10 adds `scripts/ensure-resources-staging.sh` and runs it from `deploy-api.yml` before the API deploy. Stage 11 adds the gateway to that script.
 - `eval.yml` arrives in stage 21.
 
 The screens themselves are in [delivery-web.md](delivery-web.md).
 
 One environment, staging. Each resource name is `refund-guard-staging-<role>`.
 
-## 2. Before the first pull request
+## 2. Before the build
 
 ### Stage 1. Account and access
 
@@ -48,27 +51,20 @@ One environment, staging. Each resource name is `refund-guard-staging-<role>`.
 2. **You:** read the `workers.dev` subdomain in the dashboard. Write down the two future addresses.
    - `https://refund-guard-staging-web.<subdomain>.workers.dev`
    - `https://refund-guard-staging-api.<subdomain>.workers.dev`
-3. **You:** create the CI token. Limit it to this account. Give it Workers Scripts Edit, D1 Edit, Queues Edit, and Account Settings Read. Set an end date.
-4. **You:** add the GitHub secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
-5. Leave `develop` until stage 3. That stage copies the template, and then you push `develop`.
+3. **Done.** The CI token exists. It is limited to this account. It has Workers Scripts Edit, D1 Edit, Queues Edit, and Account Settings Read. It has an end date. Stage 11 adds AI Gateway Edit.
+4. **Done.** GitHub holds `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+5. Leave `develop` unpushed until the local check in section 1 passes.
 
 **Done when** `cf auth whoami` names the account, and GitHub shows both secrets.
 
-### Stage 2. Resources that CI cannot create
+### Stage 2. D1 databases
 
-1. **You:** create both D1 databases. Keep each database id.
+**Done.** Both databases exist. Do not create them again. A D1 binding needs the database id, and CI cannot commit that id.
 
-   ```bash
-   cf d1 create --name refund-guard-staging-db
-   cf d1 create --name refund-guard-staging-commerce-db
-   ```
+- `refund-guard-staging-db`: `4e4372af-f7a6-42f0-9e24-45d11536afed`. Stage 7 writes this id into the API Worker config.
+- `refund-guard-staging-commerce-db`: `46ac473c-a1ea-468a-a421-8513767c0b1f`. Stage 6 writes this id into the commerce Worker config.
 
-2. **You:** create the events queue and its dead-letter queue: `refund-guard-staging-events` and `refund-guard-staging-events-dlq`.
-3. **You:** create the AI Gateway `refund-guard-staging` with authentication on. Keep the gateway token.
-4. **You:** create the model provider key. Set a spend ceiling on it in the provider account.
-5. **You:** generate `SESSION_SIGNING_KEY` and `EVAL_TOKEN`, 32 random bytes each. Keep all secrets in a password manager. Do not commit them.
-
-**Done when** `cf d1 list` shows both databases, the dashboard shows both queues and the gateway, and you hold every secret value.
+The two queues are not created here. Stage 10 creates a missing queue. The gateway `refund-guard-staging-ai-gateway` already exists. Stage 11 leaves it in place and creates it only when `cf` reports `404 Not Found`. `.env.var` holds `AI_GATEWAY_TOKEN` and `OPENROUTER_API_KEY`. Stage 11 sets those two secrets on the API Worker. Do not commit `.env.var`.
 
 ## 3. The workspace
 
@@ -83,8 +79,8 @@ Do not rebuild the workspace by hand. Copy https://github.com/ese-erigha/cloudfl
   - Set `WEB_ORIGIN` to the staging web address from stage 1.
   - Leave `packages/db` out. Leave the migration journal empty. Do not add a Durable Object or a queue in this stage.
 - **Local check:** `pnpm install` passes, and `pnpm turbo run lint typecheck test build` passes. `pnpm db:sync` changes no file.
-- **You, after the merge:** push `develop`.
-- **Staging check:** the pull request runs `ci.yml` green. The develop deploy reaches both Workers. `GET /health` on the API returns `{ "ok": true }`. The web home screen says the API is up.
+- **After this copy:** the web agent can start. Do not edit `apps/web` after the copy. Do not push `develop` in this stage.
+- **Staging check:** none in this stage. After the one push in section 1, `GET /health` on the API returns `{ "ok": true }`. The web home screen says the API is up.
 
 ## 4. Phase 1. Contracts and policy
 
@@ -106,6 +102,7 @@ Do not rebuild the workspace by hand. Copy https://github.com/ese-erigha/cloudfl
   - Commerce migrations in `infra/migrations/commerce`, with the box of each order line. The template script reads one folder, `infra/migrations`. Teach `db-sync` to check `infra/migrations/commerce` and, from stage 7, `infra/migrations/control`.
   - `apps/commerce`: `CommerceService`, the repositories, the 20 seeded scenarios, the fault rules, and the idempotent mutations
   - Extend the template `deploy-api.yml` so it applies the commerce migrations and deploys the commerce Worker before the API Worker.
+  - Write the commerce database id from stage 2 into the commerce Worker config. Do not create the database.
 - **Local check:** the checks of F-7 and F-8, as runtime tests.
 - **Staging check:** the commerce Worker deploys with no public route. The commerce database holds the tables.
 
@@ -119,8 +116,9 @@ The web shell is W1 in [delivery-web.md](delivery-web.md). Do not build screens 
   - Control migrations in `infra/migrations/control` for `tenant`, `dispute_index`, and `policy_document`. `db-sync` checks this folder too.
   - Extend the template API. Keep `GET /health` and the error body. Add CORS for the web origin and `POST /api/v1/sandboxes` with `X-Eval-Token`. Sandbox creation renders the policy PDF, extracts it, stores the confirmed policy, and seeds the 20 scenarios through `CommerceService`.
   - Extend `deploy-api.yml` so it applies the control migrations, then deploys the API Worker after the commerce Worker.
+  - Write the control database id from stage 2 into the API Worker config. Do not create the database.
 - **Local check:** the checks of F-9.
-- **You, after the merge:** set `SESSION_SIGNING_KEY` and `EVAL_TOKEN` on the API Worker.
+- **You, after the develop push:** generate `SESSION_SIGNING_KEY` and `EVAL_TOKEN` when you do not hold them yet. Each value is 32 random bytes. Set both on the API Worker. Keep them in a password manager. Do not commit them. `EVAL_TOKEN` becomes a GitHub Actions secret in stage 21.
 - **Staging check:** the staging web address shows the API health result. A curl with `X-Eval-Token` creates a sandbox and returns a token.
 
 ### Stage 8. Dispute runs with the scripted planner (F-10, F-11, F-12, F-14)
@@ -141,16 +139,36 @@ The web shell is W1 in [delivery-web.md](delivery-web.md). Do not build screens 
 
 ### Stage 10. Outbox and dispute list (F-15)
 
-- **Build:** the outbox table and flush, the events queue consumer, the version-guarded upsert, the stuck-run sweeper, and `GET /api/v1/disputes`.
+- **Build**
+  - The outbox table and flush, the events queue consumer, the version-guarded upsert, the stuck-run sweeper, and `GET /api/v1/disputes`.
+  - `scripts/ensure-resources-staging.sh`. It reads `cf queues list` and matches `queue_name`. When a name is missing, it runs `cf queues create --queue-name`. It creates `refund-guard-staging-events-dlq` first, then `refund-guard-staging-events`. An existing queue stays as it is. Do not use `cf queues get` with a name. That call returns 400 for a name, so it cannot mean "missing".
+  - A `cf` failure other than a missing name stops the script. The script does not hide that failure behind a create.
+  - Extend `deploy-api.yml` so it runs the script before the API deploy.
 - **Local check:** the checks of F-15.
-- **Staging check:** a completed run appears in `GET /api/v1/disputes` within 10 seconds.
+- **Staging check:** a completed run appears in `GET /api/v1/disputes` within 10 seconds. The dashboard shows both queues. A second deploy creates no queue.
 
 ### Stage 11. Live model (F-16)
 
-- **Build:** the live model client through AI Gateway, the prompt with its three answer kinds, and the token and cost record on each model step.
-- **You, before the merge:** set `MODEL_PROVIDER_API_KEY` and `AI_GATEWAY_TOKEN` on the API Worker.
+- **Build**
+  - The live model client through AI Gateway, the prompt with its three answer kinds, and the token and cost record on each model step.
+  - Extend `scripts/ensure-resources-staging.sh`. The gateway `refund-guard-staging-ai-gateway` already exists. The script calls `cf ai-gateway gateways get refund-guard-staging-ai-gateway`. On `404 Not Found`, it creates the gateway with the command below. An existing gateway stays as it is. Any other failure stops the script. Logs stay on. The cache and the gateway rate limit stay off. A new gateway requires authentication, and the script does not turn it off.
+
+    ```bash
+    cf ai-gateway gateways create \
+      --id refund-guard-staging-ai-gateway \
+      --authentication \
+      --collect-logs true \
+      --cache-ttl 0 \
+      --cache-invalidate-on-update false \
+      --rate-limiting-interval 0 \
+      --rate-limiting-limit 0
+    ```
+
+- **Done.** The dashboard token `refund-guard-staging-ai-gateway-token` and the OpenRouter key `refund-guard-staging-openrouter` exist. `.env.var` holds `AI_GATEWAY_TOKEN` and `OPENROUTER_API_KEY`. Do not create them again. Do not commit `.env.var`.
+- **You, before the develop push:** add AI Gateway Edit to the CI token.
+- **You, after the first staging deploy:** set `AI_GATEWAY_TOKEN` and `OPENROUTER_API_KEY` on the API Worker from `.env.var`. Do not print that file.
 - **Local check:** the checks of F-16, with a stub provider.
-- **Staging check:** a live-mode run completes. The AI Gateway log shows the calls.
+- **Staging check:** a live-mode run completes. The AI Gateway log shows the calls. A second deploy creates no gateway.
 
 ### Phase 2 release check
 
@@ -204,7 +222,7 @@ The screens are W2 through W5 in [delivery-web.md](delivery-web.md). This stage 
 ### Stage 17. Public sandbox start and reset (F-26)
 
 - **Build:** Turnstile on sandbox creation, the token in `localStorage`, the automatic new sandbox on expiry or `401`, reset, and `SANDBOX_CREATE_LIMITER`.
-- **You, before the merge:** create the Turnstile widget for the web hostname. Set `TURNSTILE_SECRET_KEY` on the API Worker. Put the site key in the web public config.
+- **You, before the develop push:** create the Turnstile widget for the web hostname. Set `TURNSTILE_SECRET_KEY` on the API Worker. Put the site key in the web public config.
 - **Local check:** the checks of F-26.
 - **Staging check:** a private browser window opens the demo and gets a sandbox with no manual step.
 
@@ -218,7 +236,7 @@ The fault toggle and the fixture cases are W6 in [delivery-web.md](delivery-web.
 ### Stage 19. Guards and cleanup (F-28, F-29)
 
 - **Build:** `SANDBOX_LIMITER`, `SpendGuard` with the run cap and the demo budget, the scripted fallback with `budgetFallback`, the budget banner, the purge at sandbox expiry, and the daily cleanup.
-- **You, before the merge:** choose the daily demo budget. Set `MODEL_DAILY_BUDGET_MICROS_DEMO`.
+- **You, before the develop push:** choose the daily demo budget. Set `MODEL_DAILY_BUDGET_MICROS_DEMO`.
 - **Local check:** the checks of F-28 and F-29.
 - **Staging check:** with the budget set to 0, a new run uses the scripted planner and shows the banner. Set the real budget again.
 

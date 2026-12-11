@@ -1,0 +1,26 @@
+---
+description: When to update refund-guard.mdc versus the docs — durable policy only, not every feature change
+alwaysApply: true
+---
+
+# When to update refund-guard.mdc
+
+`.cursor/rules/refund-guard.mdc` is standing orders. `docs/architecture.md`, `docs/prd.md`, and `docs/tech-spec.md` are the map. Update the rule only for durable policy. Do not refresh it on every code change.
+
+## Update `refund-guard.mdc` in the same change when
+
+- You add or remove an app or shared package (one line only)
+- You change how migrations, deploys, secrets, or required env work
+- You add a convention every agent task must follow
+- The same agent mistake happens more than once and the rule does not cover it
+
+Keep the change small. Do not paste the route list, the D1 columns, or a directory tree into the rule.
+
+## Do not update `refund-guard.mdc` when
+
+- You add a use case, a SQL file, a Drizzle column, or a repository method
+- The detail already belongs in `docs/architecture.md`, `docs/prd.md`, or `docs/tech-spec.md`
+
+## Also update the map
+
+When you add or remove an app, package, or data store, update [docs/architecture.md](docs/architecture.md). That file owns the tree. The rule points at it. A schema or contract change belongs in [docs/tech-spec.md](docs/tech-spec.md). A build-order change belongs in [docs/delivery.md](docs/delivery.md).

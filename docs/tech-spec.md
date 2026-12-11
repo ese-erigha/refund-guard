@@ -856,9 +856,9 @@ The rate-limit bindings are approximate and count per location. They stop bursts
 One environment, `staging`. It hosts the public demo.
 
 - Workers: `refund-guard-staging-api`, `refund-guard-staging-web`, `refund-guard-staging-commerce`.
-- D1: `refund-guard-staging-db`, `refund-guard-staging-commerce-db`.
-- Queues: `refund-guard-staging-events`, `refund-guard-staging-events-dlq`.
-- AI Gateway: `refund-guard-staging`, with authentication on.
+- D1: `refund-guard-staging-db` (`4e4372af-f7a6-42f0-9e24-45d11536afed`), `refund-guard-staging-commerce-db` (`46ac473c-a1ea-468a-a421-8513767c0b1f`). Both exist. Do not create them again.
+- Queues: `refund-guard-staging-events`, `refund-guard-staging-events-dlq`. `scripts/ensure-resources-staging.sh` creates a missing queue on the stage 10 deploy. It matches `queue_name` from `cf queues list`. It creates the dead-letter queue first.
+- AI Gateway: `refund-guard-staging-ai-gateway`, with authentication on. It already exists. The stage 11 script leaves it in place. When `cf ai-gateway gateways get` returns `404 Not Found`, the script creates it. Logs stay on. The cache and the gateway rate limit stay off.
 - Turnstile widget: one, for the web hostname.
 
 ### 11.2 API Worker config sketch
@@ -893,7 +893,7 @@ const config = {
       SpendGuard: exports.durableObject({ storage: 'sqlite' }),
     },
     env: {
-      DB: bindings.d1({ name: 'refund-guard-staging-db', id: '<id>' }),
+      DB: bindings.d1({ name: 'refund-guard-staging-db', id: '4e4372af-f7a6-42f0-9e24-45d11536afed' }),
       COMMERCE: bindings.worker({ worker: 'refund-guard-staging-commerce', exportName: 'CommerceService' }),
       DISPUTE_RUN: bindings.durableObject({ worker: API_WORKER, exportName: 'DisputeRun' }),
       SPEND_GUARD: bindings.durableObject({ worker: API_WORKER, exportName: 'SpendGuard' }),
@@ -903,9 +903,9 @@ const config = {
       WEB_ORIGIN: bindings.text(WEB_ORIGIN),
       MODEL_MODE: bindings.text('live'),
       AGENT_MODEL_ID: bindings.text('anthropic/claude-haiku-5.5'),
-      AI_GATEWAY_ID: bindings.text('refund-guard-staging'),
+      AI_GATEWAY_ID: bindings.text('refund-guard-staging-ai-gateway'),
       MODEL_DAILY_BUDGET_MICROS_DEMO: bindings.text('<set before phase 5>'),
-      MODEL_PROVIDER_API_KEY: bindings.secret(),
+      OPENROUTER_API_KEY: bindings.secret(),
       AI_GATEWAY_TOKEN: bindings.secret(),
       SESSION_SIGNING_KEY: bindings.secret(),
       TURNSTILE_SECRET_KEY: bindings.secret(),
@@ -943,17 +943,17 @@ The Content Security Policy goes in a `_headers` file in the Vite `public` direc
 
 - Name `refund-guard-staging-commerce`. No public route.
 - Export `CommerceService` as a `WorkerEntrypoint`.
-- `DB`: the commerce database.
+- `DB`: `refund-guard-staging-commerce-db`, id `46ac473c-a1ea-468a-a421-8513767c0b1f`.
 
 ### 11.5 Secrets
 
 Set each secret on the API Worker. Never commit one. Never log one.
 
-- `MODEL_PROVIDER_API_KEY`: the provider key that AI Gateway forwards. Set a spend ceiling on it in the provider account.
-- `AI_GATEWAY_TOKEN`: the gateway authentication token.
-- `SESSION_SIGNING_KEY`: 32 random bytes.
+- `OPENROUTER_API_KEY`: the OpenRouter key that AI Gateway forwards. The key `refund-guard-staging-openrouter` already exists. `.env.var` holds the value. Stage 11 sets it on the API Worker. Do not print that file.
+- `AI_GATEWAY_TOKEN`: the gateway authentication token. The dashboard token `refund-guard-staging-ai-gateway-token` already exists. `.env.var` holds the value. Stage 11 sets it on the API Worker. The request sends it in `cf-aig-authorization` as `Bearer <token>`. Do not print that file.
+- `SESSION_SIGNING_KEY`: 32 random bytes. Stage 7 sets it.
 - `TURNSTILE_SECRET_KEY`: from the Turnstile widget.
-- `EVAL_TOKEN`: 32 random bytes. Also a GitHub Actions secret for `eval.yml`.
+- `EVAL_TOKEN`: 32 random bytes. Stage 7 sets it on the API Worker. Stage 21 also adds it as a GitHub Actions secret for `eval.yml`.
 
 `cf` cannot set a single secret yet. Use `npx wrangler secret put <NAME> --name refund-guard-staging-api`, or pass `--secrets-file` to `cf deploy`.
 
@@ -998,7 +998,8 @@ Four GitHub workflows. The two deploy workflows stay apart, so a screen change d
 
 - `ci.yml`, on every pull request. `pnpm install --frozen-lockfile`, then `pnpm turbo run lint typecheck test build`.
 - `deploy-api.yml`. A push to `develop` that changes `apps/api`, `apps/commerce`, `packages`, `infra`, the lockfile, or itself.
-  - Order: apply control migrations, apply commerce migrations, deploy the commerce Worker, deploy the API Worker. The API Worker binds to the commerce Worker, so commerce deploys first.
+  - Order: apply control migrations, apply commerce migrations, deploy the commerce Worker, run `scripts/ensure-resources-staging.sh`, deploy the API Worker. The API Worker binds to the commerce Worker, so commerce deploys first.
+  - The script creates a missing queue or the gateway. An existing resource stays as it is. A `cf` failure other than a missing resource stops the script.
   - Each deploy passes `--message <sha>`.
 - `deploy-web.yml`. A push to `develop` that changes `apps/web`, `packages/domain`, the lockfile, or itself. It builds and deploys the web Worker only.
 - `eval.yml`. Nightly and on demand. It runs the evaluation suite in live mode against staging and uploads the report.
@@ -1008,7 +1009,7 @@ Migration rules:
 - A migration works with the code that runs now and with the code that comes next. Add a column in one release. Remove the old column in a later release.
 - A Durable Object migration only adds. It runs on the first event for each object after the deploy.
 
-The CI token has only the permissions the deploy needs: Workers Scripts, D1, Queues, and Account Settings Read. It has an end date.
+The CI token has Workers Scripts Edit, D1 Edit, Queues Edit, and Account Settings Read. Stage 11 adds AI Gateway Edit before the deploy that creates the gateway. The token has an end date.
 
 ## 15. Operations
 

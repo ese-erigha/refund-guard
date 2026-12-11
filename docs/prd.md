@@ -6,7 +6,7 @@ This file is the live product spec. It says what the product does and why.
 - [tech-spec.md](tech-spec.md) owns the schemas, the contracts, and the algorithms.
 - [features.md](features.md) owns the feature list and the checks.
 - [delivery.md](delivery.md) owns the build order. Stage 3 copies the template at https://github.com/ese-erigha/cloudflare-app.
-- [delivery-web.md](delivery-web.md) owns the screen build. It can proceed in parallel.
+- [delivery-web.md](delivery-web.md) owns the screen build. It starts after stage 3 creates `apps/web`.
 - [user_walkthrough.md](user_walkthrough.md) follows one demo visit, including what the app does at each step.
 - [dev_walkthrough.md](dev_walkthrough.md) expands the case itself: what starts, where the model is used, and how a rule wins.
 - [orchestrator.md](orchestrator.md) explains the agent loop, and which part is Anthropic and which part is Cloudflare.
@@ -259,7 +259,7 @@ These are targets for the live demo. Workers traces measure them.
 
 - The demo has one shared daily model budget. Over that budget, sandboxes use the scripted planner. The scripted planner makes no model call.
 - Each sandbox has a cap of 50 runs.
-- The model provider key has a spend ceiling, set in the provider account.
+- The OpenRouter key, `OPENROUTER_API_KEY`, has a credit limit, set in the OpenRouter account.
 
 ### 7.5 Recovery
 
