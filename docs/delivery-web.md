@@ -45,9 +45,11 @@ One site. The visitor files the complaint and reviews it. Submit does not open a
 
 ### W1. Shell
 
-- **Build:** the Vite app, the tokens, the header, the backdrop, the button, the card, the empty state, and `GET /health` through `http-client.ts`. Fixtures answer `/api/v1`.
-- **Local check:** the home shell renders. A test proves only `http-client.ts` calls `fetch`.
-- **Staging check:** none until `deploy-web.yml` exists. The API delivery adds that workflow. Do not add a second one.
+Stage 3 of [delivery.md](delivery.md) copies the template, which already has this shell. Do not create a second Vite app.
+
+- **Build:** rename the wordmark to RefundGuard. Keep the template tokens, header, backdrop, button, and card. Keep `GET /health` in `http-client.ts`. Add the empty state and the status colors from section 2. Fixtures keep answering `/health` and `/api/v1`.
+- **Local check:** the home shell renders with the RefundGuard name. A test proves only `http-client.ts` calls `fetch`.
+- **Staging check:** none in this stage. Stage 3 deploys the template home screen. Later web stages replace that screen.
 
 ### W2. Orders and the complaint
 

@@ -17,7 +17,7 @@ When this file and the architecture disagree, fix one of them in the same pull r
 - **D1 access.** Drizzle for the control database and the commerce database. Raw `sql.exec` inside the Durable Object.
 - **Screens.** React and Vite in `apps/web`, served by its own Worker as static assets. Vite dev answers `/api/v1` from fixtures.
 - **API.** `apps/api` is its own Worker. It serves no screens.
-- **Workspace.** pnpm and Turborepo. Never npm or yarn.
+- **Workspace.** pnpm and Turborepo, copied from https://github.com/ese-erigha/cloudflare-app in stage 3 of [delivery.md](delivery.md). Never npm or yarn. Do not add a second workspace by hand.
 - **Lint and types.** oxlint and `tsc --noEmit`.
 - **Tests.** Vitest. Runtime tests use `@cloudflare/vitest-pool-workers`, so Durable Objects, D1, and queues run in `workerd`.
 - **Deploy.** The `cf` CLI with one `cloudflare.config.ts` per Worker. Do not add a Wrangler configuration file.
@@ -863,7 +863,7 @@ One environment, `staging`. It hosts the public demo.
 
 ### 11.2 API Worker config sketch
 
-`cf` is in beta. Check each builder name against the installed `@cloudflare/config` types before stage 6 in [delivery.md](delivery.md), where the first Worker config lands.
+`cf` is in beta. Check each builder name against the installed `@cloudflare/config` types against the copy from stage 3 of [delivery.md](delivery.md). The template already includes both Worker configs.
 
 ```ts
 import { bindings, defineConfig, exports, triggers } from 'cf/config'

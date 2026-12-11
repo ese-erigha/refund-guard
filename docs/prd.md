@@ -5,7 +5,7 @@ This file is the live product spec. It says what the product does and why.
 - [architecture.md](architecture.md) owns the design.
 - [tech-spec.md](tech-spec.md) owns the schemas, the contracts, and the algorithms.
 - [features.md](features.md) owns the feature list and the checks.
-- [delivery.md](delivery.md) owns the build order.
+- [delivery.md](delivery.md) owns the build order. Stage 3 copies the template at https://github.com/ese-erigha/cloudflare-app.
 - [delivery-web.md](delivery-web.md) owns the screen build. It can proceed in parallel.
 - [user_walkthrough.md](user_walkthrough.md) follows one demo visit, including what the app does at each step.
 - [dev_walkthrough.md](dev_walkthrough.md) expands the case itself: what starts, where the model is used, and how a rule wins.

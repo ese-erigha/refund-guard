@@ -24,12 +24,12 @@ The tools:
 - **pnpm** and **Turborepo** run `lint`, `typecheck`, `test`, and `build`. A shared package builds before an app that imports it.
 - **cf** deploys each Worker from its `cloudflare.config.ts`. Do not add a Wrangler config.
 
-The workflows arrive in this order:
+The workspace starts from the template at https://github.com/ese-erigha/cloudflare-app. Stage 3 copies it in. `ci.yml`, `deploy-api.yml`, and `deploy-web.yml` come with that copy. Later stages extend them.
 
-- `ci.yml` in stage 3.
-- `deploy-api.yml` in stage 6. It covers `apps/api`, `apps/commerce`, `packages`, and `infra`.
-- `deploy-web.yml` in stage 7. It deploys `apps/web`. The screens themselves are in [delivery-web.md](delivery-web.md).
-- `eval.yml` in stage 21.
+- Stage 6 extends `deploy-api.yml` so it also deploys `apps/commerce` and applies both migration folders.
+- `eval.yml` arrives in stage 21.
+
+The screens themselves are in [delivery-web.md](delivery-web.md).
 
 One environment, staging. Each resource name is `refund-guard-staging-<role>`.
 
@@ -50,9 +50,9 @@ One environment, staging. Each resource name is `refund-guard-staging-<role>`.
    - `https://refund-guard-staging-api.<subdomain>.workers.dev`
 3. **You:** create the CI token. Limit it to this account. Give it Workers Scripts Edit, D1 Edit, Queues Edit, and Account Settings Read. Set an end date.
 4. **You:** add the GitHub secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
-5. **You:** push the `develop` branch.
+5. Leave `develop` until stage 3. That stage copies the template, and then you push `develop`.
 
-**Done when** `cf auth whoami` names the account, and GitHub shows both secrets and the `develop` branch.
+**Done when** `cf auth whoami` names the account, and GitHub shows both secrets.
 
 ### Stage 2. Resources that CI cannot create
 
@@ -72,14 +72,19 @@ One environment, staging. Each resource name is `refund-guard-staging-<role>`.
 
 ## 3. The workspace
 
-### Stage 3. Monorepo and CI
+### Stage 3. Copy the template
+
+Do not rebuild the workspace by hand. Copy https://github.com/ese-erigha/cloudflare-app into this repo. Keep `docs/`. Do not copy the template's git history.
 
 - **Build**
-  - Root `package.json`, `pnpm-workspace.yaml` with `apps/*` and `packages/*`, `turbo.json`, the TypeScript configs, oxlint, Vitest, and `.gitignore`
-  - Empty `packages/domain` and `packages/db` that build
-  - `ci.yml`: `pnpm install --frozen-lockfile`, then `pnpm turbo run lint typecheck test build`
-- **Local check:** `pnpm install` and the turbo command pass.
-- **Staging check:** a pull request runs `ci.yml` green. Nothing deploys.
+  - Bring across `apps/api`, `apps/web`, `packages/domain`, `infra/migrations`, `scripts/db-sync.mjs`, the root package files, and the three workflows.
+  - Rename the Workers to `refund-guard-staging-api` and `refund-guard-staging-web`.
+  - Rename the domain package from `app-domain` to `refund-guard-domain`, and point the API import at that name.
+  - Set `WEB_ORIGIN` to the staging web address from stage 1.
+  - Leave `packages/db` out. Leave the migration journal empty. Do not add a Durable Object or a queue in this stage.
+- **Local check:** `pnpm install` passes, and `pnpm turbo run lint typecheck test build` passes. `pnpm db:sync` changes no file.
+- **You, after the merge:** push `develop`.
+- **Staging check:** the pull request runs `ci.yml` green. The develop deploy reaches both Workers. `GET /health` on the API returns `{ "ok": true }`. The web home screen says the API is up.
 
 ## 4. Phase 1. Contracts and policy
 
@@ -98,9 +103,9 @@ One environment, staging. Each resource name is `refund-guard-staging-<role>`.
 ### Stage 6. Mock commerce service (F-7, F-8)
 
 - **Build**
-  - Commerce migrations in `infra/migrations/commerce`, with the box of each order line
+  - Commerce migrations in `infra/migrations/commerce`, with the box of each order line. The template script reads one folder, `infra/migrations`. Teach `db-sync` to check `infra/migrations/commerce` and, from stage 7, `infra/migrations/control`.
   - `apps/commerce`: `CommerceService`, the repositories, the 20 seeded scenarios, the fault rules, and the idempotent mutations
-  - `deploy-api.yml`: apply the commerce migrations, then deploy the commerce Worker
+  - Extend the template `deploy-api.yml` so it applies the commerce migrations and deploys the commerce Worker before the API Worker.
 - **Local check:** the checks of F-7 and F-8, as runtime tests.
 - **Staging check:** the commerce Worker deploys with no public route. The commerce database holds the tables.
 
@@ -108,13 +113,12 @@ One environment, staging. Each resource name is `refund-guard-staging-<role>`.
 
 ### Stage 7. API sandboxes (F-9)
 
-The web shell is W1 in [delivery-web.md](delivery-web.md). Do not build screens in this stage. If W1 has merged, this stage only adds `deploy-web.yml` and deploys whatever `apps/web` contains.
+The web shell is W1 in [delivery-web.md](delivery-web.md). Do not build screens in this stage. `deploy-web.yml` already came from the template.
 
 - **Build**
-  - Control migrations for `tenant` and `dispute_index`
-  - `apps/api`: CORS for the web origin, the error envelope, `GET /health`, and `POST /api/v1/sandboxes` with `X-Eval-Token`. Sandbox creation renders the policy PDF, extracts it, stores the confirmed policy, and seeds the 20 scenarios through `CommerceService`.
-  - `deploy-api.yml`: apply the control migrations, then deploy the API Worker after the commerce Worker
-  - `deploy-web.yml`: deploy `apps/web` when that app exists
+  - Control migrations in `infra/migrations/control` for `tenant`, `dispute_index`, and `policy_document`. `db-sync` checks this folder too.
+  - Extend the template API. Keep `GET /health` and the error body. Add CORS for the web origin and `POST /api/v1/sandboxes` with `X-Eval-Token`. Sandbox creation renders the policy PDF, extracts it, stores the confirmed policy, and seeds the 20 scenarios through `CommerceService`.
+  - Extend `deploy-api.yml` so it applies the control migrations, then deploys the API Worker after the commerce Worker.
 - **Local check:** the checks of F-9.
 - **You, after the merge:** set `SESSION_SIGNING_KEY` and `EVAL_TOKEN` on the API Worker.
 - **Staging check:** the staging web address shows the API health result. A curl with `X-Eval-Token` creates a sandbox and returns a token.

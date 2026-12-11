@@ -330,7 +330,7 @@ These limits come from the Cloudflare docs, read on 9 December 2026.
 
 ## 16. Environment
 
-One environment, `staging`, hosts the public demo. A push to `develop` deploys it. The API side and the web side deploy separately, so a screen change does not redeploy the engine. [tech-spec.md](tech-spec.md), sections 11 and 14, give the resources and the workflows.
+One environment, `staging`, hosts the public demo. The repo starts from the template at https://github.com/ese-erigha/cloudflare-app. A push to `develop` deploys it. The API side and the web side deploy separately, so a screen change does not redeploy the engine. [tech-spec.md](tech-spec.md), sections 11 and 14, give the resources and the workflows.
 
 ## 17. Decisions and alternatives
 
