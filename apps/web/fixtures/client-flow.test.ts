@@ -1,0 +1,80 @@
+import assert from 'node:assert/strict'
+import { beforeEach, describe, it } from 'node:test'
+
+import { READ_TOOL } from 'refund-guard-domain'
+
+import { ORDER_ID } from '../src/catalog/orders.ts'
+import type { CreatedDispute } from '../src/services/api/dispute-types.ts'
+import { getHealth } from '../src/services/api/http-client.ts'
+import { sendComplaint, sendComplaintWithFault } from '../src/services/api/disputes.service.ts'
+import type { ApiResult } from '../src/services/api/http-client.ts'
+import { answerRequest } from './fixture-routes.ts'
+import { clearFixtures } from './fixture-store.ts'
+
+beforeEach(() => {
+  clearFixtures()
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(String(input), 'http://fixture')
+    const raw = init?.body
+    const body = typeof raw === 'string' ? (JSON.parse(raw) as unknown) : undefined
+    return answerRequest({
+      method: init?.method ?? 'GET',
+      pathname: url.pathname,
+      search: url.search,
+      body,
+      now: 0,
+    })
+  }
+})
+
+describe('client flow', () => {
+  it('when the health client runs, then it reports the fixture is up', async () => {
+    const body = await getHealth()
+    assert.deepEqual(body, { ok: true })
+  })
+
+  it('when the visitor sends mug is cracked, then the client receives a case id', async () => {
+    let seen: unknown
+    globalThis.fetch = async (input, init) => {
+      const raw = init?.body
+      seen = typeof raw === 'string' ? (JSON.parse(raw) as unknown) : undefined
+      const url = new URL(String(input), 'http://fixture')
+      return answerRequest({
+        method: init?.method ?? 'GET',
+        pathname: url.pathname,
+        search: url.search,
+        body: seen,
+        now: 0,
+      })
+    }
+    const result = await sendComplaint({ orderId: ORDER_ID.MUG, customerMessage: 'mug is cracked' })
+    assert.equal(result.ok, true)
+    assert.deepEqual(seen, { orderId: ORDER_ID.MUG, customerMessage: 'mug is cracked' })
+    assert.match(disputeId(result), /^d_/)
+  })
+
+  it('when the fault toggle is on, then the client passes the fault through', async () => {
+    let seen: unknown
+    globalThis.fetch = async (input, init) => {
+      const raw = init?.body
+      seen = typeof raw === 'string' ? (JSON.parse(raw) as unknown) : undefined
+      const url = new URL(String(input), 'http://fixture')
+      return answerRequest({
+        method: init?.method ?? 'GET',
+        pathname: url.pathname,
+        search: url.search,
+        body: seen,
+        now: 0,
+      })
+    }
+    const result = await sendComplaintWithFault({ orderId: ORDER_ID.MUG, customerMessage: 'mug is cracked' })
+    assert.equal(result.ok, true)
+    const body = seen as { chaos?: { tool: string } }
+    assert.equal(body.chaos?.tool, READ_TOOL.GET_ORDER)
+  })
+})
+
+function disputeId(result: ApiResult<CreatedDispute>): string {
+  if (!result.ok) return ''
+  return result.body.disputeId
+}

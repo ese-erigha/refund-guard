@@ -10,7 +10,7 @@ export function fixtureApi(): Plugin {
     configureServer(server) {
       server.middlewares.use((request, response, next) => {
         const path = request.url ?? '/'
-        if (path !== '/health' && !path.startsWith('/api/v1')) {
+        if (path !== '/health' && !path.startsWith('/api/v1') && !path.startsWith('/health?')) {
           next()
           return
         }
@@ -22,7 +22,32 @@ export function fixtureApi(): Plugin {
 
 async function serveFixture(request: IncomingMessage, response: ServerResponse): Promise<void> {
   const url = new URL(request.url ?? '/', 'http://fixture')
-  const fixtureResponse = answerRequest(url.pathname)
-  response.writeHead(fixtureResponse.status, { 'content-type': 'application/json' })
-  response.end(JSON.stringify(await fixtureResponse.json()))
+  const body = await readBody(request)
+  const fixtureResponse = answerRequest({
+    method: request.method ?? 'GET',
+    pathname: url.pathname,
+    search: url.search,
+    body,
+    now: Date.now(),
+  })
+  const headers: Record<string, string> = {}
+  const contentType = fixtureResponse.headers.get('content-type')
+  if (contentType !== null) headers['content-type'] = contentType
+  const bytes = Buffer.from(await fixtureResponse.arrayBuffer())
+  response.writeHead(fixtureResponse.status, headers)
+  response.end(bytes)
+}
+
+async function readBody(request: IncomingMessage): Promise<unknown> {
+  if (request.method === 'GET' || request.method === 'HEAD') return undefined
+  const chunks: Buffer[] = []
+  for await (const chunk of request) chunks.push(Buffer.from(chunk))
+  if (chunks.length === 0) return undefined
+  const text = Buffer.concat(chunks).toString('utf8')
+  if (text.length === 0) return undefined
+  try {
+    return JSON.parse(text) as unknown
+  } catch {
+    return undefined
+  }
 }

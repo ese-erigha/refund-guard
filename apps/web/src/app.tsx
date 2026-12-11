@@ -1,10 +1,22 @@
+import { parseRoute } from './routing/route.ts'
+import { usePathname } from './routing/use-pathname.ts'
+import { CaseScreen } from './screens/case-screen.tsx'
+import { OrderScreen } from './screens/order-screen.tsx'
+import { OrdersScreen } from './screens/orders-screen.tsx'
+import { QueueScreen } from './screens/queue-screen.tsx'
 import { AppShell } from './shell/app-shell.tsx'
-import { HomeScreen } from './screens/home-screen.tsx'
+import { EmptyState } from './ui/empty-state.tsx'
 
 export function App() {
+  const pathname = usePathname()
+  const route = parseRoute(pathname)
   return (
     <AppShell>
-      <HomeScreen />
+      {route.name === 'orders' ? <OrdersScreen /> : null}
+      {route.name === 'order' ? <OrderScreen orderId={route.orderId} /> : null}
+      {route.name === 'case' ? <CaseScreen disputeId={route.disputeId} /> : null}
+      {route.name === 'queue' ? <QueueScreen /> : null}
+      {route.name === 'missing' ? <EmptyState title="This page was not found." /> : null}
     </AppShell>
   )
 }
