@@ -1,0 +1,257 @@
+# Delivery
+
+This file is the build order. It breaks the work into small stages.
+
+- [prd.md](prd.md) is the live spec.
+- [architecture.md](architecture.md) owns the design.
+- [tech-spec.md](tech-spec.md) owns the schemas, the contracts, and the config.
+- [features.md](features.md) lists each feature and its checks. A stage here names the features it ships. It does not repeat their checks.
+
+## 1. How a stage ships
+
+Ship one stage at a time. A stage starts only after the stage before it is done. Each code stage is one pull request to `develop`. A push to `develop` deploys staging. Do not skip a failing check.
+
+A step marked **You** needs your Cloudflare or GitHub account. Every other step is code.
+
+Each code stage has two checks.
+
+- **Local check.** `pnpm turbo run lint typecheck test build` passes, and every feature check of the stage has a passing test in the same pull request.
+- **Staging check.** After the merge, the workflow is green, and the staging check of the stage passes. When it fails, fix it in a new pull request before the next stage starts.
+
+The tools:
+
+- **pnpm** and **Turborepo** run `lint`, `typecheck`, `test`, and `build`. A shared package builds before an app that imports it.
+- **cf** deploys each Worker from its `cloudflare.config.ts`. Do not add a Wrangler config.
+
+The workflows arrive in this order:
+
+- `ci.yml` in stage 3.
+- `deploy-api.yml` in stage 6. It covers `apps/api`, `apps/commerce`, `packages`, and `infra`.
+- `deploy-web.yml` in stage 7. It covers `apps/web` and `packages/domain`.
+- `eval.yml` in stage 21.
+
+One environment, staging. Each resource name is `refund-guard-staging-<role>`.
+
+## 2. Before the first pull request
+
+### Stage 1. Account and access
+
+1. **You:** install `cf` and sign in. `cf` needs Node.js 22.18 or later.
+
+   ```bash
+   npm install --global cf
+   cf auth login
+   cf auth whoami
+   ```
+
+2. **You:** read the `workers.dev` subdomain in the dashboard. Write down the two future addresses.
+   - `https://refund-guard-staging-web.<subdomain>.workers.dev`
+   - `https://refund-guard-staging-api.<subdomain>.workers.dev`
+3. **You:** create the CI token. Limit it to this account. Give it Workers Scripts Edit, D1 Edit, Queues Edit, and Account Settings Read. Set an end date.
+4. **You:** add the GitHub secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+5. **You:** push the `develop` branch.
+
+**Done when** `cf auth whoami` names the account, and GitHub shows both secrets and the `develop` branch.
+
+### Stage 2. Resources that CI cannot create
+
+1. **You:** create both D1 databases. Keep each database id.
+
+   ```bash
+   cf d1 create --name refund-guard-staging-db
+   cf d1 create --name refund-guard-staging-commerce-db
+   ```
+
+2. **You:** create the events queue and its dead-letter queue: `refund-guard-staging-events` and `refund-guard-staging-events-dlq`.
+3. **You:** create the AI Gateway `refund-guard-staging` with authentication on. Keep the gateway token.
+4. **You:** create the model provider key. Set a spend ceiling on it in the provider account.
+5. **You:** generate `SESSION_SIGNING_KEY` and `EVAL_TOKEN`, 32 random bytes each. Keep all secrets in a password manager. Do not commit them.
+
+**Done when** `cf d1 list` shows both databases, the dashboard shows both queues and the gateway, and you hold every secret value.
+
+## 3. The workspace
+
+### Stage 3. Monorepo and CI
+
+- **Build**
+  - Root `package.json`, `pnpm-workspace.yaml` with `apps/*` and `packages/*`, `turbo.json`, the TypeScript configs, oxlint, Vitest, and `.gitignore`
+  - Empty `packages/domain` and `packages/db` that build
+  - `ci.yml`: `pnpm install --frozen-lockfile`, then `pnpm turbo run lint typecheck test build`
+- **Local check:** `pnpm install` and the turbo command pass.
+- **Staging check:** a pull request runs `ci.yml` green. Nothing deploys.
+
+## 4. Phase 1. Contracts and policy
+
+### Stage 4. Domain package (F-1, F-2, F-3)
+
+- **Build:** the closed sets, the constants, the Zod schemas, the per-item policy engine, and the transition table in `packages/domain`.
+- **Local check:** the checks of F-1, F-2, and F-3.
+- **Staging check:** CI is green. Nothing deploys.
+
+### Stage 5. Policy document (F-4, F-5, F-6)
+
+- **Build:** the policy prose fixture, the PDF renderer, the text extractor, the scripted policy parser, and the clause citation check. All of this lives in `packages/domain`. It reads PDF bytes. It does not take the prose string as an extraction input.
+- **Local check:** the checks of F-4, F-5, and F-6 that do not need a deployed Worker. The PDF round trip and the `needs_review` case run here.
+- **Staging check:** none. Nothing deploys.
+
+### Stage 6. Mock commerce service (F-7, F-8)
+
+- **Build**
+  - Commerce migrations in `infra/migrations/commerce`, with the box of each order line
+  - `apps/commerce`: `CommerceService`, the repositories, the 20 seeded scenarios, the fault rules, and the idempotent mutations
+  - `deploy-api.yml`: apply the commerce migrations, then deploy the commerce Worker
+- **Local check:** the checks of F-7 and F-8, as runtime tests.
+- **Staging check:** the commerce Worker deploys with no public route. The commerce database holds the tables.
+
+## 5. Phase 2. Run engine
+
+### Stage 7. API and web skeletons, and sandboxes (F-9)
+
+- **Build**
+  - Control migrations for `tenant` and `dispute_index`
+  - `apps/api`: CORS for the web origin, the error envelope, `GET /health`, and `POST /api/v1/sandboxes` with `X-Eval-Token`. Sandbox creation renders the policy PDF, extracts it, stores the confirmed policy, and seeds the 20 scenarios through `CommerceService`.
+  - `apps/web`: a shell screen that calls `GET /health` through `http-client.ts`, and the fixture routes for Vite dev
+  - `deploy-api.yml`: apply the control migrations, then deploy the API Worker after the commerce Worker
+  - `deploy-web.yml`: build and deploy the web Worker
+- **Local check:** the checks of F-9.
+- **You, after the merge:** set `SESSION_SIGNING_KEY` and `EVAL_TOKEN` on the API Worker.
+- **Staging check:** the staging web address shows the API health result. A curl with `X-Eval-Token` creates a sandbox and returns a token.
+
+### Stage 8. Dispute runs with the scripted planner (F-10, F-11, F-12, F-14)
+
+- **Build**
+  - `DisputeRun` with its SQLite migrations, the state machine, and the alarm handler
+  - The bounded agent loop, the argument guards, and the scripted planner, for one-box orders
+  - The append-only step log
+  - `POST /api/v1/disputes`, `POST /api/v1/scenarios/:scenarioId/runs`, and `GET /api/v1/disputes/:id`
+- **Local check:** the checks of F-10, F-11, F-12, and F-14.
+- **Staging check:** a curl launches a one-box scenario in the stage 7 sandbox. The run completes in scripted mode, and `GET /api/v1/disputes/:id` shows the steps.
+
+### Stage 9. Claims about several items in several boxes (F-13)
+
+- **Build:** proposals with one entry per item, a shipment read per box, the guards for boxes and lines, and per-item facts in the policy step.
+- **Local check:** the checks of F-13.
+- **Staging check:** the two-box scenario reads both boxes, and the policy step shows each item with its own box.
+
+### Stage 10. Outbox and dispute list (F-15)
+
+- **Build:** the outbox table and flush, the events queue consumer, the version-guarded upsert, the stuck-run sweeper, and `GET /api/v1/disputes`.
+- **Local check:** the checks of F-15.
+- **Staging check:** a completed run appears in `GET /api/v1/disputes` within 10 seconds.
+
+### Stage 11. Live model (F-16)
+
+- **Build:** the live model client through AI Gateway, the prompt with its three answer kinds, and the token and cost record on each model step.
+- **You, before the merge:** set `MODEL_PROVIDER_API_KEY` and `AI_GATEWAY_TOKEN` on the API Worker.
+- **Local check:** the checks of F-16, with a stub provider.
+- **Staging check:** a live-mode run completes. The AI Gateway log shows the calls.
+
+### Phase 2 release check
+
+On staging, with curl:
+
+1. Create a sandbox with `X-Eval-Token`.
+2. Launch the auto-approve scenario. It completes with `REFUNDED`.
+3. Post a custom dispute that says "the blue mug arrived cracked and the lamp never came" on the two-box order. In live mode, the agent proposes a damaged mug and a lost lamp, and reads both boxes.
+4. Post a custom dispute that asks for $5,000 on a $42.00 line. The refund is $42.00.
+5. List the disputes. All three appear.
+
+## 6. Phase 3. Idempotency and faults
+
+### Stage 12. Retries and fault injection (F-17, F-18)
+
+- **Build:** alarm-driven retries with full-jitter backoff, the `chaos` option on scenario runs, and the fault rules in the commerce service.
+- **Local check:** the checks of F-17 and F-18.
+- **Staging check:** a run with two read timeouts completes and shows three attempts.
+
+### Stage 13. Crash recovery and the ledger check (F-19, F-20)
+
+- **Build:** the open-step repeat after a crash, `crashAfterCommit`, and the ledger check before a mutating failure.
+- **Local check:** the checks of F-19 and F-20.
+- **Staging check:** a `crashAfterCommit` run ends with one ledger row and outcome `REFUNDED`.
+
+## 7. Phase 4. Approval and console
+
+### Stage 14. Approval and resume (F-21, F-22)
+
+- **Build:** the pending action, the move to `AWAITING_APPROVAL`, and `POST /api/v1/disputes/:id/resume` with the version check.
+- **Local check:** the checks of F-21 and F-22.
+- **Staging check:** a $450.00 dispute pauses. An approve through curl completes it with one ledger row.
+
+### Stage 15. Handoff and reviewer brief (F-23, F-24)
+
+- **Build**
+  - `request_human` in the loop, `handoff_json`, and approve with `lineIds` after a handoff
+  - `writeBrief()`, the brief schema, the grounding check, and the template fallback
+- **Local check:** the checks of F-23 and F-24.
+- **Staging check:** in live mode, "the cup broke" on the two-cup order hands off with both cups as candidates. The $450.00 dispute pauses with a brief that passes the grounding check.
+
+### Stage 16. Console screens (F-25)
+
+- **Build:** in `apps/web`, the order page, the dispute screen with its working stage and its review stage, the queue as the way back, the brief with its step links, approve and reject, and the handoff line picker. Submit stays on the dispute screen. The fixtures cover every call.
+- **Local check:** the checks of F-25.
+- **Staging check:** put the stage 7 sandbox token in `localStorage` by hand. In the browser, approve a paused dispute, and resolve a handoff by picking one cup.
+
+## 8. Phase 5. Public demo
+
+### Stage 17. Public sandbox start and reset (F-26)
+
+- **Build:** Turnstile on sandbox creation, the token in `localStorage`, the automatic new sandbox on expiry or `401`, reset, and `SANDBOX_CREATE_LIMITER`.
+- **You, before the merge:** create the Turnstile widget for the web hostname. Set `TURNSTILE_SECRET_KEY` on the API Worker. Put the site key in the web public config.
+- **Local check:** the checks of F-26.
+- **Staging check:** a private browser window opens the demo and gets a sandbox with no manual step.
+
+### Stage 18. Scenario launcher (F-27)
+
+- **Build:** the scenarios screen, one button per scenario, and the fault toggles.
+- **Local check:** the checks of F-27.
+- **Staging check:** the four headline scenarios, the two-item scenario, and the vague-description scenario end as expected in the browser.
+
+### Stage 19. Guards and cleanup (F-28, F-29)
+
+- **Build:** `SANDBOX_LIMITER`, `SpendGuard` with the run cap and the demo budget, the scripted fallback with `budgetFallback`, the budget banner, the purge at sandbox expiry, and the daily cleanup.
+- **You, before the merge:** choose the daily demo budget. Set `MODEL_DAILY_BUDGET_MICROS_DEMO`.
+- **Local check:** the checks of F-28 and F-29.
+- **Staging check:** with the budget set to 0, a new run uses the scripted planner and shows the banner. Set the real budget again.
+
+### Phase 5 release check
+
+On staging, in a private browser window, follow [user_walkthrough.md](user_walkthrough.md) from start to end. Every step works as written.
+
+## 9. Phase 6. Evaluation
+
+### Stage 20. Golden disputes and the evaluation command (F-30)
+
+- **Build:** `apps/evals/disputes.jsonl` with 30 disputes, written before any prompt tuning, `run-eval.ts`, and `baseline.json`.
+- **Local check:** the checks of F-30.
+- **Staging check:** `pnpm --filter evals eval` against staging prints every metric. Commit the first report.
+
+### Stage 21. CI gate, nightly evaluation, and README (F-31)
+
+- **Build**
+  - The 30 golden disputes as runtime tests in scripted mode
+  - `eval.yml`: nightly and on demand, live mode, against staging
+  - The README, for a reader who gives the project 90 seconds:
+    - at the top, the live demo URL and a 60 to 90 second recording of the headline scenarios and the two-item scenario,
+    - next, the architecture diagram from [architecture.md](architecture.md), section 3, and the evaluation table,
+    - at the bottom, one command that runs the tests locally in scripted mode.
+- **You:** add `EVAL_TOKEN` as a GitHub Actions secret. `AGENT_MODEL_ID` is already `anthropic/claude-haiku-5.5`.
+- **Local check:** the checks of F-31.
+- **Staging check:** the nightly job prints the report. The README quotes it.
+
+### Final release check
+
+- The public demo URL creates a sandbox, and the headline scenarios pass.
+- The nightly report shows 100% policy compliance, zero duplicate side effects, and the item-matching, handoff, and brief grounding numbers.
+- The README shows the demo URL, the recording, and the evaluation table.
+
+Policy version ids and clause search across a long policy pack are future work. They do not start until this release check passes. [architecture.md](architecture.md), section 18, describes them.
+
+## 10. Rules that hold in every stage
+
+- The model never calls a mutating tool, and never supplies an amount or an idempotency key.
+- A state change and its outbox row commit in one transaction.
+- A case that no policy rule covers goes to a person. An unsure agent hands off instead of guessing.
+- A sandbox never reads another sandbox.
+- `apps/web` calls the API only through `http-client.ts`, and has no binding.
+- Logs omit the customer message, tokens, and secrets.
