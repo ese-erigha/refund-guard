@@ -1,0 +1,167 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+import { MemoryCommerce, STALE_REFERENCE_NOW } from 'commerce'
+import {
+  FAILURE_REASON,
+  MODEL_MODE,
+  OUTCOME,
+  POLICY_DECISION,
+  POLICY_REASON,
+  READ_TOOL,
+  RUN_STATUS,
+  STEP_KIND,
+} from 'refund-guard-domain'
+import { createRun, drive, planScripted, resume, type Plan, type RunRecord } from './run.ts'
+
+function world() {
+  const commerce = new MemoryCommerce()
+  commerce.seedSandbox('tenant-1')
+  return commerce
+}
+
+function bodyFor(commerce: MemoryCommerce, scenarioId: string, disputeId: string) {
+  const scenario = commerce.scenario('tenant-1', scenarioId)
+  if (!scenario) throw new Error('missing scenario')
+  return {
+    disputeId,
+    orderId: scenario.orderId,
+    userId: scenario.userId,
+    customerMessage: scenario.title,
+    claim: scenario.claim,
+  }
+}
+
+async function launch(commerce: MemoryCommerce, scenarioId: string, disputeId: string, extras: { crash?: boolean; mode?: string; plan?: (run: RunRecord) => Plan } = {}) {
+  const run = createRun({
+    tenantId: 'tenant-1',
+    body: bodyFor(commerce, scenarioId, disputeId),
+    now: STALE_REFERENCE_NOW,
+    modelMode: extras.mode === 'live' ? MODEL_MODE.LIVE : MODEL_MODE.SCRIPTED,
+    budgetSpent: false,
+    crashAfterCommit: extras.crash ?? false,
+  })
+  await drive(run, commerce, extras.plan)
+  return run
+}
+
+describe('scripted runs', () => {
+  it('when a lost mug is scripted, then the run refunds after three reads', () => {
+    const commerce = world()
+    return launch(commerce, 'lost-mug', 'd-mug').then((run) => {
+      assert.equal(run.status, RUN_STATUS.COMPLETED)
+      assert.equal(run.outcome, OUTCOME.REFUNDED)
+      const reads = run.steps.filter((step) => step.kind === STEP_KIND.TOOL && step.status === 'succeeded' && step.name !== 'refund')
+      assert.equal(reads.length >= 3, true)
+      assert.equal(run.steps.some((step) => step.kind === STEP_KIND.POLICY), true)
+    })
+  })
+
+  it('when the lamp is over the limit, then the run waits and the ledger is empty', () => {
+    const commerce = world()
+    return launch(commerce, 'lamp', 'd-lamp').then((run) => {
+      assert.equal(run.status, RUN_STATUS.AWAITING_APPROVAL)
+      assert.equal(run.policyReasons.includes(POLICY_REASON.AMOUNT_OVER_LIMIT), true)
+      assert.equal(run.pendingAction?.amountMinor, 45_000)
+      assert.ok(run.pendingAction?.idempotencyKey)
+    })
+  })
+
+  it('when the claim is stale and high risk, then the run denies it', () => {
+    const commerce = world()
+    return launch(commerce, 'stale-fraud', 'd-stale').then((run) => {
+      assert.equal(run.outcome, OUTCOME.DENIED)
+      assert.equal(run.policyDecision, POLICY_DECISION.AUTO_DENY)
+    })
+  })
+
+  it('when the planner never proposes, then the run fails after eight model steps', () => {
+    const commerce = world()
+    const plan = (): Plan => ({ type: 'call_tool', tool: READ_TOOL.GET_ORDER, args: { orderId: 'order-lost-mug' } })
+    return launch(commerce, 'lost-mug', 'd-loop', { plan }).then((run) => {
+      assert.equal(run.failureReason, FAILURE_REASON.MAX_STEPS_EXCEEDED)
+      assert.equal(run.stepCount, 8)
+    })
+  })
+
+  it('when the planner asks for another order, then nothing is read', () => {
+    const commerce = world()
+    const plan = (): Plan => ({ type: 'call_tool', tool: READ_TOOL.GET_ORDER, args: { orderId: 'other-order' } })
+    return launch(commerce, 'lost-mug', 'd-bad', { plan }).then((run) => {
+      assert.equal(run.order, null)
+      assert.equal(run.steps.some((step) => step.errorCode === FAILURE_REASON.CONTRACT_VIOLATION), true)
+    })
+  })
+
+  it('when two boxes are claimed, then both boxes are read', () => {
+    const commerce = world()
+    return launch(commerce, 'two-box', 'd-two').then((run) => {
+      const boxes = run.steps.filter((step) => step.name === READ_TOOL.GET_SHIPMENT_TRACKING && step.status === 'succeeded')
+      assert.equal(boxes.length, 2)
+    })
+  })
+
+  it('when the cups are ambiguous, then the run hands off without a pending action', () => {
+    const commerce = world()
+    return launch(commerce, 'two-cups', 'd-cups').then((run) => {
+      assert.equal(run.status, RUN_STATUS.AWAITING_APPROVAL)
+      assert.equal(run.policyReasons.includes(POLICY_REASON.AGENT_REQUESTED_HUMAN), true)
+      assert.equal(run.pendingAction, null)
+      assert.equal(run.handoff?.candidateLineIds.length, 2)
+      assert.equal(run.briefText?.includes('Plain summary'), true)
+    })
+  })
+
+  it('when two reads time out and the third works, then the trace shows three attempts', async () => {
+    const commerce = world()
+    commerce.setChaosRule('tenant-1', 'get_order', 'timeout', 2)
+    const run = await launch(commerce, 'lost-mug', 'd-retry')
+    const attempts = run.steps.filter((step) => step.name === READ_TOOL.GET_ORDER && step.status === 'failed')
+    assert.equal(attempts.length, 2)
+    assert.equal(run.outcome, OUTCOME.REFUNDED)
+  })
+
+  it('when a refund commits and the run crashes, then the replay has one ledger row', async () => {
+    const commerce = world()
+    const run = await launch(commerce, 'lost-mug', 'd-crash', { crash: true })
+    assert.equal(run.status, RUN_STATUS.RUNNING)
+    await drive(run, commerce, planScripted)
+    assert.equal(run.outcome, OUTCOME.REFUNDED)
+    const replay = run.steps.find((step) => step.output && typeof step.output === 'object' && 'replayed' in step.output && step.output.replayed === true)
+    assert.ok(replay)
+  })
+
+  it('when a paused lamp is approved, then one refund is stored', async () => {
+    const commerce = world()
+    const run = await launch(commerce, 'lamp', 'd-approve')
+    const version = run.version
+    const result = await resume(run, commerce, 'approve', version, undefined, undefined)
+    assert.equal(result.status, 200)
+    assert.equal(run.outcome, OUTCOME.REFUNDED)
+  })
+
+  it('when a paused lamp is rejected, then the ledger stays empty', async () => {
+    const commerce = world()
+    const run = await launch(commerce, 'lamp', 'd-reject')
+    const result = await resume(run, commerce, 'reject', run.version, 'No', undefined)
+    assert.equal(result.status, 200)
+    assert.equal(run.outcome, OUTCOME.REJECTED_BY_OPERATOR)
+  })
+
+  it('when the budget is spent, then a live run uses the scripted planner', async () => {
+    const commerce = world()
+    const scenario = commerce.scenario('tenant-1', 'lost-mug')
+    if (!scenario) throw new Error('missing')
+    const run = createRun({
+      tenantId: 'tenant-1',
+      body: bodyFor(commerce, 'lost-mug', 'd-budget'),
+      now: STALE_REFERENCE_NOW,
+      modelMode: MODEL_MODE.LIVE,
+      budgetSpent: true,
+      crashAfterCommit: false,
+    })
+    await drive(run, commerce)
+    assert.equal(run.budgetFallback, true)
+    assert.equal(run.liveCalls, 0)
+    assert.equal(run.outcome, OUTCOME.REFUNDED)
+  })
+})

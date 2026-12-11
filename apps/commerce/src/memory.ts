@@ -1,0 +1,209 @@
+import { SHIPMENT_EVENT, SHIPMENT_STATUS, TOOL_ERROR_CODE } from 'refund-guard-domain'
+import { buildScenarios, STALE_REFERENCE_NOW, type Scenario } from './catalog.ts'
+
+export { STALE_REFERENCE_NOW }
+import { createMemoryStore } from './memory-store.ts'
+import { executeRefund, type RefundRequest } from './refund.ts'
+
+export type OrderView = {
+  orderId: string
+  userId: string
+  currency: string
+  placedAt: number
+  totalMinor: number
+  refundedMinor: number
+  lines: {
+    lineId: string
+    sku: string
+    description: string
+    quantity: number
+    unitPriceMinor: number
+    trackingId: string
+  }[]
+}
+
+export type ShipmentView = {
+  trackingId: string
+  orderId: string
+  carrier: string
+  status: string
+  deliveredAt: number | null
+  damageReported: boolean
+  events: { kind: string; occurredAt: number }[]
+}
+
+export type RiskView = {
+  userId: string
+  accountCreatedAt: number
+  returnsLast30Days: number
+  riskTier: string
+}
+
+type ToolOk<T> = { ok: true; data: T; replayed?: boolean }
+type ToolFail = { ok: false; error: { code: string; retryable: boolean; message: string } }
+export type ToolResponse<T> = ToolOk<T> | ToolFail
+
+type Chaos = { tool: string; mode: string; remaining: number }
+
+export class MemoryCommerce {
+  private readonly scenarios = new Map<string, Scenario[]>()
+  private readonly ledgers = new Map<string, ReturnType<typeof createMemoryStore>>()
+  private readonly chaos = new Map<string, Chaos>()
+
+  seedSandbox(tenantId: string): void {
+    this.scenarios.set(tenantId, buildScenarios())
+    this.ledgers.set(tenantId, createMemoryStore(0))
+  }
+
+  deleteTenant(tenantId: string): void {
+    this.scenarios.delete(tenantId)
+    this.ledgers.delete(tenantId)
+  }
+
+  setChaosRule(tenantId: string, tool: string, mode: string, remaining: number): void {
+    this.chaos.set(`${tenantId}:${tool}`, { tool, mode, remaining })
+  }
+
+  scenario(tenantId: string, scenarioId: string): Scenario | null {
+    return this.scenarios.get(tenantId)?.find((item) => item.id === scenarioId) ?? null
+  }
+
+  listScenarios(tenantId: string): Scenario[] {
+    return this.scenarios.get(tenantId) ?? []
+  }
+
+  getOrder(tenantId: string, orderId: string): ToolResponse<OrderView> {
+    const blocked = this.takeChaos(tenantId, 'get_order')
+    if (blocked) return blocked as ToolResponse<OrderView>
+    const scenario = this.findOrder(tenantId, orderId)
+    if (!scenario) return missing('The order was not found.')
+    const refundedMinor = this.refunded(tenantId, orderId)
+    return {
+      ok: true,
+      data: {
+        orderId: scenario.orderId,
+        userId: scenario.userId,
+        currency: scenario.currency,
+        placedAt: scenario.placedAt,
+        totalMinor: total(scenario),
+        refundedMinor,
+        lines: scenario.lines.map((item) => ({
+          lineId: item.id,
+          sku: item.sku,
+          description: item.description,
+          quantity: item.quantity,
+          unitPriceMinor: item.unitPriceMinor,
+          trackingId: item.trackingId,
+        })),
+      },
+    }
+  }
+
+  getShipment(tenantId: string, trackingId: string): ToolResponse<ShipmentView> {
+    const blocked = this.takeChaos(tenantId, 'get_shipment_tracking')
+    if (blocked) return blocked as ToolResponse<ShipmentView>
+    const scenario = this.findBox(tenantId, trackingId)
+    const shipment = scenario?.shipments.find((item) => item.trackingId === trackingId)
+    if (!scenario || !shipment) return missing('The shipment was not found.')
+    return {
+      ok: true,
+      data: {
+        trackingId,
+        orderId: scenario.orderId,
+        carrier: 'Demo Post',
+        status: shipment.status,
+        deliveredAt: shipment.deliveredAt,
+        damageReported: shipment.damageReported,
+        events: shipment.events.map((event) => ({ kind: event.kind, occurredAt: event.occurredAt })),
+      },
+    }
+  }
+
+  getRisk(tenantId: string, userId: string): ToolResponse<RiskView> {
+    const blocked = this.takeChaos(tenantId, 'get_user_risk_profile')
+    if (blocked) return blocked as ToolResponse<RiskView>
+    const scenario = this.scenarios.get(tenantId)?.find((item) => item.userId === userId)
+    if (!scenario) return missing('The customer was not found.')
+    return {
+      ok: true,
+      data: {
+        userId,
+        accountCreatedAt: scenario.accountCreatedAt,
+        returnsLast30Days: scenario.returnsLast30Days,
+        riskTier: scenario.riskTier,
+      },
+    }
+  }
+
+  refund(input: RefundRequest): ToolResponse<{ refundId: string; amountMinor: number; currency: string; idempotencyKey: string; createdAt: number }> {
+    const blocked = this.takeChaos(input.tenantId, 'execute_refund')
+    if (blocked) return blocked as ToolResponse<{ refundId: string; amountMinor: number; currency: string; idempotencyKey: string; createdAt: number }>
+    const order = this.findOrder(input.tenantId, input.orderId)
+    if (!order) return missing('The order was not found.')
+    const ledger = this.ledger(input.tenantId)
+    const refundable = total(order) - this.refunded(input.tenantId, input.orderId)
+    const result = executeRefund(
+      {
+        readKey: ledger.readKey,
+        readDispute: ledger.readDispute,
+        refundableMinor: () => refundable,
+        insert: ledger.insert,
+      },
+      input,
+    )
+    if (!result.ok) return result
+    return { ok: true, data: result.data, replayed: result.replayed }
+  }
+
+  private ledger(tenantId: string): ReturnType<typeof createMemoryStore> {
+    const existing = this.ledgers.get(tenantId)
+    if (existing) return existing
+    const created = createMemoryStore(0)
+    this.ledgers.set(tenantId, created)
+    return created
+  }
+
+  private refunded(tenantId: string, orderId: string): number {
+    return this.ledger(tenantId).ledger.filter((row) => row.orderId === orderId).reduce((sum, row) => sum + row.amountMinor, 0)
+  }
+
+  private findOrder(tenantId: string, orderId: string): Scenario | undefined {
+    return this.scenarios.get(tenantId)?.find((item) => item.orderId === orderId)
+  }
+
+  private findBox(tenantId: string, trackingId: string): Scenario | undefined {
+    return this.scenarios.get(tenantId)?.find((item) => item.shipments.some((shipment) => shipment.trackingId === trackingId))
+  }
+
+  private takeChaos(tenantId: string, tool: string): ToolFail | { ok: true; data: { drifted: true } } | null {
+    const key = `${tenantId}:${tool}`
+    const rule = this.chaos.get(key)
+    if (!rule || rule.remaining <= 0) return null
+    rule.remaining -= 1
+    if (rule.mode === 'timeout') return fail(TOOL_ERROR_CODE.TIMEOUT, true, 'The tool timed out.')
+    if (rule.mode === 'error_500') return fail(TOOL_ERROR_CODE.UPSTREAM_ERROR, true, 'The shop returned an error.')
+    if (rule.mode === 'error_429') return fail(TOOL_ERROR_CODE.RATE_LIMITED, true, 'The shop is busy.')
+    if (rule.mode === 'schema_drift') return { ok: true, data: { drifted: true } }
+    return null
+  }
+}
+
+function total(scenario: Scenario): number {
+  return scenario.lines.reduce((sum, item) => sum + item.quantity * item.unitPriceMinor, 0)
+}
+
+function missing(message: string): ToolFail {
+  return fail(TOOL_ERROR_CODE.NOT_FOUND, false, message)
+}
+
+function fail(code: string, retryable: boolean, message: string): ToolFail {
+  return { ok: false, error: { code, retryable, message } }
+}
+
+export function carrierException(events: { kind: string }[]): boolean {
+  return events.some((event) => event.kind === SHIPMENT_EVENT.EXCEPTION)
+}
+
+export function lostStatus(): string {
+  return SHIPMENT_STATUS.LOST
+}

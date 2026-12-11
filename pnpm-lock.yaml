@@ -17,6 +17,9 @@ importers:
 
   apps/api:
     dependencies:
+      commerce:
+        specifier: workspace:*
+        version: link:../commerce
       hono:
         specifier: ^4.13.14
         version: 4.13.24
@@ -42,6 +45,22 @@ importers:
       vite:
         specifier: ^8.4.1
         version: 8.4.2(@types/node@24.19.5)(jiti@2.7.0)
+
+  apps/commerce:
+    dependencies:
+      refund-guard-domain:
+        specifier: workspace:*
+        version: link:../../packages/domain
+    devDependencies:
+      '@types/node':
+        specifier: ^24.19.2
+        version: 24.19.5
+      oxlint:
+        specifier: ^1.88.0
+        version: 1.97.0
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
 
   apps/web:
     dependencies:
@@ -90,6 +109,10 @@ importers:
         version: 8.4.2(@types/node@24.19.5)(jiti@2.7.0)
 
   packages/domain:
+    dependencies:
+      zod:
+        specifier: ^4.6.6
+        version: 4.6.6
     devDependencies:
       '@types/node':
         specifier: ^24.19.2

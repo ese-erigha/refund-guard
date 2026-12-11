@@ -1,11 +1,13 @@
 import { ERROR_CODE } from 'refund-guard-domain'
 import { Hono } from 'hono'
+import type { DisputeBody } from './engine/run.ts'
+import type { Shop } from './shop.ts'
 
 export type ApiEnv = {
   WEB_ORIGIN: string
 }
 
-export function createApp(webOrigin: string): Hono {
+export function createApp(webOrigin: string, shop?: Shop): Hono {
   const app = new Hono()
 
   app.use('*', async (c, next) => {
@@ -22,6 +24,8 @@ export function createApp(webOrigin: string): Hono {
 
   app.get('/health', (c) => c.json({ ok: true }))
 
+  if (shop) mountShop(app, shop)
+
   app.all('/api/v1/*', (c) => {
     const body = {
       error: {
@@ -33,4 +37,39 @@ export function createApp(webOrigin: string): Hono {
   })
 
   return app
+}
+
+function mountShop(app: Hono, shop: Shop): void {
+  app.post('/api/v1/sandboxes', async (c) => {
+    const result = shop.createSandbox(c.req.header('X-Eval-Token'), Date.now())
+    return c.json(result.body, result.status as 201)
+  })
+  app.post('/api/v1/scenarios/:scenarioId/runs', async (c) => {
+    const token = bearer(c.req.header('Authorization'))
+    const body = await c.req.json().catch(() => ({}))
+    const result = await shop.launch(token, c.req.param('scenarioId'), body.chaos, Date.now())
+    return c.json(result.body, result.status as 202)
+  })
+  app.post('/api/v1/disputes', async (c) => {
+    const token = bearer(c.req.header('Authorization'))
+    const body = (await c.req.json()) as DisputeBody
+    const result = await shop.postDispute(token, body, Date.now())
+    return c.json(result.body, result.status as 202)
+  })
+  app.get('/api/v1/disputes/:disputeId', (c) => {
+    const token = bearer(c.req.header('Authorization'))
+    const result = shop.getDispute(token, c.req.param('disputeId'), Date.now())
+    return c.json(result.body, result.status as 200)
+  })
+  app.post('/api/v1/disputes/:disputeId/resume', async (c) => {
+    const token = bearer(c.req.header('Authorization'))
+    const body = (await c.req.json()) as { decision: string; expectedVersion: number; reason?: string; lineIds?: string[] }
+    const result = await shop.resumeDispute(token, c.req.param('disputeId'), body.decision, body.expectedVersion, body.reason, body.lineIds, Date.now())
+    return c.json(result.body, result.status as 200)
+  })
+}
+
+function bearer(header: string | undefined): string {
+  if (!header?.startsWith('Bearer ')) return ''
+  return header.slice('Bearer '.length)
 }

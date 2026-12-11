@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "refund-guard-domain": "workspace:*",
+    "commerce": "workspace:*",
     "hono": "^4.13.14"
   },
   "devDependencies": {
