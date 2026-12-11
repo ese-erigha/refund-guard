@@ -6,23 +6,23 @@ DLQ=refund-guard-staging-events-dlq
 EVENTS=refund-guard-staging-events
 GATEWAY=refund-guard-staging-ai-gateway
 
-queue_exists() {
-  cf queues list -q | jq -e --arg name "$1" '.[] | select(.queue_name == $name)' >/dev/null
+ensure_queue() {
+  local name="$1"
+  local list
+  if ! list=$(cf queues list -q 2>&1); then
+    printf '%s\n' "$list" >&2
+    exit 1
+  fi
+  if printf '%s' "$list" | jq -e --arg name "$name" '.[] | select(.queue_name == $name)' >/dev/null; then
+    echo "Queue $name exists."
+    return
+  fi
+  cf queues create --queue-name "$name"
+  echo "Created queue $name."
 }
 
-if queue_exists "$DLQ"; then
-  echo "Queue $DLQ exists."
-else
-  cf queues create --queue-name "$DLQ"
-  echo "Created queue $DLQ."
-fi
-
-if queue_exists "$EVENTS"; then
-  echo "Queue $EVENTS exists."
-else
-  cf queues create --queue-name "$EVENTS"
-  echo "Created queue $EVENTS."
-fi
+ensure_queue "$DLQ"
+ensure_queue "$EVENTS"
 
 gateway=$(cf ai-gateway gateways get "$GATEWAY" 2>&1 || true)
 if ! printf '%s' "$gateway" | grep -q 'APIError'; then
@@ -37,9 +37,6 @@ elif printf '%s' "$gateway" | grep -q '404 Not Found'; then
     --rate-limiting-interval 0 \
     --rate-limiting-limit 0
   echo "Created AI Gateway $GATEWAY."
-elif printf '%s' "$gateway" | grep -q '403 Forbidden'; then
-  echo "The CI token cannot read AI Gateway. $GATEWAY already exists, so this deploy continues."
-  echo "Add AI Gateway Edit to the CI token before a later deploy creates a missing gateway."
 else
   printf '%s\n' "$gateway" >&2
   exit 1
