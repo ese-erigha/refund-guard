@@ -6,6 +6,7 @@ This file is the build order. It breaks the work into small stages.
 - [architecture.md](architecture.md) owns the design.
 - [tech-spec.md](tech-spec.md) owns the schemas, the contracts, and the config.
 - [features.md](features.md) lists each feature and its checks. A stage here names the features it ships. It does not repeat their checks.
+- [delivery-web.md](delivery-web.md) is the screen build. A second agent can follow it in parallel. This file does not rebuild those screens.
 
 ## 1. How a stage ships
 
@@ -27,7 +28,7 @@ The workflows arrive in this order:
 
 - `ci.yml` in stage 3.
 - `deploy-api.yml` in stage 6. It covers `apps/api`, `apps/commerce`, `packages`, and `infra`.
-- `deploy-web.yml` in stage 7. It covers `apps/web` and `packages/domain`.
+- `deploy-web.yml` in stage 7. It deploys `apps/web`. The screens themselves are in [delivery-web.md](delivery-web.md).
 - `eval.yml` in stage 21.
 
 One environment, staging. Each resource name is `refund-guard-staging-<role>`.
@@ -105,14 +106,15 @@ One environment, staging. Each resource name is `refund-guard-staging-<role>`.
 
 ## 5. Phase 2. Run engine
 
-### Stage 7. API and web skeletons, and sandboxes (F-9)
+### Stage 7. API sandboxes (F-9)
+
+The web shell is W1 in [delivery-web.md](delivery-web.md). Do not build screens in this stage. If W1 has merged, this stage only adds `deploy-web.yml` and deploys whatever `apps/web` contains.
 
 - **Build**
   - Control migrations for `tenant` and `dispute_index`
   - `apps/api`: CORS for the web origin, the error envelope, `GET /health`, and `POST /api/v1/sandboxes` with `X-Eval-Token`. Sandbox creation renders the policy PDF, extracts it, stores the confirmed policy, and seeds the 20 scenarios through `CommerceService`.
-  - `apps/web`: a shell screen that calls `GET /health` through `http-client.ts`, and the fixture routes for Vite dev
   - `deploy-api.yml`: apply the control migrations, then deploy the API Worker after the commerce Worker
-  - `deploy-web.yml`: build and deploy the web Worker
+  - `deploy-web.yml`: deploy `apps/web` when that app exists
 - **Local check:** the checks of F-9.
 - **You, after the merge:** set `SESSION_SIGNING_KEY` and `EVAL_TOKEN` on the API Worker.
 - **Staging check:** the staging web address shows the API health result. A curl with `X-Eval-Token` creates a sandbox and returns a token.
@@ -186,11 +188,12 @@ On staging, with curl:
 - **Local check:** the checks of F-23 and F-24.
 - **Staging check:** in live mode, "the cup broke" on the two-cup order hands off with both cups as candidates. The $450.00 dispute pauses with a brief that passes the grounding check.
 
-### Stage 16. Console screens (F-25)
+### Stage 16. Console against the API (F-25)
 
-- **Build:** in `apps/web`, the order page, the dispute screen with its working stage and its review stage, the queue as the way back, the brief with its step links, approve and reject, and the handoff line picker. Submit stays on the dispute screen. The fixtures cover every call.
-- **Local check:** the checks of F-25.
-- **Staging check:** put the stage 7 sandbox token in `localStorage` by hand. In the browser, approve a paused dispute, and resolve a handoff by picking one cup.
+The screens are W2 through W5 in [delivery-web.md](delivery-web.md). This stage does not redraw them. Point the deployed web app at the API, then run the F-25 checks against staging.
+
+- **Local check:** the checks of F-25 still pass on fixtures.
+- **Staging check:** put the stage 7 sandbox token in `localStorage`. Approve a paused dispute on the same case page, and resolve a handoff by picking one cup.
 
 ## 8. Phase 5. Public demo
 
@@ -201,9 +204,10 @@ On staging, with curl:
 - **Local check:** the checks of F-26.
 - **Staging check:** a private browser window opens the demo and gets a sandbox with no manual step.
 
-### Stage 18. Scenario launcher (F-27)
+### Stage 18. Faults on the order page (F-27)
 
-- **Build:** the scenarios screen, one button per scenario, and the fault toggles.
+The fault toggle and the fixture cases are W6 in [delivery-web.md](delivery-web.md). This stage checks them against the API.
+
 - **Local check:** the checks of F-27.
 - **Staging check:** the four headline scenarios, the two-item scenario, and the vague-description scenario end as expected in the browser.
 
