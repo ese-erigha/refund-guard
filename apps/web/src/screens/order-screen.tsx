@@ -1,13 +1,14 @@
 import { useState, type FormEvent } from 'react'
 
-import { boxLabel } from '../catalog/labels.ts'
+import { lineDeliveryLabel, orderItemLabel } from '../catalog/labels.ts'
 import { formatMinor } from '../catalog/money.ts'
 import { lineAmount, orderById } from '../catalog/orders.ts'
-import { AppLink } from '../routing/app-link.tsx'
 import { navigate } from '../routing/navigate.ts'
 import { sendComplaint, sendComplaintWithFault } from '../services/api/disputes.service.ts'
+import { BackLink } from '../ui/back-link.tsx'
 import { Button } from '../ui/button.tsx'
 import { EmptyState } from '../ui/empty-state.tsx'
+import { PageGuide } from '../ui/page-guide.tsx'
 
 export function OrderScreen({ orderId }: { orderId: string }) {
   const order = orderById(orderId)
@@ -36,17 +37,37 @@ export function OrderScreen({ orderId }: { orderId: string }) {
 
   return (
     <section>
-      <p className="font-mono text-sm text-mute">{order.orderId}</p>
-      <h1 className="mt-2 text-3xl font-semibold tracking-[-0.03em] text-ink">Order</h1>
-      <ul className="surface-card mt-8 divide-y divide-line overflow-hidden">
-        {order.lines.map((line) => (
-          <li key={line.lineId} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-sm">
-            <span className="text-ink">{line.description}</span>
-            <span className="font-mono text-ink">{formatMinor(lineAmount(line), order.currency)}</span>
-            <span className="text-mute">{boxLabel(line)}</span>
-          </li>
-        ))}
-      </ul>
+      <BackLink href="/" className="mb-6">
+        Back to orders
+      </BackLink>
+      <PageGuide
+        page="order"
+        text="Write what went wrong in your own words, then send. You do not pick a category."
+      />
+      <p className="mt-6 font-mono text-sm text-mute">{order.orderId}</p>
+      <h1 className="mt-2 text-3xl font-semibold tracking-[-0.03em] text-ink">{orderItemLabel(order)}</h1>
+      <div className="surface-card mt-8 overflow-hidden">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-line bg-sunken text-xs tracking-wide text-mute">
+            <tr>
+              <th className="px-5 py-3 font-medium">Item</th>
+              <th className="px-5 py-3 font-medium">Qty</th>
+              <th className="px-5 py-3 font-medium">Price</th>
+              <th className="px-5 py-3 font-medium">Delivery</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {order.lines.map((line) => (
+              <tr key={line.lineId}>
+                <td className="px-5 py-4 text-ink">{line.description}</td>
+                <td className="px-5 py-4 text-ink">{line.quantity}</td>
+                <td className="px-5 py-4 font-mono text-ink">{formatMinor(lineAmount(line), order.currency)}</td>
+                <td className="px-5 py-4 text-ink">{lineDeliveryLabel(line)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <form className="mt-8" onSubmit={(event) => void submit(event)}>
         <label className="block text-sm text-mute" htmlFor="complaint">
           Complaint
@@ -60,10 +81,16 @@ export function OrderScreen({ orderId }: { orderId: string }) {
             onChange={(event) => setDraft(event.target.value)}
           />
         </div>
-        <label className="mt-4 flex items-center gap-2 text-sm text-ink">
-          <input type="checkbox" checked={fault} onChange={(event) => setFault(event.target.checked)} />
-          Fail the first lookup once.
-        </label>
+        <details className="mt-4 text-sm text-mute">
+          <summary className="cursor-pointer">Demo: make a lookup fail</summary>
+          <p className="mt-3">
+            A lookup is the case reading this order. Turn this on and that first read fails. The case reads the order again and then continues. Leave it off for a normal complaint.
+          </p>
+          <label className="mt-3 flex items-center gap-2 text-ink">
+            <input type="checkbox" checked={fault} onChange={(event) => setFault(event.target.checked)} />
+            Fail the first lookup once.
+          </label>
+        </details>
         {error ? <p className="mt-3 text-sm text-danger">{error}</p> : null}
         <div className="mt-4">
           <Button type="submit" disabled={sending || draft.trim().length === 0}>
@@ -71,11 +98,6 @@ export function OrderScreen({ orderId }: { orderId: string }) {
           </Button>
         </div>
       </form>
-      <p className="mt-6 text-sm">
-        <AppLink href="/" className="text-mute">
-          All orders
-        </AppLink>
-      </p>
     </section>
   )
 }

@@ -144,10 +144,10 @@ function lampScript(input: BuildInput): Script {
   const shipmentSeq = built.steps.find((step) => step.name === READ_TOOL.GET_SHIPMENT_TRACKING)?.seq ?? 2
   const brief = note(
     [
-      ['The lamp ($450.00) shows lost in transit.', shipmentSeq],
+      ['The shipping note for the lamp ($450.00) says lost.', shipmentSeq],
       ['The amount is over the $100.00 limit.', policySeq],
     ],
-    'The carrier confirms the loss.',
+    'The delivery company recorded the box as lost.',
     shipmentSeq,
     RECOMMENDATION.APPROVE,
   )
@@ -176,7 +176,7 @@ function twoBoxScript(input: BuildInput): Script {
   const brief = note(
     [
       ['The mug ($28.00) has a damage report.', policySeq],
-      ['The lamp ($120.00) shows lost in transit.', policySeq],
+      ['The shipping note for the lamp ($120.00) says lost.', policySeq],
       ['The total is over the $100.00 limit.', policySeq],
     ],
     'A person should decide both items.',

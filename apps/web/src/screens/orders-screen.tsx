@@ -1,25 +1,45 @@
-import { formatMinor } from '../catalog/money.ts'
-import { orderBoxLabel, orderItemLabel } from '../catalog/labels.ts'
+import { orderDeliveryLabel, orderItemLabel } from '../catalog/labels.ts'
+import { formatMinor, formatPlaced } from '../catalog/money.ts'
 import { ORDERS, orderTotal } from '../catalog/orders.ts'
 import { AppLink } from '../routing/app-link.tsx'
+import { PageGuide } from '../ui/page-guide.tsx'
 
 export function OrdersScreen() {
   return (
     <section>
+      <PageGuide
+        page="orders"
+        text="These are shop orders. Open one and write what went wrong. Delivery means the package arrived or is still on the way. It does not say the item is damaged."
+      />
       <h1 className="text-3xl font-semibold tracking-[-0.03em] text-ink">Orders</h1>
       <p className="mt-2 text-mute">Choose an order, then describe what went wrong.</p>
-      <ul className="surface-card mt-8 divide-y divide-line overflow-hidden">
-        {ORDERS.map((order) => (
-          <li key={order.orderId}>
-            <AppLink href={`/orders/${order.orderId}`} className="flex flex-wrap items-center gap-x-6 gap-y-2 px-5 py-4 hover:bg-sunken">
-              <span className="font-mono text-sm text-ink">{order.orderId}</span>
-              <span className="min-w-40 flex-1 text-sm text-ink">{orderItemLabel(order)}</span>
-              <span className="font-mono text-sm text-ink">{formatMinor(orderTotal(order), order.currency)}</span>
-              <span className="text-sm text-mute">{orderBoxLabel(order)}</span>
-            </AppLink>
-          </li>
-        ))}
-      </ul>
+      <div className="surface-card mt-8 overflow-hidden">
+        <table className="w-full text-left text-sm">
+          <thead className="border-b border-line bg-sunken text-xs tracking-wide text-mute">
+            <tr>
+              <th className="px-5 py-3 font-medium">Order</th>
+              <th className="px-5 py-3 font-medium">Placed</th>
+              <th className="px-5 py-3 font-medium">Total</th>
+              <th className="px-5 py-3 font-medium">Delivery</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-line">
+            {ORDERS.map((order) => (
+              <tr key={order.orderId} className="hover:bg-sunken">
+                <td className="px-5 py-4">
+                  <AppLink href={`/orders/${order.orderId}`} className="text-ink">
+                    {orderItemLabel(order)}
+                  </AppLink>
+                  <p className="mt-1 font-mono text-xs text-mute">{order.orderId}</p>
+                </td>
+                <td className="px-5 py-4 text-ink">{formatPlaced(order.placedAt)}</td>
+                <td className="px-5 py-4 font-mono text-ink">{formatMinor(orderTotal(order), order.currency)}</td>
+                <td className="px-5 py-4 text-ink">{orderDeliveryLabel(order)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </section>
   )
 }

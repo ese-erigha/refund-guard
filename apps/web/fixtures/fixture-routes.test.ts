@@ -80,7 +80,7 @@ describe('fixture routes', () => {
     assert.equal(detail.status, RUN_STATUS.AWAITING_APPROVAL)
     assert.equal(detail.amountMinor, 45_000)
     assert.equal(detail.pendingAction?.amountMinor, 45_000)
-    assert.equal(detail.brief?.sentences[0]?.text, 'The lamp ($450.00) shows lost in transit.')
+    assert.equal(detail.brief?.sentences[0]?.text, 'The shipping note for the lamp ($450.00) says lost.')
     assert.equal(detail.budgetFallback, false)
   })
 

@@ -789,9 +789,9 @@ Summary shape:
   "handoff": null,
   "brief": {
     "grounded": true,
-    "sentences": [{ "text": "The lamp ($450.00) shows lost in transit.", "sourceSeqs": [6] }],
+    "sentences": [{ "text": "The shipping note for the lamp ($450.00) says lost.", "sourceSeqs": [6] }],
     "recommendation": "approve",
-    "recommendationReason": { "text": "The carrier confirms the loss.", "sourceSeqs": [6] }
+    "recommendationReason": { "text": "The delivery company recorded the box as lost.", "sourceSeqs": [6] }
   },
   "createdAt": 1765324800000,
   "updatedAt": 1765324812000

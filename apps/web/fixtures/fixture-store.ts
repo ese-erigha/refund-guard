@@ -10,7 +10,7 @@ import {
 } from 'refund-guard-domain'
 
 import { lineAmount, orderById, orderTotal, type CatalogOrder } from '../src/catalog/orders.ts'
-import type { DisputeDetail, DisputeStep, DisputeSummary } from '../src/services/api/dispute-types.ts'
+import type { DisputeDetail, DisputeStep, WaitingRow } from '../src/services/api/dispute-types.ts'
 import { buildScript, decisionStep, refundStep, STEP_MS, type Script } from './recorded-cases.ts'
 
 const FIXTURE_CODE = {
@@ -36,6 +36,7 @@ export type OpenSuccess = {
 type Stored = {
   id: string
   order: CatalogOrder
+  customerMessage: string
   startedAt: number
   version: number
   script: Script
@@ -69,7 +70,15 @@ export function openDispute(body: unknown, now: number): OpenSuccess | StoreFail
     customerMessage: complaint.customerMessage,
     fault: complaint.fault,
   })
-  const stored: Stored = { id, order, startedAt: now, version: 1, script, settled: null }
+  const stored: Stored = {
+    id,
+    order,
+    customerMessage: complaint.customerMessage,
+    startedAt: now,
+    version: 1,
+    script,
+    settled: null,
+  }
   disputes.push(stored)
   return { ok: true, disputeId: id, status: RUN_STATUS.PENDING, version: 1 }
 }
@@ -80,11 +89,11 @@ export function readDispute(id: string, now: number): DisputeDetail | null {
   return project(stored, now)
 }
 
-export function readDisputes(status: string | null, now: number): DisputeSummary[] {
+export function readDisputes(status: string | null, now: number): WaitingRow[] {
   const visible = disputes.map((stored) => project(stored, now))
   const filtered = status === null ? visible : visible.filter((item) => item.status === status)
   filtered.sort((left, right) => left.createdAt - right.createdAt || left.disputeId.localeCompare(right.disputeId))
-  return filtered.map((item) => toSummary(item))
+  return filtered.map((item) => toSummary(item, disputes.find((stored) => stored.id === item.disputeId)))
 }
 
 export function resumeDispute(id: string, body: unknown, now: number): { status: number; body: unknown } | StoreFailure {
@@ -215,9 +224,12 @@ function nextSeq(steps: DisputeStep[]): number {
   return max + 1
 }
 
-function toSummary(detail: DisputeDetail): DisputeSummary {
+function toSummary(detail: DisputeDetail, stored: Stored | undefined): WaitingRow {
   return {
     disputeId: detail.disputeId,
+    itemLabel: stored ? stored.order.lines.map((line) => line.description).join(', ') : null,
+    orderId: stored?.order.orderId ?? null,
+    complaint: stored?.customerMessage ?? null,
     status: detail.status,
     version: detail.version,
     outcome: detail.outcome,

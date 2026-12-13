@@ -1,4 +1,6 @@
-import { ACTION_TYPE, READ_TOOL, STEP_KIND, STEP_STATUS } from 'refund-guard-domain'
+import { ACTION_TYPE, READ_TOOL, ShipmentResult, STEP_KIND, STEP_STATUS } from 'refund-guard-domain'
+
+import { carrierRecordLabel } from '../catalog/labels.ts'
 
 import type { DisputeStep } from '../services/api/dispute-types.ts'
 import { MODEL_ANSWER } from './model-answer.ts'
@@ -7,7 +9,7 @@ export function stepCaption(step: DisputeStep): string {
   if (step.kind === STEP_KIND.ERROR) return 'The run stopped after the refund.'
   if (step.status === STEP_STATUS.FAILED && step.name === READ_TOOL.GET_ORDER) return 'The order lookup failed.'
   if (step.kind === STEP_KIND.TOOL && step.name === READ_TOOL.GET_ORDER) return 'Read the order.'
-  if (step.kind === STEP_KIND.TOOL && step.name === READ_TOOL.GET_SHIPMENT_TRACKING) return 'Read the box.'
+  if (step.kind === STEP_KIND.TOOL && step.name === READ_TOOL.GET_SHIPMENT_TRACKING) return boxCaption(step)
   if (step.kind === STEP_KIND.TOOL && step.name === READ_TOOL.GET_USER_RISK_PROFILE) return 'Read the customer.'
   if (step.kind === STEP_KIND.TOOL && step.name === ACTION_TYPE.REFUND) return 'Sent the refund.'
   if (isReplayed(step)) return 'Found the same refund. No second payment.'
@@ -18,14 +20,16 @@ export function stepCaption(step: DisputeStep): string {
   return 'Recorded a step.'
 }
 
-export function stepMeta(step: DisputeStep): string {
-  const parts = [`Attempt ${step.attempt}`]
-  if (step.latencyMs !== null) parts.push(`${step.latencyMs} ms`)
-  if (step.inputTokens !== null && step.outputTokens !== null) {
-    parts.push(`${step.inputTokens} in, ${step.outputTokens} out`)
-  }
-  if (step.idempotencyKey !== null) parts.push(step.idempotencyKey)
-  return parts.join(', ')
+export function stepMeta(step: DisputeStep): string | null {
+  if (step.name !== ACTION_TYPE.REFUND || step.idempotencyKey === null) return null
+  return step.idempotencyKey
+}
+
+function boxCaption(step: DisputeStep): string {
+  const parsed = ShipmentResult.safeParse(step.output)
+  if (!parsed.success) return 'Read the shipping note.'
+  const record = carrierRecordLabel({ boxStatus: parsed.data.status, damageReported: parsed.data.damageReported })
+  return `Read the shipping note: ${record}.`
 }
 
 function modelCaption(step: DisputeStep): string {

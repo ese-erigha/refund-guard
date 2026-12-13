@@ -5,6 +5,7 @@ import { OrderScreen } from './screens/order-screen.tsx'
 import { OrdersScreen } from './screens/orders-screen.tsx'
 import { QueueScreen } from './screens/queue-screen.tsx'
 import { AppShell } from './shell/app-shell.tsx'
+import { BackLink } from './ui/back-link.tsx'
 import { EmptyState } from './ui/empty-state.tsx'
 
 export function App() {
@@ -16,7 +17,18 @@ export function App() {
       {route.name === 'order' ? <OrderScreen orderId={route.orderId} /> : null}
       {route.name === 'case' ? <CaseScreen disputeId={route.disputeId} /> : null}
       {route.name === 'queue' ? <QueueScreen /> : null}
-      {route.name === 'missing' ? <EmptyState title="This page was not found." /> : null}
+      {route.name === 'missing' ? <MissingScreen /> : null}
     </AppShell>
+  )
+}
+
+function MissingScreen() {
+  return (
+    <section>
+      <BackLink href="/" className="mb-6">
+        Back to orders
+      </BackLink>
+      <EmptyState title="This page was not found." />
+    </section>
   )
 }

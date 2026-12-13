@@ -122,7 +122,7 @@ This file lists each feature, its phase, and the checks that prove it. Each chec
 - **F-25: Console.** `apps/web` is the only demo site. It serves the order page, the dispute screen, the queue, the brief, the approve and reject controls, and the handoff line picker.
   - Check: submit leaves the visitor on the dispute screen.
   - Check: while the run is working, Approve and Reject are hidden.
-  - Check: when the run pauses, the same screen shows "You are now the reviewer." and the decision controls, without a navigation change.
+  - Check: when the run pauses, the same screen shows "Approve or reject this complaint." and the decision controls, without a navigation change.
   - Check: a completed refund or a denial hides those controls.
   - Check: the queue lists `AWAITING_APPROVAL` disputes, oldest first, and opening a row shows that dispute already in the review.
   - Check: the dispute screen refreshes every 2 seconds while the run is active and stops when it is terminal.

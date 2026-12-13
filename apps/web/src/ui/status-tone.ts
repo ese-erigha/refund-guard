@@ -13,7 +13,7 @@ export function statusTone(status: RunStatus, outcome: Outcome | null): { label:
   if (status === RUN_STATUS.PENDING || status === RUN_STATUS.RUNNING) {
     return { label: 'Working', tone: STATUS_TONE.WORKING }
   }
-  if (status === RUN_STATUS.AWAITING_APPROVAL) return { label: 'Waiting', tone: STATUS_TONE.WAITING }
+  if (status === RUN_STATUS.AWAITING_APPROVAL) return { label: 'Needs review', tone: STATUS_TONE.WAITING }
   if (status === RUN_STATUS.FAILED) return { label: 'Failed', tone: STATUS_TONE.DANGER }
   if (outcome === OUTCOME.REFUNDED || outcome === OUTCOME.REPLACED) {
     return { label: 'Refunded', tone: STATUS_TONE.REFUNDED }

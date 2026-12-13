@@ -7,7 +7,9 @@ export function PolicyLinks({ reasons, claimTypes }: { reasons: PolicyReason[]; 
   const links = policyLinks(reasons, claimTypes)
   if (links.length === 0) return null
   return (
-    <div className="mt-6 space-y-2">
+    <section className="mt-8">
+      <h2 className="text-sm font-medium text-mute">Why</h2>
+      <div className="mt-2 space-y-2">
       {links.map((item) => (
         <a
           key={item.text}
@@ -19,7 +21,8 @@ export function PolicyLinks({ reasons, claimTypes }: { reasons: PolicyReason[]; 
           {item.text}
         </a>
       ))}
-    </div>
+      </div>
+    </section>
   )
 }
 

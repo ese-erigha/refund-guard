@@ -23,8 +23,8 @@ export function ResetButton() {
   return (
     <div className="flex items-center gap-3">
       {error ? <span className="text-sm text-danger">{error}</span> : null}
-      <Button type="button" variant={BUTTON_VARIANT.SECONDARY} disabled={pending} onClick={() => void reset()}>
-        Reset
+      <Button type="button" variant={BUTTON_VARIANT.DANGER} disabled={pending} onClick={() => void reset()}>
+        Start over
       </Button>
     </div>
   )

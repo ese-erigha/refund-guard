@@ -11,17 +11,17 @@ The app then builds a private copy of a small shop, just for you. That copy is c
 During this setup the app fills the shop records:
 
 - A set of orders, with items, prices, and which box each item shipped in.
-- A delivery record for each box, such as delivered, lost, or damaged.
+- A delivery record for each box. The order list shows that record as Delivered, On the way, or Returned. A damage report and a lost box stay on the record. The list does not call the order damaged or lost. The visitor says that in the complaint.
 - A trust rating for each customer: low risk, medium risk, or high risk.
 - A short refund policy, written as an ordinary document and saved as a PDF.
 
 The app then reads that PDF back and pulls out the rules: the dollar limit, how many days a customer has, and what proof a claim needs. It keeps those rules only when they match the document. If a required sentence is missing, it does not invent a number. Later complaints in that sandbox wait for a person.
 
-**You see** a list of orders, the way an order history looks. Each row shows the order, the items, and whether the package arrived.
+**You see** a list of orders, the way an order history looks. Each row names the order, the date, the items, the total, and the delivery: Delivered, On the way, Returned, or Partly delivered.
 
 ## 2. You open an order and write a complaint
 
-You click an order. The page shows that order only: the items, the prices, and what happened to each box.
+You click an order. The page shows that order only: each item, the quantity, the price, and whether that package is delivered or still on the way.
 
 Under the order is a box for free text. You write the complaint in your own words. You do not pick a claim type from a menu.
 
@@ -35,7 +35,7 @@ You submit the form. The app receives two things: which order this is, and the t
 
 It answers right away that the complaint was accepted. The decision is not finished yet. A case opens and the work starts in the background.
 
-You stay on that case. There is one site, and this page is where both parts of the job happen. First you are the person who filed the complaint. If a person must decide, the same page becomes the review, and a line says "You are now the reviewer."
+You stay on that case. There is one site, and this page is where both parts of the job happen. First you are the person who filed the complaint. If a person must decide, the same page asks you to approve or reject the complaint.
 
 **You see** the case page. It is empty for a moment, then lines start to appear.
 
@@ -70,11 +70,11 @@ The assistant reads the order, the box, and the trust rating. The rules agree. T
 
 ## 6. A large claim waits for you
 
-Try the $450 order. The assistant gathers the same kind of facts, but the policy limit is $100. The case stops on the same page. The line "You are now the reviewer." appears, with the decision controls under it.
+Try the $450 order. The assistant gathers the same kind of facts, but the policy limit is $100. The case stops on the same page. The title is the item. The complaint and the shipping note come before the review. The review asks you to approve or reject, and it holds the note and the decision controls.
 
-At the top is a short note from the assistant: what the customer said, what the records show, and a recommendation. Each sentence points at the record or the policy page it came from. If a sentence mentions something those records do not show, the app replaces the note with a plain summary.
+The note says what the customer said, what the records show, and a recommendation. Each sentence points at the record or the policy page it came from. If a sentence mentions something those records do not show, the app replaces the note with a plain summary.
 
-The queue lists every case still waiting. It is the way back if you leave, or if you file another complaint. Opening a row returns you to that case, already on the review. You do not need the queue to approve the case in front of you.
+The case page shows Back to orders at the top. Needs review in the header opens the list of cases that still need a person. The needs review page shows Back to orders at the top. Opening a row returns you to that case, already on the review. You do not need that list to approve the case in front of you.
 
 You choose:
 
@@ -113,6 +113,6 @@ Some orders also have switches that make a lookup slow or broken. Turn one on an
 
 ## 11. You start over
 
-**Reset** throws this sandbox away and builds a new one. The orders, the delivery records, and a new copy of the policy PDF are created again. Your old cases are gone.
+**Start over** throws this sandbox away and builds a new one. The orders, the delivery records, and a new copy of the policy PDF are created again. Your old cases are gone.
 
 The sandbox also disappears on its own after 24 hours. A new tab, or a return later the same day, keeps the same sandbox.

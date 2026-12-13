@@ -20,10 +20,10 @@ Use these tokens. Do not invent a second palette.
 - Canvas `#f7f7f9`. Surface `#ffffff`. Sunken `#f3f4f7`. Ink `#0b0c10`. Mute `#646877`.
 - Accent `#2f5bff`. Success `#0c8f5a`. Warning `#a86400`. Danger `#cf2a3e`. Each status has a soft tint behind it.
 - Page width `72rem`. Side padding `1.25rem`, `2rem` from the small breakpoint up.
-- Header: sticky, 3.5rem tall, canvas at 80% opacity, a blur, and a hairline under it. The wordmark is RefundGuard. Reset sits on the right.
+- Header: sticky, 3.5rem tall, canvas at 80% opacity, a blur, and a hairline under it. The wordmark is RefundGuard. Needs review and Start over sit on the right.
 - Backdrop: a faint grid and a blue glow at the top that fades out.
 - Cards: white, 1rem corner, a 1px line, and a small shadow. A raised card uses a larger shadow.
-- Primary button: ink background, white text. Secondary: white, a line, ink text. Ghost: mute text, no fill.
+- Primary button: ink background, white text. Secondary: white, a line, ink text. Ghost: mute text, no fill. Danger: pale red fill, red text. Start over uses danger because it throws the sandbox away. Needs review stays plain text.
 - Focus: a 2px accent outline. Inputs use a blue ring on the field, not on the inner control.
 - Motion: a short rise of 6px when a step appears. A shimmer skeleton while a list loads.
 
@@ -33,12 +33,16 @@ Status colors: working is accent, waiting is warning, refunded is success, denie
 
 One site. The visitor files the complaint and reviews it. Submit does not open a second app.
 
-- **Orders `/`.** The seeded orders. Each row shows the order id, the items, the total, and the box status. Reset is in the header.
-- **Order `/orders/:orderId`.** That order only: lines, prices, and the box for each line. Under it, a free-text complaint and Send. No claim-type menu.
-- **Case `/cases/:disputeId`.** Two stages on this page.
-  - Working: steps appear as the fixture advances. Approve and Reject stay hidden.
-  - Your decision: the same page shows "You are now the reviewer." The note, the policy sentence, and the buttons appear in place. A refund or a denial hides the buttons and shows the ending.
-- **Queue `/queue`.** Cases still waiting, oldest first. Opening a row returns to that case, already in the review. The visitor does not need the queue to decide the case they just sent.
+- **Orders `/`.** The seeded orders, in the shape of an order history. The order name is the items. The order id sits under that name. The other columns are Placed, Total, and Delivery. Delivery is Delivered, On the way, Returned, or Partly delivered. A damage report and a lost box do not change this column. Those facts stay on the shipping note. The visitor names them in the complaint. Start over is in the header.
+- **Order `/orders/:orderId`.** Back to orders sits at the top. The columns are Item, Qty, Price, and Delivery, with the same delivery words as the list. Under it, a free-text complaint and Send. No claim-type menu. A closed demo section explains a lookup failure. Leave it off for a normal complaint.
+- **Case `/cases/:disputeId`.** Back to orders sits at the top. The title is the item. Needs review stays in the header, and the page does not repeat it.
+  - The complaint is what the customer wrote.
+  - The shipping note is what the delivery company recorded about the box. The table columns are Item, Claim, Amount, and Shipping note.
+  - Why is the policy sentence.
+  - What the system did is the trace. The shipping step names the shipping note. Attempt counts, timings, and token counts stay off the lines. The refund key stays on the refund step.
+  - A review shows the complaint, the shipping note, and why, then Approve and Reject. The line says "Approve or reject this complaint." Those buttons stay hidden while the case is working. A finished case shows one result line, such as "Refunded $28.00."
+- **Needs review `/queue`.** Back to orders sits at the top. Complaints that still need a person, oldest first. Each row shows the order. The order id sits under the item name. The other columns are the complaint, the amount, why it waits, and when it was filed. A long complaint is cut to two lines. The full text is on the case. Opening a row returns to that case, already in the review. The visitor does not need this list to decide the case they just sent.
+- Each page shows a short guide. Hide removes it for the rest of the browser session.
 - **Policy.** A link on the case opens the PDF on the cited page. In dev, the fixture serves a sample PDF.
 
 ## 4. Stages
@@ -63,7 +67,7 @@ Stage 3 of [delivery.md](delivery.md) copies the template, which already has thi
 
 ### W4. The review on the same page
 
-- **Build:** when the fixture status is `AWAITING_APPROVAL`, the same page shows "You are now the reviewer.", the note, and Approve and Reject. Reject asks for a reason and stays disabled until the reason is typed. The queue lists waiting cases and links back to this page.
+- **Build:** when the fixture status is `AWAITING_APPROVAL`, the same page shows the complaint and the shipping note, then "Approve or reject this complaint.", the note, and Approve and Reject. Reject asks for a reason and stays disabled until the reason is typed. The queue lists waiting cases and links back to this page.
 - **Local check:** the $450 fixture pauses on the case page without a route change. The queue opens that same case. A completed denial fixture hides the buttons.
 
 ### W5. Two items, and a handoff

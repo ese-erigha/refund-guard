@@ -9,8 +9,8 @@ export function AppHeader() {
           RefundGuard
         </AppLink>
         <div className="flex items-center gap-5">
-          <AppLink href="/queue" className="text-sm text-mute">
-            Queue
+          <AppLink href="/queue" className="text-sm font-medium text-ink">
+            Needs review
           </AppLink>
           <ResetButton />
         </div>

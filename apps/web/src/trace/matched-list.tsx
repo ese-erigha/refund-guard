@@ -1,4 +1,4 @@
-import { boxLabel, claimLabel } from '../catalog/labels.ts'
+import { carrierRecordLabel, claimLabel } from '../catalog/labels.ts'
 import { formatMinor } from '../catalog/money.ts'
 import type { DisputeDetail } from '../services/api/dispute-types.ts'
 import { readMatchedItems } from './read-trace.ts'
@@ -8,18 +8,29 @@ export function MatchedList({ detail }: { detail: DisputeDetail }) {
   if (items.length === 0) return null
   const currency = detail.currency ?? 'USD'
   return (
-    <ul className="surface-card mt-6 divide-y divide-line overflow-hidden">
-      {items.map((item) => {
-        const box = boxLabel({ boxStatus: item.boxStatus, damageReported: item.damageReported })
-        return (
-          <li key={item.lineId} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 text-sm">
-            <span className="text-ink">{item.description}</span>
-            <span className="text-mute">{claimLabel(item.claimType)}</span>
-            <span className="font-mono text-ink">{formatMinor(item.amountMinor, currency)}</span>
-            <span className="text-mute">{box}</span>
-          </li>
-        )
-      })}
-    </ul>
+    <div className="surface-card mt-6 overflow-hidden">
+      <table className="w-full text-left text-sm">
+        <thead className="border-b border-line bg-sunken text-xs tracking-wide text-mute">
+          <tr>
+            <th className="px-5 py-3 font-medium">Item</th>
+            <th className="px-5 py-3 font-medium">Claim</th>
+            <th className="px-5 py-3 font-medium">Amount</th>
+            <th className="px-5 py-3 font-medium">Shipping note</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-line">
+          {items.map((item) => (
+            <tr key={item.lineId}>
+              <td className="px-5 py-4 text-ink">{item.description}</td>
+              <td className="px-5 py-4 text-ink">{claimLabel(item.claimType)}</td>
+              <td className="px-5 py-4 font-mono text-ink">{formatMinor(item.amountMinor, currency)}</td>
+              <td className="px-5 py-4 text-ink">
+                {carrierRecordLabel({ boxStatus: item.boxStatus, damageReported: item.damageReported })}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   )
 }

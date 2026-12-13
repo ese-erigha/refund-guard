@@ -131,6 +131,6 @@ Facts:
 
 Haiku returns: "The lamp cost $450 and the box is marked lost. That is over the $100 limit. A person should decide."
 
-The object checks that $450 and $100 appear in the facts. They do, so the note stays. The case page shows the note, then "You are now the reviewer.", then Approve and Reject.
+The object checks that $450 and $100 appear in the facts. They do, so the note stays. The case page shows the complaint and the shipping note, then the note, then Approve and Reject.
 
 If the note mentions a fact that is not in the list, the object throws the note away and shows a plain summary instead. The pause and the $450 refund amount do not change.

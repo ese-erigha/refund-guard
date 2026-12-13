@@ -26,6 +26,25 @@ export type MatchedItem = {
   damageReported: boolean
 }
 
+export function readCaseHeading(steps: DisputeStep[], disputeId: string): { title: string; complaint: string | null } {
+  const lines = readOrderLines(steps)
+  const title = lines.length > 0 ? lines.map((line) => line.description).join(', ') : disputeId
+  const complaint = readComplaint(steps)
+  return { title, complaint }
+}
+
+function readComplaint(steps: DisputeStep[]): string | null {
+  const step = steps.find((entry) => entry.kind === STEP_KIND.MODEL)
+  if (!step || !isRecord(step.input)) return null
+  const message = step.input.customerMessage
+  if (typeof message !== 'string' || message.length === 0) return null
+  return message
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null
+}
+
 export function readOrderLines(steps: DisputeStep[]): OrderLineView[] {
   const step = steps.find(
     (entry) => entry.kind === STEP_KIND.TOOL && entry.name === READ_TOOL.GET_ORDER && entry.status === STEP_STATUS.SUCCEEDED,

@@ -146,11 +146,11 @@ A run never reports `FAILED` while the result of a refund or a replacement is un
 
 One web app serves the demo. The visitor files the complaint and reviews it. There is no second site for approval. The web app is separate from the API. It has no storefront screens.
 
-- **Scenarios.** The preset scenarios, with one launch button each. Some scenarios have a fault toggle. A **Reset** button creates a fresh sandbox.
-- **Queue.** The disputes in this sandbox that are still waiting. A filter can show other statuses. Each row shows the dispute id, the amount, the risk tier, the policy reasons, and the time in the queue. Opening a row returns to that dispute, already on the review. The visitor does not need the queue to decide the case they just filed.
+- **Orders.** The order history. Each row shows the order, the date, the items, the total, and the delivery. Delivery is Delivered, On the way, Returned, or Partly delivered. A lost box and a damage report stay on the shipping note. The list does not mark the order lost or damaged. The visitor writes that in the complaint. A **Start over** button creates a fresh sandbox. Your old cases are gone.
+- **Needs review.** The disputes in this sandbox that still need a person. A filter can show other statuses. Each row shows the dispute id, the amount, the risk tier, the policy reasons, and the time in the queue. Opening a row returns to that dispute, already on the review. The visitor does not need the queue to decide the case they just filed.
 - **Dispute.** One dispute on one screen. Submit leaves the visitor here. The screen has two stages.
   - **Working**, while the status is `PENDING` or `RUNNING`. The trace grows. Approve and Reject stay hidden.
-  - **Your decision**, when the status becomes `AWAITING_APPROVAL`. The same screen shows "You are now the reviewer." The brief and the decision controls appear in place.
+  - **Your decision**, when the status becomes `AWAITING_APPROVAL`. The same screen asks you to approve or reject the complaint. The brief and the decision controls appear after the complaint and the shipping note.
   - A status badge and the version.
   - The ordered trace. Each step shows the kind, the tool, the input, the output, the attempt count, the latency, and the token count.
   - The idempotency key of each mutating action, in the form `{disputeId}:{actionType}:{stepIndex}`.

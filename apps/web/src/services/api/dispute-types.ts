@@ -78,8 +78,14 @@ export type DisputeDetail = DisputeSummary & {
   steps: DisputeStep[]
 }
 
+export type WaitingRow = DisputeSummary & {
+  itemLabel: string | null
+  orderId: string | null
+  complaint: string | null
+}
+
 export type DisputeList = {
-  disputes: DisputeSummary[]
+  disputes: WaitingRow[]
   nextCursor: string | null
 }
 

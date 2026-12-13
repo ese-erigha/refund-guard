@@ -11,21 +11,37 @@ import {
 
 import type { CatalogOrder } from './orders.ts'
 
-export function boxLabel(line: { boxStatus: ShipmentStatus; damageReported: boolean }): string {
-  if (line.damageReported) return 'Damaged'
-  if (line.boxStatus === SHIPMENT_STATUS.LOST) return 'Lost'
-  if (line.boxStatus === SHIPMENT_STATUS.DELIVERED) return 'Delivered'
-  if (line.boxStatus === SHIPMENT_STATUS.IN_TRANSIT) return 'In transit'
+export const DELIVERY_LABEL = {
+  DELIVERED: 'Delivered',
+  ON_THE_WAY: 'On the way',
+  RETURNED: 'Returned',
+  PARTLY: 'Partly delivered',
+} as const
+
+export function carrierRecordLabel(line: { boxStatus: ShipmentStatus; damageReported: boolean }): string {
+  const delivery = carrierStatusLabel(line.boxStatus)
+  if (!line.damageReported) return delivery
+  return `${delivery}, damage note`
+}
+
+function carrierStatusLabel(status: ShipmentStatus): string {
+  if (status === SHIPMENT_STATUS.LOST) return 'Lost'
+  if (status === SHIPMENT_STATUS.DELIVERED) return 'Delivered'
+  if (status === SHIPMENT_STATUS.IN_TRANSIT) return 'On the way'
   return 'Returned'
 }
 
-export function orderBoxLabel(item: CatalogOrder): string {
-  const labels: string[] = []
-  for (const entry of item.lines) {
-    const label = boxLabel(entry)
-    if (!labels.includes(label)) labels.push(label)
-  }
-  return labels.join(', ')
+export function lineDeliveryLabel(line: { boxStatus: ShipmentStatus }): string {
+  if (line.boxStatus === SHIPMENT_STATUS.RETURNED) return DELIVERY_LABEL.RETURNED
+  if (line.boxStatus === SHIPMENT_STATUS.DELIVERED) return DELIVERY_LABEL.DELIVERED
+  return DELIVERY_LABEL.ON_THE_WAY
+}
+
+export function orderDeliveryLabel(item: CatalogOrder): string {
+  const labels = item.lines.map((entry) => lineDeliveryLabel(entry))
+  const first = labels[0]
+  if (first !== undefined && labels.every((label) => label === first)) return first
+  return DELIVERY_LABEL.PARTLY
 }
 
 export function orderItemLabel(item: CatalogOrder): string {
@@ -58,9 +74,9 @@ export function reasonLabel(reason: PolicyReason): string {
   return 'Policy not confirmed'
 }
 
-export function waitingLabel(createdAt: number, now: number): string {
+export function filedLabel(createdAt: number, now: number): string {
   const minutes = Math.max(0, Math.floor((now - createdAt) / 60_000))
   if (minutes < 1) return 'Just now'
-  if (minutes === 1) return '1 minute'
-  return `${minutes} minutes`
+  if (minutes === 1) return '1 minute ago'
+  return `${minutes} minutes ago`
 }
