@@ -1,0 +1,52 @@
+name: Check and deploy
+
+on:
+  pull_request:
+  push:
+    branches:
+      - develop
+
+env:
+  CF_SEND_TELEMETRY: "false"
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    name: Lint, typecheck, test, and build
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:sync
+      - run: pnpm turbo run lint typecheck test build
+
+  changes:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-latest
+    name: Choose the Workers to deploy
+    outputs:
+      web: ${{ steps.filter.outputs.web }}
+      api: ${{ steps.filter.outputs.api }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: filter
+        run: bash .github/workflows/changed-deploys.sh "${{ github.event.before }}" "${{ github.sha }}"
+
+  deploy-web:
+    needs: [check, changes]
+    if: needs.check.result == 'success' && needs.changes.result == 'success' && needs.changes.outputs.web == 'true'
+    uses: ./.github/workflows/deploy-web.yml
+    secrets: inherit
+
+  deploy-api:
+    needs: [check, changes]
+    if: needs.check.result == 'success' && needs.changes.result == 'success' && needs.changes.outputs.api == 'true'
+    uses: ./.github/workflows/deploy-api.yml
+    secrets: inherit

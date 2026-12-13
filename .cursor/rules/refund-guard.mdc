@@ -104,5 +104,5 @@ The public prefix is `/api/v1`. `GET /health` stays at the root. JSON fields are
 
 - Do not commit secrets. Logs omit the customer message, `OPENROUTER_API_KEY`, `AI_GATEWAY_TOKEN`, `SESSION_SIGNING_KEY`, `EVAL_TOKEN`, `TURNSTILE_SECRET_KEY`, and the visitor IP. Do not commit `.env.var`.
 - **Do not commit or push** unless the user asks in that message.
-- **Do not deploy.** A push to `develop` deploys. Forbidden unless the user asks: `cf deploy`, `git push`.
+- **Do not deploy.** A push to `develop` runs the check. A green check deploys. Forbidden unless the user asks: `cf deploy`, `git push`.
 - Do not mention another product in rules, skills, comments, or workflow names.

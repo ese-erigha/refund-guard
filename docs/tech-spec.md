@@ -996,12 +996,12 @@ The command exits non-zero when compliance is below 1.0, when a duplicate side e
 
 Four GitHub workflows. The two deploy workflows stay apart, so a screen change does not redeploy the API.
 
-- `ci.yml`, on every pull request. `pnpm install --frozen-lockfile`, then `pnpm turbo run lint typecheck test build`.
-- `deploy-api.yml`. A push to `develop` that changes `apps/api`, `apps/commerce`, `packages`, `infra`, the lockfile, or itself.
+- `check-and-deploy.yml` runs on every pull request and on every push to `develop`. It runs `pnpm install --frozen-lockfile`, `pnpm db:sync`, then `pnpm turbo run lint typecheck test build`.
+- `deploy-api.yml` runs only after that check succeeds, and only when the push changes `apps/api`, `apps/commerce`, `packages`, `infra`, the lockfile, or itself.
   - Order: apply engine migrations, apply commerce migrations, deploy the commerce Worker, run `scripts/ensure-resources-staging.sh`, deploy the API Worker. The API Worker binds to the commerce Worker, so commerce deploys first.
   - The script creates a missing queue or the gateway. An existing resource stays as it is. A `cf` failure other than a missing resource stops the script.
   - Each deploy passes `--message <sha>`.
-- `deploy-web.yml`. A push to `develop` that changes `apps/web`, `packages/domain`, the lockfile, or itself. It builds and deploys the web Worker only.
+- `deploy-web.yml` runs only after that check succeeds, and only when the push changes `apps/web`, `packages/domain`, the lockfile, or itself. It builds and deploys the web Worker only.
 - `eval.yml`. Nightly and on demand. It runs the evaluation suite in live mode against staging and uploads the report.
 
 Migration rules:

@@ -1,18 +1,7 @@
 name: Deploy Web
 
 on:
-  push:
-    branches:
-      - develop
-    paths:
-      - 'apps/web/**'
-      - 'packages/domain/**'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - 'package.json'
-      - 'turbo.json'
-      - '.github/workflows/deploy-web.yml'
-  workflow_dispatch:
+  workflow_call:
 
 env:
   CF_SEND_TELEMETRY: "false"

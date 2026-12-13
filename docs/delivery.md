@@ -15,7 +15,7 @@ The stages below are the build order and the checks. They are not separate pull 
 A step marked **You** needs your Cloudflare or GitHub account. Every other step is code.
 
 - **Local check.** `pnpm turbo run lint typecheck test build` passes. Every feature check for the stages in the pass has a passing test.
-- **One push.** After that command passes, push `develop` once. A push to `develop` deploys staging. Do not push a stage on its own.
+- **One push.** After that command passes, push `develop` once. A push to `develop` runs the check. A green check deploys staging. Do not push a stage on its own.
 - **Staging check.** The workflow is green, and the staging checks for the shipped stages pass. When one fails, fix it and push `develop` again.
 - **Evaluations.** Stages 20 and 21 start after a live staging run completes. The first good report becomes the baseline. A live failure is a prompt or a guard. It does not restart the backend.
 
@@ -26,7 +26,7 @@ The tools:
 - **pnpm** and **Turborepo** run `lint`, `typecheck`, `test`, and `build`. A shared package builds before an app that imports it.
 - **cf** deploys each Worker from its `cloudflare.config.ts`. Do not add a Wrangler config.
 
-The workspace starts from the template at https://github.com/ese-erigha/cloudflare-app. Stage 3 copies it in. `ci.yml`, `deploy-api.yml`, and `deploy-web.yml` come with that copy. Later stages extend them.
+The workspace starts from the template at https://github.com/ese-erigha/cloudflare-app. Stage 3 copies it in. `check-and-deploy.yml`, `deploy-api.yml`, and `deploy-web.yml` come with that copy. Later stages extend them.
 
 - Stage 6 extends `deploy-api.yml` so it also deploys `apps/commerce` and applies both migration folders.
 - Stage 10 adds `scripts/ensure-resources-staging.sh` and runs it from `deploy-api.yml` before the API deploy. Stage 11 adds the gateway to that script.

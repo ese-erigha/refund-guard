@@ -1,21 +1,7 @@
 name: Deploy API
 
 on:
-  push:
-    branches:
-      - develop
-    paths:
-      - 'apps/api/**'
-      - 'apps/commerce/**'
-      - 'packages/**'
-      - 'infra/**'
-      - 'scripts/ensure-resources-staging.sh'
-      - 'pnpm-lock.yaml'
-      - 'pnpm-workspace.yaml'
-      - 'package.json'
-      - 'turbo.json'
-      - '.github/workflows/deploy-api.yml'
-  workflow_dispatch:
+  workflow_call:
 
 env:
   CF_SEND_TELEMETRY: "false"
