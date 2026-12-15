@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import { OUTCOME, RUN_STATUS } from 'refund-guard-domain'
+import { MemoryRunDirectory } from './engine/run-directory.ts'
+import { MemoryTenantDirectory } from './engine/tenant-directory.ts'
 import { createApp } from './app.ts'
 import { Shop } from './shop.ts'
 
@@ -36,6 +39,23 @@ describe('sandbox routes', () => {
     })
     assert.equal(first.status, 202)
     assert.equal(second.status, 200)
+  })
+
+  it('when one copy creates the shop, then another copy runs the complaint', async () => {
+    const stores = { tenants: new MemoryTenantDirectory(), runs: new MemoryRunDirectory() }
+    const first = new Shop('eval-token', 'signing-key', stores)
+    const second = new Shop('eval-token', 'signing-key', stores)
+    const created = await first.createSandbox('eval-token', 1_700_000_000_000)
+    const token = (created.body as { sandboxToken: string }).sandboxToken
+    const launched = await second.launch(token, 'lost-mug', undefined, 1_700_000_000_001)
+    assert.equal(launched.status, 202)
+    const third = new Shop('eval-token', 'signing-key', stores)
+    const read = await third.getDispute(token, 'lost-mug-1', 1_700_000_000_002)
+    const body = read.body as { status: string; outcome: string; steps: unknown[] }
+    assert.equal(read.status, 200)
+    assert.equal(body.status, RUN_STATUS.COMPLETED)
+    assert.equal(body.outcome, OUTCOME.REFUNDED)
+    assert.equal(body.steps.length > 0, true)
   })
 
   it('when the token is forged, then the dispute route returns 401', async () => {

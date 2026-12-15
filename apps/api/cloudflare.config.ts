@@ -1,4 +1,4 @@
-import { bindings, defineConfig } from 'cf/config'
+import { bindings, defineConfig, exports } from 'cf/config'
 import * as entrypoint from './src/index.ts' with { type: 'cf-worker' }
 
 const config = {
@@ -8,8 +8,21 @@ const config = {
     compatibilityDate: '2026-12-10',
     observability: { enabled: true, traces: { enabled: true } },
     workersDev: true,
+    exports: {
+      DisputeRun: exports.durableObject({ storage: 'sqlite' }),
+    },
     env: {
       WEB_ORIGIN: bindings.text('https://refund-guard-staging-web.ese-erigha.workers.dev'),
+      ENGINE_DB: bindings.d1({
+        id: '4e4372af-f7a6-42f0-9e24-45d11536afed',
+        name: 'refund-guard-staging-db',
+      }),
+      DISPUTE_RUN: bindings.durableObject({
+        worker: 'refund-guard-staging-api',
+        exportName: 'DisputeRun',
+      }),
+      EVAL_TOKEN: bindings.secret(),
+      SESSION_SIGNING_KEY: bindings.secret(),
     },
   },
 }

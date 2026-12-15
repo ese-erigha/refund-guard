@@ -41,7 +41,7 @@ export function createApp(webOrigin: string, shop?: Shop): Hono {
 
 function mountShop(app: Hono, shop: Shop): void {
   app.post('/api/v1/sandboxes', async (c) => {
-    const result = shop.createSandbox(c.req.header('X-Eval-Token'), Date.now())
+    const result = await shop.createSandbox(c.req.header('X-Eval-Token'), Date.now())
     return c.json(result.body, result.status as 201)
   })
   app.post('/api/v1/scenarios/:scenarioId/runs', async (c) => {
@@ -56,9 +56,9 @@ function mountShop(app: Hono, shop: Shop): void {
     const result = await shop.postDispute(token, body, Date.now())
     return c.json(result.body, result.status as 202)
   })
-  app.get('/api/v1/disputes/:disputeId', (c) => {
+  app.get('/api/v1/disputes/:disputeId', async (c) => {
     const token = bearer(c.req.header('Authorization'))
-    const result = shop.getDispute(token, c.req.param('disputeId'), Date.now())
+    const result = await shop.getDispute(token, c.req.param('disputeId'), Date.now())
     return c.json(result.body, result.status as 200)
   })
   app.post('/api/v1/disputes/:disputeId/resume', async (c) => {
