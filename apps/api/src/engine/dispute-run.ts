@@ -48,14 +48,14 @@ export class DisputeRun extends DurableObject {
 
   async launch(input: LaunchInput): Promise<ActionResult> {
     await this.ensureTable()
-    const client = input.modelMode === MODEL_MODE.LIVE ? new GatewayModelClient(this.gateway) : undefined
+    const client = this.clientFor(input.modelMode, input.budgetSpent)
     const plan = client ? (run: RunRecord) => planLive(run, client) : undefined
     return performLaunch(this.slot(input.tenantId), input, plan, client)
   }
 
   async post(input: { tenantId: string; body: DisputeBody; now: number; modelMode?: string; chaos?: import('./run-actions.ts').ChaosInput; budgetSpent?: boolean }): Promise<ActionResult> {
     await this.ensureTable()
-    const client = input.modelMode === MODEL_MODE.LIVE ? new GatewayModelClient(this.gateway) : undefined
+    const client = this.clientFor(input.modelMode, input.budgetSpent)
     const plan = client ? (run: RunRecord) => planLive(run, client) : undefined
     return performPost(this.slot(input.tenantId), input, plan, client)
   }
@@ -76,6 +76,11 @@ export class DisputeRun extends DurableObject {
   async resume(input: ResumeInput): Promise<ActionResult> {
     await this.ensureTable()
     return performResume(this.slot(input.tenantId), input)
+  }
+
+  private clientFor(modelMode: string | undefined, budgetSpent: boolean | undefined): GatewayModelClient | undefined {
+    if (modelMode !== MODEL_MODE.LIVE || budgetSpent === true) return undefined
+    return new GatewayModelClient(this.gateway)
   }
 
   private slot(tenantId: string) {
