@@ -19,41 +19,29 @@ describe('sandbox cleanup', () => {
 
 class MemoryDb {
   tenants: string[]
+  private bound = ''
 
   constructor(rows: { id: string }[]) {
     this.tenants = rows.map((row) => row.id)
   }
 
   prepare(query: string) {
-    const db = this
-    return {
-      bind(id: unknown) {
-        return {
-          async run() {
-            if (query.startsWith('DELETE FROM tenant')) db.tenants = db.tenants.filter((item) => item !== id)
-          },
-          async first() {
-            return null
-          },
-          async all<T>() {
-            if (query.includes('expires_at')) {
-              const results = db.tenants.filter((item) => item === 'old').map((item) => ({ id: item }))
-              return { results: results as T[] }
-            }
-            return { results: [] as T[] }
-          },
-        }
+    const statement = {
+      bind: (id: unknown) => {
+        this.bound = String(id)
+        return statement
       },
-      async run() {
-        return undefined
+      run: async () => {
+        if (query.startsWith('DELETE FROM tenant')) this.tenants = this.tenants.filter((item) => item !== this.bound)
       },
-      async first() {
-        return null
-      },
-      async all() {
-        return { results: [] }
+      first: async () => null,
+      all: async <T>() => {
+        if (!query.includes('expires_at')) return { results: [] as T[] }
+        const results = this.tenants.filter((item) => item === 'old').map((item) => ({ id: item }))
+        return { results: results as T[] }
       },
     }
+    return statement
   }
 
   async batch() {
