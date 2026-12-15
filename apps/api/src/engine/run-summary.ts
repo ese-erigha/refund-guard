@@ -11,6 +11,7 @@ export function runSummary(run: RunRecord) {
     policyDecision: run.policyDecision,
     policyReasons: run.policyReasons,
     amountMinor: run.amountMinor,
+    currency: run.currency,
     pendingAction: run.pendingAction,
     handoff: run.handoff,
     brief: run.brief,

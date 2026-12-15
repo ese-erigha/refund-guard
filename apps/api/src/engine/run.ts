@@ -259,6 +259,8 @@ export async function resume(
   if (!run.pendingAction && (!lineIds || lineIds.length === 0)) return { status: 400, run, code: 'LINE_IDS' }
   if (!run.pendingAction && lineIds) {
     const amount = cappedAmount(run, lineIds)
+    run.amountMinor = amount
+    run.currency = run.order?.currency ?? POLICY_CURRENCY
     run.pendingAction = {
       actionType: ACTION_TYPE.REFUND,
       amountMinor: amount,

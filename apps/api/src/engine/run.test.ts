@@ -222,6 +222,8 @@ describe('scripted runs', () => {
     const result = await resume(run, commerce, 'approve', run.version, undefined, ['cup-a'])
     assert.equal(result.status, 200)
     assert.equal(run.outcome, OUTCOME.REFUNDED)
+    assert.equal(run.amountMinor, 1_200)
+    assert.equal(run.currency, 'USD')
     assert.equal(run.pendingAction?.amountMinor, 1_200)
     const refunds = run.steps.filter((step) => step.name === 'refund' && step.status === 'succeeded')
     assert.equal(refunds.length, 1)

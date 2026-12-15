@@ -97,7 +97,7 @@ function endingText(detail: DisputeDetail): string {
   if (detail.outcome === OUTCOME.REFUNDED || detail.outcome === OUTCOME.REPLACED) {
     const amount = detail.amountMinor
     const currency = detail.currency
-    if (amount === null || currency === null) return 'Refunded.'
+    if (amount === null || !currency) return 'Refunded.'
     return `Refunded ${formatMinor(amount, currency)}.`
   }
   if (detail.outcome === OUTCOME.DENIED) return 'Denied.'
