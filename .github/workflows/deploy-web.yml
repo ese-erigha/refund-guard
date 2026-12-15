@@ -10,6 +10,8 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     name: Deploy the web Worker
+    env:
+      VITE_API_ORIGIN: https://refund-guard-staging-api.ese-erigha.workers.dev
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
