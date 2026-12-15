@@ -4,18 +4,32 @@ import type { ApiResult } from './http-client.ts'
 import { requestWithSandbox } from './sandboxes.service.ts'
 import type { CreatedDispute, DisputeDetail, DisputeList, FileComplaint, ResumeBody } from './dispute-types.ts'
 
-export async function sendComplaint(input: { orderId: string; customerMessage: string }): Promise<ApiResult<CreatedDispute>> {
-  const body: FileComplaint = { orderId: input.orderId, customerMessage: input.customerMessage }
-  return postDispute(body)
+type ComplaintInput = {
+  orderId: string
+  userId: string
+  customerMessage: string
+  claim?: FileComplaint['claim']
+  chaos?: FileComplaint['chaos']
 }
 
-export async function sendComplaintWithFault(input: {
-  orderId: string
-  customerMessage: string
-}): Promise<ApiResult<CreatedDispute>> {
-  const chaos = { tool: READ_TOOL.GET_ORDER, mode: CHAOS_MODE.TIMEOUT, count: 1 }
-  const body: FileComplaint = { orderId: input.orderId, customerMessage: input.customerMessage, chaos }
-  return postDispute(body)
+export async function sendComplaint(input: ComplaintInput): Promise<ApiResult<CreatedDispute>> {
+  return postDispute(complaintBody(input))
+}
+
+export async function sendComplaintWithFault(input: ComplaintInput): Promise<ApiResult<CreatedDispute>> {
+  const chaos = { tool: READ_TOOL.GET_ORDER, mode: CHAOS_MODE.TIMEOUT, count: 1, ...input.chaos }
+  return postDispute(complaintBody({ ...input, chaos }))
+}
+
+function complaintBody(input: ComplaintInput): FileComplaint {
+  return {
+    disputeId: `d_${crypto.randomUUID()}`,
+    orderId: input.orderId,
+    userId: input.userId,
+    customerMessage: input.customerMessage,
+    claim: input.claim,
+    chaos: input.chaos,
+  }
 }
 
 export async function getDispute(disputeId: string): Promise<ApiResult<DisputeDetail>> {

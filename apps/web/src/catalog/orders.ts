@@ -1,7 +1,7 @@
-import { RISK_TIER, SHIPMENT_STATUS, type RiskTier, type ShipmentStatus } from 'refund-guard-domain'
+import { CLAIM_TYPE, REMEDY, RISK_TIER, SHIPMENT_STATUS, type RiskTier, type ShipmentStatus } from 'refund-guard-domain'
 
 export const ORDER_ID = {
-  MUG: 'order-mug',
+  MUG: 'order-lost-mug',
   LAMP: 'order-lamp',
   TWO_BOX: 'order-two-box',
   CUPS: 'order-two-cups',
@@ -36,6 +36,15 @@ export type CatalogOrder = {
   riskTier: RiskTier
   accountCreatedAt: number
   returnsLast30Days: number
+  claim?: OrderClaim
+  filedOrderId?: string
+  crashAfterCommit?: boolean
+}
+
+export type OrderClaim = {
+  remedy?: string
+  items?: { lineId: string; claimType: string }[]
+  handoffReason?: string
 }
 
 const CARRIER = 'Northline'
@@ -71,6 +80,9 @@ function order(input: {
   lines: CatalogLine[]
   riskTier: RiskTier
   returnsLast30Days: number
+  claim?: OrderClaim
+  filedOrderId?: string
+  crashAfterCommit?: boolean
 }): CatalogOrder {
   return {
     orderId: input.orderId,
@@ -81,6 +93,9 @@ function order(input: {
     riskTier: input.riskTier,
     accountCreatedAt: PLACED_AT,
     returnsLast30Days: input.returnsLast30Days,
+    claim: input.claim,
+    filedOrderId: input.filedOrderId,
+    crashAfterCommit: input.crashAfterCommit,
   }
 }
 
@@ -94,14 +109,15 @@ export const ORDERS: CatalogOrder[] = [
       line({
         lineId: 'mug',
         description: 'Blue ceramic mug',
-        unitPriceMinor: 2_800,
+        unitPriceMinor: 4_200,
         trackingId: 'box-mug',
-        boxStatus: SHIPMENT_STATUS.DELIVERED,
-        deliveredAt: DELIVERED_AT,
-        damageReported: true,
-        hasCarrierException: false,
+        boxStatus: SHIPMENT_STATUS.LOST,
+        deliveredAt: null,
+        damageReported: false,
+        hasCarrierException: true,
       }),
     ],
+    claim: { remedy: REMEDY.REFUND, items: [{ lineId: 'mug', claimType: CLAIM_TYPE.LOST }] },
   }),
   order({
     orderId: ORDER_ID.LAMP,
@@ -120,6 +136,7 @@ export const ORDERS: CatalogOrder[] = [
         hasCarrierException: true,
       }),
     ],
+    claim: { remedy: REMEDY.REFUND, items: [{ lineId: 'lamp', claimType: CLAIM_TYPE.LOST }] },
   }),
   order({
     orderId: ORDER_ID.TWO_BOX,
@@ -148,6 +165,13 @@ export const ORDERS: CatalogOrder[] = [
         hasCarrierException: true,
       }),
     ],
+    claim: {
+      remedy: REMEDY.REFUND,
+      items: [
+        { lineId: 'mug', claimType: CLAIM_TYPE.DAMAGED },
+        { lineId: 'lamp', claimType: CLAIM_TYPE.LOST },
+      ],
+    },
   }),
   order({
     orderId: ORDER_ID.CUPS,
@@ -156,26 +180,27 @@ export const ORDERS: CatalogOrder[] = [
     returnsLast30Days: 0,
     lines: [
       line({
-        lineId: 'cup-red',
-        description: 'Red cup',
+        lineId: 'cup-a',
+        description: 'White cup',
         unitPriceMinor: 1_200,
-        trackingId: 'box-cup-red',
+        trackingId: 'box-cup-a',
         boxStatus: SHIPMENT_STATUS.DELIVERED,
         deliveredAt: DELIVERED_AT,
-        damageReported: false,
+        damageReported: true,
         hasCarrierException: false,
       }),
       line({
-        lineId: 'cup-white',
+        lineId: 'cup-b',
         description: 'White cup',
-        unitPriceMinor: 1_800,
-        trackingId: 'box-cup-white',
+        unitPriceMinor: 1_200,
+        trackingId: 'box-cup-b',
         boxStatus: SHIPMENT_STATUS.DELIVERED,
         deliveredAt: DELIVERED_AT,
-        damageReported: false,
+        damageReported: true,
         hasCarrierException: false,
       }),
     ],
+    claim: { handoffReason: 'Two cups fit the description.' },
   }),
   order({
     orderId: ORDER_ID.STALE,
@@ -194,6 +219,7 @@ export const ORDERS: CatalogOrder[] = [
         hasCarrierException: false,
       }),
     ],
+    claim: { remedy: REMEDY.REFUND, items: [{ lineId: 'coat', claimType: CLAIM_TYPE.DAMAGED }] },
   }),
   order({
     orderId: ORDER_ID.CRASH,
@@ -212,6 +238,9 @@ export const ORDERS: CatalogOrder[] = [
         hasCarrierException: true,
       }),
     ],
+    filedOrderId: ORDER_ID.MUG,
+    crashAfterCommit: true,
+    claim: { remedy: REMEDY.REFUND, items: [{ lineId: 'mug', claimType: CLAIM_TYPE.LOST }] },
   }),
   order({
     orderId: ORDER_ID.BUDGET,

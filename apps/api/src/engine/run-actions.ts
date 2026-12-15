@@ -70,14 +70,18 @@ export type LaunchInput = {
 
 export async function performPost(
   slot: RunSlot,
-  input: { tenantId: string; body: DisputeBody; now: number; modelMode?: string },
+  input: { tenantId: string; body: DisputeBody; now: number; modelMode?: string; chaos?: ChaosInput },
   plan?: (run: RunRecord) => Plan | Promise<Plan>,
   client?: BriefClient,
 ): Promise<ActionResult> {
   ensureSeed(slot.commerce, input.tenantId)
+  if (!input.body.disputeId) {
+    return { status: 400, body: { error: { code: 'bad_request', message: 'The dispute id is required.' } } }
+  }
   if (input.body.customerMessage.length > CUSTOMER_MESSAGE_MAX_CHARS) {
     return { status: 400, body: { error: { code: 'bad_request', message: 'The message is too long.' } } }
   }
+  applyChaos(slot.commerce, input.tenantId, input.chaos)
   const existing = await slot.load(input.body.disputeId)
   if (existing && existing.requestHash === requestHash(input.body)) return { status: 200, body: runSummary(existing) }
   if (existing) return { status: 409, body: { error: { code: 'DISPUTE_ID_CONFLICT', message: 'The dispute id was reused.' } } }
@@ -87,7 +91,7 @@ export async function performPost(
     now: input.now,
     modelMode: input.modelMode === MODEL_MODE.LIVE ? MODEL_MODE.LIVE : MODEL_MODE.SCRIPTED,
     budgetSpent: false,
-    crashAfterCommit: false,
+    crashAfterCommit: input.chaos?.crashAfterCommit ?? false,
   })
   await drive(run, slot.commerce, plan, client)
   await slot.save(run)

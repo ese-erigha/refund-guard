@@ -271,6 +271,7 @@ function readFault(value: unknown): boolean | { message: string } {
   if (value === undefined) return false
   if (typeof value !== 'object' || value === null) return { message: 'chaos is invalid.' }
   const chaos = value as Record<string, unknown>
+  if (chaos.crashAfterCommit === true && chaos.tool === undefined) return false
   if (typeof chaos.tool !== 'string' || typeof chaos.mode !== 'string' || typeof chaos.count !== 'number') {
     return { message: 'chaos is invalid.' }
   }

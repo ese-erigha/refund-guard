@@ -47,9 +47,13 @@ describe('client flow', () => {
         now: 0,
       })
     }
-    const result = await sendComplaint({ orderId: ORDER_ID.MUG, customerMessage: 'mug is cracked' })
+    const result = await sendComplaint({ orderId: ORDER_ID.MUG, userId: 'user-low', customerMessage: 'mug is cracked' })
     assert.equal(result.ok, true)
-    assert.deepEqual(seen, { orderId: ORDER_ID.MUG, customerMessage: 'mug is cracked' })
+    const body = seen as { orderId?: string; customerMessage?: string; disputeId?: string; userId?: string }
+    assert.equal(body.orderId, ORDER_ID.MUG)
+    assert.equal(body.userId, 'user-low')
+    assert.equal(body.customerMessage, 'mug is cracked')
+    assert.match(body.disputeId ?? '', /^d_/)
     assert.match(disputeId(result), /^d_/)
   })
 
@@ -67,7 +71,7 @@ describe('client flow', () => {
         now: 0,
       })
     }
-    const result = await sendComplaintWithFault({ orderId: ORDER_ID.MUG, customerMessage: 'mug is cracked' })
+    const result = await sendComplaintWithFault({ orderId: ORDER_ID.MUG, userId: 'user-low', customerMessage: 'mug is cracked' })
     assert.equal(result.ok, true)
     const body = seen as { chaos?: { tool: string } }
     assert.equal(body.chaos?.tool, READ_TOOL.GET_ORDER)

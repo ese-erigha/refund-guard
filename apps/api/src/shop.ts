@@ -3,6 +3,7 @@ import { POLICY_PROSE, SANDBOX_MAX_RUNS, SANDBOX_TTL_HOURS, extractPolicy, readP
 import { LIST_LIMIT, listDisputes } from './engine/project-dispute.ts'
 import { POLICY_ROW_STATUS, MemoryTenantDirectory, type PolicyRow, type SqlDatabase, type TenantDirectory, type TenantRow } from './engine/tenant-directory.ts'
 import { MemoryRunDirectory, type RunDirectory } from './engine/run-directory.ts'
+import type { ChaosInput } from './engine/run-actions.ts'
 import type { DisputeBody } from './engine/run.ts'
 
 const SHOP_CODE = {
@@ -124,11 +125,11 @@ export class Shop {
     }
   }
 
-  async postDispute(token: string, body: DisputeBody, now: number, modelMode?: string) {
+  async postDispute(token: string, body: DisputeBody, now: number, modelMode?: string, chaos?: ChaosInput) {
     const sandbox = await this.readTenant(token, now)
     if (!sandbox.ok) return sandbox
     if (sandbox.tenant.runCount >= SANDBOX_MAX_RUNS) return fail(429, SHOP_CODE.RATE_LIMITED, 'The sandbox run cap is spent.')
-    const result = await this.runs.post({ tenantId: sandbox.tenant.id, body, now, modelMode })
+    const result = await this.runs.post({ tenantId: sandbox.tenant.id, body, now, modelMode, chaos })
     if (result.status === 202) await this.tenants.takeRunNumber(sandbox.tenant.id, now)
     await this.flushResult(sandbox.tenant.id, result)
     return result

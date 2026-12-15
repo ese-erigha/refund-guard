@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react'
+import { CHAOS_MODE, READ_TOOL } from 'refund-guard-domain'
 
 import { lineDeliveryLabel, orderItemLabel } from '../catalog/labels.ts'
+import type { FileComplaint } from '../services/api/dispute-types.ts'
 import { formatMinor } from '../catalog/money.ts'
 import { lineAmount, orderById } from '../catalog/orders.ts'
 import { navigate } from '../routing/navigate.ts'
@@ -14,6 +16,7 @@ export function OrderScreen({ orderId }: { orderId: string }) {
   const order = orderById(orderId)
   const [draft, setDraft] = useState('')
   const [fault, setFault] = useState(false)
+  const [crash, setCrash] = useState(false)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -25,7 +28,13 @@ export function OrderScreen({ orderId }: { orderId: string }) {
     if (customerMessage.length === 0 || !order) return
     setSending(true)
     setError(null)
-    const input = { orderId: order.orderId, customerMessage }
+    const input = {
+      orderId: order.filedOrderId ?? order.orderId,
+      userId: order.userId,
+      customerMessage,
+      claim: order.claim,
+      chaos: complaintChaos(fault, crash || order.crashAfterCommit === true),
+    }
     const result = fault ? await sendComplaintWithFault(input) : await sendComplaint(input)
     setSending(false)
     if (!result.ok) {
@@ -90,6 +99,10 @@ export function OrderScreen({ orderId }: { orderId: string }) {
             <input type="checkbox" checked={fault} onChange={(event) => setFault(event.target.checked)} />
             Fail the first lookup once.
           </label>
+          <label className="mt-3 flex items-center gap-2 text-ink">
+            <input type="checkbox" checked={crash || order.crashAfterCommit === true} onChange={(event) => setCrash(event.target.checked)} />
+            Stop once after the refund is sent.
+          </label>
         </details>
         {error ? <p className="mt-3 text-sm text-danger">{error}</p> : null}
         <div className="mt-4">
@@ -100,4 +113,16 @@ export function OrderScreen({ orderId }: { orderId: string }) {
       </form>
     </section>
   )
+}
+
+function complaintChaos(fault: boolean, crash: boolean): FileComplaint['chaos'] {
+  if (!fault && !crash) return undefined
+  const chaos: NonNullable<FileComplaint['chaos']> = {}
+  if (fault) {
+    chaos.tool = READ_TOOL.GET_ORDER
+    chaos.mode = CHAOS_MODE.TIMEOUT
+    chaos.count = 1
+  }
+  if (crash) chaos.crashAfterCommit = true
+  return chaos
 }

@@ -91,7 +91,7 @@ The assistant matches the mug and the lamp, then reads both boxes. The mug's box
 
 ## 8. The assistant is not sure
 
-Try the order that has a red cup and a white cup. Write: "The cup broke."
+Try the order that has two white cups. Write: "The cup broke."
 
 The assistant does not pick a cup. The case waits, with the reason "two items match", and both cups marked as possible. You untick the wrong one and approve the one you mean. The refund uses that cup's real price.
 

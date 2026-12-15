@@ -114,8 +114,8 @@ function scriptFor(input: BuildInput): Script {
 function mugScript(input: BuildInput): Script {
   const line = firstLine(input.order)
   const amount = lineAmount(line)
-  const claim = CLAIM_TYPE.DAMAGED
-  const built = labeled(input, 'Labeled the mug damaged.', [{ lineId: line.lineId, claimType: claim }])
+  const claim = CLAIM_TYPE.LOST
+  const built = labeled(input, 'Labeled the mug lost.', [{ lineId: line.lineId, claimType: claim }])
   const item = policyItem({
     lineId: line.lineId,
     claimType: claim,

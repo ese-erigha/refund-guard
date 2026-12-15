@@ -49,19 +49,19 @@ describe('fixture routes', () => {
     assert.equal(body.status, RUN_STATUS.PENDING)
   })
 
-  it('when the mug fixture finishes, then it is refunded for $28 with the damage sentence', async () => {
-    const id = await file(ORDER_ID.MUG, 'mug is cracked', 0)
+  it('when the lost mug fixture finishes, then it is refunded for $42', async () => {
+    const id = await file(ORDER_ID.MUG, 'the mug never came', 0)
     const detail = await read(id, 6 * STEP_MS)
     assert.equal(detail.status, RUN_STATUS.COMPLETED)
     assert.equal(detail.outcome, OUTCOME.REFUNDED)
-    assert.equal(detail.amountMinor, 2_800)
+    assert.equal(detail.amountMinor, 4_200)
     assert.equal(detail.budgetFallback, false)
     assert.equal(detail.steps[0]?.name, READ_TOOL.GET_ORDER)
     assert.equal(detail.steps[1]?.name, READ_TOOL.GET_SHIPMENT_TRACKING)
     assert.equal(detail.steps[2]?.name, READ_TOOL.GET_USER_RISK_PROFILE)
     assert.equal(detail.steps[5]?.name, ACTION_TYPE.REFUND)
-    const links = policyLinks(detail.policyReasons, [CLAIM_TYPE.DAMAGED])
-    assert.equal(links[0]?.text, POLICY_SENTENCE.EVIDENCE_DAMAGED)
+    const links = policyLinks(detail.policyReasons, [CLAIM_TYPE.LOST])
+    assert.equal(links[0]?.text, POLICY_SENTENCE.EVIDENCE_LOST)
     assert.equal(detail.policyReasons[0], POLICY_REASON.EVIDENCE_AND_LOW_RISK)
   })
 
@@ -110,7 +110,7 @@ describe('fixture routes', () => {
     const detail = await read(id, 6 * STEP_MS)
     assert.equal(detail.status, RUN_STATUS.AWAITING_APPROVAL)
     assert.equal(detail.pendingAction, null)
-    assert.deepEqual(detail.handoff?.candidateLineIds, ['cup-red', 'cup-white'])
+    assert.deepEqual(detail.handoff?.candidateLineIds, ['cup-a', 'cup-b'])
     assert.equal(detail.handoff?.reason, 'Two items match.')
   })
 
@@ -194,7 +194,7 @@ describe('fixture routes', () => {
     const response = call(
       'POST',
       `/api/v1/disputes/${id}/resume`,
-      { decision: OPERATOR_DECISION.APPROVE, expectedVersion: 1, lineIds: ['cup-red'] },
+      { decision: OPERATOR_DECISION.APPROVE, expectedVersion: 1, lineIds: ['cup-a'] },
       6 * STEP_MS,
     )
     const detail = (await response.json()) as DisputeDetail

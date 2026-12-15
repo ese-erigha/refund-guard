@@ -96,9 +96,17 @@ export type ComplaintFault = {
 }
 
 export type FileComplaint = {
+  disputeId: string
   orderId: string
+  userId: string
   customerMessage: string
-  chaos?: ComplaintFault
+  claim?: { remedy?: string; items?: { lineId: string; claimType: string }[]; handoffReason?: string }
+  chaos?: {
+    tool?: string
+    mode?: string
+    count?: number
+    crashAfterCommit?: boolean
+  }
 }
 
 export type CreatedDispute = {

@@ -53,7 +53,7 @@ export class DisputeRun extends DurableObject {
     return performLaunch(this.slot(input.tenantId), input, plan, client)
   }
 
-  async post(input: { tenantId: string; body: DisputeBody; now: number; modelMode?: string }): Promise<ActionResult> {
+  async post(input: { tenantId: string; body: DisputeBody; now: number; modelMode?: string; chaos?: import('./run-actions.ts').ChaosInput }): Promise<ActionResult> {
     await this.ensureTable()
     const client = input.modelMode === MODEL_MODE.LIVE ? new GatewayModelClient(this.gateway) : undefined
     const plan = client ? (run: RunRecord) => planLive(run, client) : undefined
