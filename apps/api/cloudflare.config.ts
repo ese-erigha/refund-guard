@@ -13,9 +13,11 @@ const config = {
         name: 'refund-guard-staging-events',
         deadLetterQueue: 'refund-guard-staging-events-dlq',
       }),
+      triggers.scheduled({ cron: '0 3 * * *' }),
     ],
     exports: {
       DisputeRun: exports.durableObject({ storage: 'sqlite' }),
+      SpendGuard: exports.durableObject({ storage: 'sqlite' }),
     },
     env: {
       WEB_ORIGIN: bindings.text('https://refund-guard-staging-web.ese-erigha.workers.dev'),
@@ -37,6 +39,16 @@ const config = {
       SESSION_SIGNING_KEY: bindings.secret(),
       TURNSTILE_SECRET_KEY: bindings.secret(),
       SANDBOX_CREATE_LIMITER: bindings.rateLimit({ namespace: '1001', simple: { limit: 30, period: 60 } }),
+      SANDBOX_LIMITER: bindings.rateLimit({ namespace: '1002', simple: { limit: 20, period: 60 } }),
+      MODEL_DAILY_BUDGET_MICROS_DEMO: bindings.text('0'),
+      SPEND_GUARD: bindings.durableObject({
+        worker: 'refund-guard-staging-api',
+        exportName: 'SpendGuard',
+      }),
+      COMMERCE_DB: bindings.d1({
+        id: '46ac473c-a1ea-468a-a421-8513767c0b1f',
+        name: 'refund-guard-staging-commerce-db',
+      }),
     },
   },
 }

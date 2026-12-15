@@ -50,7 +50,7 @@ export async function performLaunch(
     body,
     now: STALE_REFERENCE_NOW,
     modelMode: input.modelMode === MODEL_MODE.LIVE ? MODEL_MODE.LIVE : MODEL_MODE.SCRIPTED,
-    budgetSpent: false,
+    budgetSpent: input.budgetSpent === true,
     crashAfterCommit: input.chaos?.crashAfterCommit ?? false,
   })
   await drive(run, slot.commerce, plan, client)
@@ -66,11 +66,12 @@ export type LaunchInput = {
   chaos?: ChaosInput
   now: number
   modelMode?: string
+  budgetSpent?: boolean
 }
 
 export async function performPost(
   slot: RunSlot,
-  input: { tenantId: string; body: DisputeBody; now: number; modelMode?: string; chaos?: ChaosInput },
+  input: { tenantId: string; body: DisputeBody; now: number; modelMode?: string; chaos?: ChaosInput; budgetSpent?: boolean },
   plan?: (run: RunRecord) => Plan | Promise<Plan>,
   client?: BriefClient,
 ): Promise<ActionResult> {
@@ -90,7 +91,7 @@ export async function performPost(
     body: input.body,
     now: input.now,
     modelMode: input.modelMode === MODEL_MODE.LIVE ? MODEL_MODE.LIVE : MODEL_MODE.SCRIPTED,
-    budgetSpent: false,
+    budgetSpent: input.budgetSpent === true,
     crashAfterCommit: input.chaos?.crashAfterCommit ?? false,
   })
   await drive(run, slot.commerce, plan, client)

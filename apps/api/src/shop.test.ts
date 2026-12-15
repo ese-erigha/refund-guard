@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { OUTCOME, RUN_STATUS } from 'refund-guard-domain'
+import { MODEL_MODE, OUTCOME, RUN_STATUS } from 'refund-guard-domain'
+import { MemorySpendGuard } from './engine/spend-guard.ts'
 import { MemoryRunDirectory } from './engine/run-directory.ts'
 import { MemoryTenantDirectory } from './engine/tenant-directory.ts'
 import { createApp } from './app.ts'
@@ -143,6 +144,33 @@ describe('sandbox routes', () => {
     const second = (await reset.json()) as { sandboxToken: string }
     assert.equal(reset.status, 201)
     assert.equal(second.sandboxToken === first.sandboxToken, false)
+  })
+
+  it('when the guard refuses another run, then launch returns 429', async () => {
+    const store = new Shop('eval-token', 'signing-key', undefined, {
+      verifyTurnstile: async () => true,
+      spend: { takeRun: async () => false, reserve: async () => true },
+    })
+    const created = await store.createSandbox({ turnstileToken: 'ok', clientIp: '203.0.113.20', now: 1_700_000_000_000 })
+    const token = (created.body as { sandboxToken: string }).sandboxToken
+    const launched = await store.launch(token, 'lost-mug', undefined, 1_700_000_000_001, MODEL_MODE.LIVE)
+    assert.equal(launched.status, 429)
+  })
+
+  it('when the daily budget is zero, then a live launch uses the scripted planner', async () => {
+    const runs = new MemoryRunDirectory()
+    const store = new Shop('eval-token', 'signing-key', { runs, tenants: new MemoryTenantDirectory() }, {
+      verifyTurnstile: async () => true,
+      spend: new MemorySpendGuard(0),
+    })
+    const created = await store.createSandbox({ turnstileToken: 'ok', clientIp: '203.0.113.21', now: 1_700_000_000_000 })
+    const token = (created.body as { sandboxToken: string }).sandboxToken
+    const launched = await store.launch(token, 'lost-mug', undefined, 1_700_000_000_001, MODEL_MODE.LIVE)
+    assert.equal(launched.status, 202)
+    const read = await store.getDispute(token, 'lost-mug-1', 1_700_000_000_002)
+    const body = read.body as { outcome: string; budgetFallback: boolean }
+    assert.equal(body.outcome, OUTCOME.REFUNDED)
+    assert.equal(body.budgetFallback, true)
   })
 
   it('when the token is forged, then the dispute route returns 401', async () => {

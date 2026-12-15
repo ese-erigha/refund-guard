@@ -1,8 +1,9 @@
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
-import { POLICY_PROSE, SANDBOX_MAX_RUNS, SANDBOX_TTL_HOURS, extractPolicy, readPolicyText, renderPolicyPdf } from 'refund-guard-domain'
+import { MODEL_MODE, POLICY_PROSE, SANDBOX_MAX_RUNS, SANDBOX_TTL_HOURS, extractPolicy, readPolicyText, renderPolicyPdf } from 'refund-guard-domain'
 import { LIST_LIMIT, listDisputes } from './engine/project-dispute.ts'
 import { POLICY_ROW_STATUS, MemoryTenantDirectory, type PolicyRow, type SqlDatabase, type TenantDirectory, type TenantRow } from './engine/tenant-directory.ts'
 import { MemoryRunDirectory, type RunDirectory } from './engine/run-directory.ts'
+import type { SpendGuard } from './engine/spend-guard.ts'
 import type { ChaosInput } from './engine/run-actions.ts'
 import type { DisputeBody } from './engine/run.ts'
 
@@ -26,6 +27,8 @@ type ShopGuards = {
   turnstileSecret?: string
   verifyTurnstile?: (token: string) => Promise<boolean>
   createLimiter?: CreateLimiter
+  runLimiter?: CreateLimiter
+  spend?: SpendGuard
 }
 
 export type SandboxCreateInput = {
@@ -111,10 +114,15 @@ export class Shop {
   ) {
     const sandbox = await this.readTenant(token, now)
     if (!sandbox.ok) return sandbox
+    if (!sandbox.tenant.isEval) {
+      const blocked = await this.blockRun(sandbox.tenant.id)
+      if (blocked) return blocked
+    }
+    const budgetSpent = await this.budgetSpent(sandbox.tenant.isEval, modelMode, now)
     if (sandbox.tenant.runCount >= SANDBOX_MAX_RUNS) return fail(429, SHOP_CODE.RATE_LIMITED, 'The sandbox run cap is spent.')
     const runNumber = await this.tenants.takeRunNumber(sandbox.tenant.id, now)
     if (runNumber === null) return fail(401, SHOP_CODE.UNAUTHORIZED, 'The sandbox token is invalid.')
-    const request = { tenantId: sandbox.tenant.id, scenarioId, runNumber, chaos, now, modelMode }
+    const request = { tenantId: sandbox.tenant.id, scenarioId, runNumber, chaos, now, modelMode, budgetSpent }
     try {
       const result = await this.runs.launch(request)
       await this.flushResult(sandbox.tenant.id, result)
@@ -128,8 +136,13 @@ export class Shop {
   async postDispute(token: string, body: DisputeBody, now: number, modelMode?: string, chaos?: ChaosInput) {
     const sandbox = await this.readTenant(token, now)
     if (!sandbox.ok) return sandbox
+    if (!sandbox.tenant.isEval) {
+      const blocked = await this.blockRun(sandbox.tenant.id)
+      if (blocked) return blocked
+    }
+    const budgetSpent = await this.budgetSpent(sandbox.tenant.isEval, modelMode, now)
     if (sandbox.tenant.runCount >= SANDBOX_MAX_RUNS) return fail(429, SHOP_CODE.RATE_LIMITED, 'The sandbox run cap is spent.')
-    const result = await this.runs.post({ tenantId: sandbox.tenant.id, body, now, modelMode, chaos })
+    const result = await this.runs.post({ tenantId: sandbox.tenant.id, body, now, modelMode, chaos, budgetSpent })
     if (result.status === 202) await this.tenants.takeRunNumber(sandbox.tenant.id, now)
     await this.flushResult(sandbox.tenant.id, result)
     return result
@@ -159,6 +172,22 @@ export class Shop {
     const result = await this.runs.resume(request)
     await this.flushResult(sandbox.tenant.id, result)
     return result
+  }
+
+  private async blockRun(tenantId: string): Promise<{ status: number; body: unknown } | null> {
+    if (this.guards.spend && !(await this.guards.spend.takeRun(tenantId))) {
+      return fail(429, SHOP_CODE.RATE_LIMITED, 'The sandbox run cap is spent.')
+    }
+    if (!this.guards.runLimiter) return null
+    const slot = await this.guards.runLimiter.limit({ key: tenantId })
+    if (slot.success) return null
+    return fail(429, SHOP_CODE.RATE_LIMITED, 'The sandbox run limit is spent.')
+  }
+
+  private async budgetSpent(isEval: boolean, modelMode: string | undefined, now: number): Promise<boolean> {
+    if (isEval || modelMode !== MODEL_MODE.LIVE || !this.guards.spend) return false
+    const reserved = await this.guards.spend.reserve(now)
+    return !reserved
   }
 
   private async flushResult(tenantId: string, result: { status: number; body: unknown }): Promise<void> {

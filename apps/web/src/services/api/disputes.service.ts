@@ -1,4 +1,4 @@
-import { CHAOS_MODE, READ_TOOL, RUN_STATUS } from 'refund-guard-domain'
+import { CHAOS_MODE, MODEL_MODE, READ_TOOL, RUN_STATUS } from 'refund-guard-domain'
 
 import type { ApiResult } from './http-client.ts'
 import { requestWithSandbox } from './sandboxes.service.ts'
@@ -29,6 +29,7 @@ function complaintBody(input: ComplaintInput): FileComplaint {
     customerMessage: input.customerMessage,
     claim: input.claim,
     chaos: input.chaos,
+    modelMode: MODEL_MODE.LIVE,
   }
 }
 

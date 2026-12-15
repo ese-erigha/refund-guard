@@ -107,6 +107,7 @@ export type FileComplaint = {
     count?: number
     crashAfterCommit?: boolean
   }
+  modelMode?: string
 }
 
 export type CreatedDispute = {
