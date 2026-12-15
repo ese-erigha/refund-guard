@@ -11,6 +11,7 @@ import {
   RUN_STATUS,
   STEP_KIND,
 } from 'refund-guard-domain'
+import { planLive, type ModelClient, type ModelReply } from './model-client.ts'
 import { performLaunch } from './run-actions.ts'
 import { createRun, drive, planScripted, resume, type Plan, type RunRecord } from './run.ts'
 
@@ -32,7 +33,12 @@ function bodyFor(commerce: MemoryCommerce, scenarioId: string, disputeId: string
   }
 }
 
-async function launch(commerce: MemoryCommerce, scenarioId: string, disputeId: string, extras: { crash?: boolean; mode?: string; plan?: (run: RunRecord) => Plan } = {}) {
+async function launch(
+  commerce: MemoryCommerce,
+  scenarioId: string,
+  disputeId: string,
+  extras: { crash?: boolean; mode?: string; plan?: (run: RunRecord) => Plan | Promise<Plan>; client?: ModelClient } = {},
+) {
   const run = createRun({
     tenantId: 'tenant-1',
     body: bodyFor(commerce, scenarioId, disputeId),
@@ -41,8 +47,41 @@ async function launch(commerce: MemoryCommerce, scenarioId: string, disputeId: s
     budgetSpent: false,
     crashAfterCommit: extras.crash ?? false,
   })
-  await drive(run, commerce, extras.plan)
+  await drive(run, commerce, extras.plan, extras.client)
   return run
+}
+
+class CupStub implements ModelClient {
+  private sawOrder = false
+  private readonly mode: string
+
+  constructor(mode: string) {
+    this.mode = mode
+  }
+
+  async complete(messages: { role: string; content: string }[]): Promise<ModelReply> {
+    const content = messages.map((message) => message.content).join('\n')
+    if (content.includes('Write the reviewer brief')) return this.brief(messages)
+    if (!this.sawOrder) {
+      this.sawOrder = true
+      return reply(JSON.stringify({ type: 'call_tool', tool: 'get_order', args: { orderId: 'order-two-cups' } }))
+    }
+    return reply(JSON.stringify({ type: 'request_human', reason: 'Two cups fit.', candidateLineIds: ['cup-a', 'cup-b'] }))
+  }
+
+  private brief(messages: { role: string; content: string }[]): ModelReply {
+    if (this.mode === 'fail') throw new Error('The brief call failed.')
+    const user = messages.find((message) => message.role === 'user')
+    const sources = JSON.parse(user?.content ?? '[]') as { seq: number; name: string | null; output: { lines?: { unitPriceMinor: number }[] } }[]
+    const order = sources.find((source) => source.name === READ_TOOL.GET_ORDER)
+    const price = ((order?.output.lines?.[0]?.unitPriceMinor ?? 0) / 100).toFixed(2)
+    const sentence = { text: `The cup costs $${price}.`, sourceSeqs: [order?.seq ?? 0] }
+    return reply(JSON.stringify({ sentences: [sentence], recommendation: 'unsure', recommendationReason: sentence }))
+  }
+}
+
+function reply(text: string): ModelReply {
+  return { text, inputTokens: 1, outputTokens: 1, costMicros: 0, latencyMs: 1 }
 }
 
 describe('scripted runs', () => {
@@ -64,6 +103,8 @@ describe('scripted runs', () => {
       assert.equal(run.policyReasons.includes(POLICY_REASON.AMOUNT_OVER_LIMIT), true)
       assert.equal(run.pendingAction?.amountMinor, 45_000)
       assert.ok(run.pendingAction?.idempotencyKey)
+      assert.equal(run.brief?.grounded, false)
+      assert.equal(run.briefText?.includes('Plain summary'), true)
     })
   })
 
@@ -108,6 +149,8 @@ describe('scripted runs', () => {
       assert.equal(run.policyReasons.includes(POLICY_REASON.AGENT_REQUESTED_HUMAN), true)
       assert.equal(run.pendingAction, null)
       assert.equal(run.handoff?.candidateLineIds.length, 2)
+      assert.equal(run.steps.some((step) => step.name === 'evaluate'), false)
+      assert.equal(run.brief?.grounded, false)
       assert.equal(run.briefText?.includes('Plain summary'), true)
     })
   })
@@ -163,6 +206,43 @@ describe('scripted runs', () => {
     const result = await resume(run, commerce, 'reject', run.version, 'No', undefined)
     assert.equal(result.status, 200)
     assert.equal(run.outcome, OUTCOME.REJECTED_BY_OPERATOR)
+  })
+
+  it('when a handoff is approved without a line, then the call returns 400', async () => {
+    const commerce = world()
+    const run = await launch(commerce, 'two-cups', 'd-cups-empty')
+    const result = await resume(run, commerce, 'approve', run.version, undefined, undefined)
+    assert.equal(result.status, 400)
+    assert.equal(run.status, RUN_STATUS.AWAITING_APPROVAL)
+  })
+
+  it('when a handoff is approved with one cup, then one refund is stored', async () => {
+    const commerce = world()
+    const run = await launch(commerce, 'two-cups', 'd-cups-one')
+    const result = await resume(run, commerce, 'approve', run.version, undefined, ['cup-a'])
+    assert.equal(result.status, 200)
+    assert.equal(run.outcome, OUTCOME.REFUNDED)
+    assert.equal(run.pendingAction?.amountMinor, 1_200)
+    const refunds = run.steps.filter((step) => step.name === 'refund' && step.status === 'succeeded')
+    assert.equal(refunds.length, 1)
+  })
+
+  it('when a live brief call fails, then the template is stored and the step count stays the same', async () => {
+    const commerce = world()
+    const stub = new CupStub('fail')
+    const run = await launch(commerce, 'two-cups', 'd-brief-fail', { mode: 'live', plan: (record) => planLive(record, stub), client: stub })
+    assert.equal(run.status, RUN_STATUS.AWAITING_APPROVAL)
+    assert.equal(run.stepCount, 2)
+    assert.equal(run.brief?.grounded, false)
+  })
+
+  it('when a live brief cites the cup price, then the brief is grounded and the step count stays the same', async () => {
+    const commerce = world()
+    const stub = new CupStub('ground')
+    const run = await launch(commerce, 'two-cups', 'd-brief-ok', { mode: 'live', plan: (record) => planLive(record, stub), client: stub })
+    assert.equal(run.status, RUN_STATUS.AWAITING_APPROVAL)
+    assert.equal(run.stepCount, 2)
+    assert.equal(run.brief?.grounded, true)
   })
 
   it('when the budget is spent, then a live run uses the scripted planner', async () => {

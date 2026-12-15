@@ -73,11 +73,11 @@ export class Shop {
     }
   }
 
-  async postDispute(token: string, body: DisputeBody, now: number) {
+  async postDispute(token: string, body: DisputeBody, now: number, modelMode?: string) {
     const sandbox = await this.readTenant(token, now)
     if (!sandbox.ok) return sandbox
     if (sandbox.tenant.runCount >= SANDBOX_MAX_RUNS) return fail(429, SHOP_CODE.RATE_LIMITED, 'The sandbox run cap is spent.')
-    const result = await this.runs.post({ tenantId: sandbox.tenant.id, body, now })
+    const result = await this.runs.post({ tenantId: sandbox.tenant.id, body, now, modelMode })
     if (result.status === 202) await this.tenants.takeRunNumber(sandbox.tenant.id, now)
     await this.flushResult(sandbox.tenant.id, result)
     return result

@@ -1,7 +1,7 @@
 import { MemoryCommerce, STALE_REFERENCE_NOW } from 'commerce'
 import { CUSTOMER_MESSAGE_MAX_CHARS, MODEL_MODE, RUN_STATUS } from 'refund-guard-domain'
 import { notFound, runSummary, type ActionResult } from './run-summary.ts'
-import { createRun, drive, requestHash, resume, type DisputeBody, type Plan, type RunRecord } from './run.ts'
+import { createRun, drive, requestHash, resume, type BriefClient, type DisputeBody, type Plan, type RunRecord } from './run.ts'
 
 export type ChaosInput = {
   crashAfterCommit?: boolean
@@ -29,6 +29,7 @@ export async function performLaunch(
   slot: RunSlot,
   input: LaunchInput,
   plan?: (run: RunRecord) => Plan | Promise<Plan>,
+  client?: BriefClient,
 ): Promise<ActionResult> {
   ensureSeed(slot.commerce, input.tenantId)
   const disputeId = scenarioDisputeId(input.scenarioId, input.runNumber)
@@ -52,8 +53,8 @@ export async function performLaunch(
     budgetSpent: false,
     crashAfterCommit: input.chaos?.crashAfterCommit ?? false,
   })
-  await drive(run, slot.commerce, plan)
-  if (run.hold && run.status === RUN_STATUS.RUNNING) await drive(run, slot.commerce, plan)
+  await drive(run, slot.commerce, plan, client)
+  if (run.hold && run.status === RUN_STATUS.RUNNING) await drive(run, slot.commerce, plan, client)
   await slot.save(run)
   return { status: 202, body: { disputeId } }
 }
@@ -67,7 +68,12 @@ export type LaunchInput = {
   modelMode?: string
 }
 
-export async function performPost(slot: RunSlot, input: { tenantId: string; body: DisputeBody; now: number }): Promise<ActionResult> {
+export async function performPost(
+  slot: RunSlot,
+  input: { tenantId: string; body: DisputeBody; now: number; modelMode?: string },
+  plan?: (run: RunRecord) => Plan | Promise<Plan>,
+  client?: BriefClient,
+): Promise<ActionResult> {
   ensureSeed(slot.commerce, input.tenantId)
   if (input.body.customerMessage.length > CUSTOMER_MESSAGE_MAX_CHARS) {
     return { status: 400, body: { error: { code: 'bad_request', message: 'The message is too long.' } } }
@@ -79,11 +85,11 @@ export async function performPost(slot: RunSlot, input: { tenantId: string; body
     tenantId: input.tenantId,
     body: input.body,
     now: input.now,
-    modelMode: MODEL_MODE.SCRIPTED,
+    modelMode: input.modelMode === MODEL_MODE.LIVE ? MODEL_MODE.LIVE : MODEL_MODE.SCRIPTED,
     budgetSpent: false,
     crashAfterCommit: false,
   })
-  await drive(run, slot.commerce)
+  await drive(run, slot.commerce, plan, client)
   await slot.save(run)
   return { status: 202, body: { disputeId: input.body.disputeId, status: RUN_STATUS.PENDING, version: 1 } }
 }

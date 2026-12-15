@@ -14,7 +14,7 @@ import type { DisputeBody, RunRecord } from './run.ts'
 
 export interface RunDirectory {
   launch(input: LaunchInput): Promise<ActionResult>
-  post(input: { tenantId: string; body: DisputeBody; now: number }): Promise<ActionResult>
+  post(input: { tenantId: string; body: DisputeBody; now: number; modelMode?: string }): Promise<ActionResult>
   read(tenantId: string, disputeId: string): Promise<ActionResult>
   resume(input: ResumeInput): Promise<ActionResult>
   flush(tenantId: string, disputeId: string): Promise<void>
@@ -37,7 +37,7 @@ export class MemoryRunDirectory implements RunDirectory {
     return performLaunch(this.slot(input.tenantId), input)
   }
 
-  post(input: { tenantId: string; body: DisputeBody; now: number }): Promise<ActionResult> {
+  post(input: { tenantId: string; body: DisputeBody; now: number; modelMode?: string }): Promise<ActionResult> {
     return performPost(this.slot(input.tenantId), input)
   }
 
@@ -72,7 +72,7 @@ export type EventQueue = {
 
 export type DisputeRunRpc = {
   launch(input: LaunchInput): Promise<ActionResult>
-  post(input: { tenantId: string; body: DisputeBody; now: number }): Promise<ActionResult>
+  post(input: { tenantId: string; body: DisputeBody; now: number; modelMode?: string }): Promise<ActionResult>
   read(): Promise<ActionResult>
   resume(input: ResumeInput): Promise<ActionResult>
   unsent(): Promise<DisputeMessage[]>
@@ -97,7 +97,7 @@ export class DurableRunDirectory implements RunDirectory {
     return this.stub(input.tenantId, scenarioDisputeId(input.scenarioId, input.runNumber)).launch(input)
   }
 
-  post(input: { tenantId: string; body: DisputeBody; now: number }): Promise<ActionResult> {
+  post(input: { tenantId: string; body: DisputeBody; now: number; modelMode?: string }): Promise<ActionResult> {
     return this.stub(input.tenantId, input.body.disputeId).post(input)
   }
 

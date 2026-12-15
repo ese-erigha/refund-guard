@@ -7,6 +7,7 @@ import {
   MAX_STEPS,
   MODEL_MODE,
   OUTCOME,
+  DEMO_AUTO_APPROVE_MAX_MINOR,
   POLICY_CURRENCY,
   POLICY_DECISION,
   POLICY_PROSE,
@@ -18,6 +19,7 @@ import {
   STEP_STATUS,
   TOOL_ERROR_CODE,
   TOOL_MAX_RETRIES,
+  clausesForDecision,
   evaluatePolicy,
   extractPolicy,
   readPolicyText,
@@ -31,6 +33,11 @@ import {
   type RunStatus,
 } from 'refund-guard-domain'
 import { carrierException, type MemoryCommerce, type OrderView, type ShipmentView } from 'commerce'
+import { briefSources, groundingFailure, parseBrief, templateBrief, type ReviewerBrief } from './brief.ts'
+
+export type BriefClient = {
+  complete(messages: { role: string; content: string }[]): Promise<{ text: string }>
+}
 
 export type ClaimHint = {
   remedy?: string
@@ -93,6 +100,7 @@ export type RunRecord = {
   handoff: { reason: string; candidateLineIds: string[] } | null
   briefGrounded: boolean | null
   briefText: string | null
+  brief: ReviewerBrief | null
   outcome: Outcome | null
   failureReason: FailureReason | null
   steps: StepRecord[]
@@ -150,6 +158,7 @@ export function createRun(input: {
     handoff: null,
     briefGrounded: null,
     briefText: null,
+    brief: null,
     outcome: null,
     failureReason: null,
     steps: [],
@@ -169,6 +178,7 @@ export async function drive(
   run: RunRecord,
   commerce: MemoryCommerce,
   plan: (run: RunRecord) => Plan | Promise<Plan> = (record) => planScripted(record),
+  client?: BriefClient,
 ): Promise<RunRecord> {
   run.hold = false
   if (run.status === RUN_STATUS.PENDING) move(run, RUN_STATUS.RUNNING)
@@ -197,7 +207,7 @@ export async function drive(
     else if (output.type === 'request_human') handoff(run, output)
     else await decide(run, commerce, output)
   }
-  if (run.status === RUN_STATUS.AWAITING_APPROVAL && run.briefText === null) writeTemplateBrief(run)
+  if (run.status === RUN_STATUS.AWAITING_APPROVAL && run.briefText === null) await writeReviewerBrief(run, client)
   return run
 }
 
@@ -297,6 +307,13 @@ function guardOutput(run: RunRecord, output: Plan): string | null {
       if (!succeeded(run, READ_TOOL.GET_SHIPMENT_TRACKING, line.trackingId)) return 'The box was not read.'
     }
     if (!succeeded(run, READ_TOOL.GET_USER_RISK_PROFILE)) return 'The customer was not read.'
+  }
+  if (output.type === 'request_human') {
+    if (!succeeded(run, READ_TOOL.GET_ORDER)) return 'The order was not read.'
+    for (const lineId of output.candidateLineIds) {
+      const line = run.order?.lines.find((entry) => entry.lineId === lineId)
+      if (!line) return 'The line is not on the order.'
+    }
   }
   return null
 }
@@ -534,7 +551,7 @@ async function decide(run: RunRecord, commerce: MemoryCommerce, output: Extract<
     riskTier: (run.riskTier ?? 'LOW') as 'LOW',
     items,
     now: run.now,
-    autoApproveMaxMinor: 10_000,
+    autoApproveMaxMinor: DEMO_AUTO_APPROVE_MAX_MINOR,
     staleDeliveryDays: 14,
     policyCurrency: POLICY_CURRENCY,
     policyVersion: 'demo',
@@ -543,7 +560,16 @@ async function decide(run: RunRecord, commerce: MemoryCommerce, output: Extract<
   run.currency = run.order.currency
   run.policyDecision = policy.decision
   run.policyReasons = policy.reasons
-  addStep(run, { kind: STEP_KIND.POLICY, name: 'evaluate', status: STEP_STATUS.SUCCEEDED, input: { items }, output: policy, actor: 'system' })
+  const extracted = confirmedPolicy()
+  const clauses = extracted.status === 'confirmed' ? clausesForDecision(extracted.policy, policy.decision) : []
+  addStep(run, {
+    kind: STEP_KIND.POLICY,
+    name: 'evaluate',
+    status: STEP_STATUS.SUCCEEDED,
+    input: { items },
+    output: { ...policy, autoApproveMaxMinor: DEMO_AUTO_APPROVE_MAX_MINOR, clauses },
+    actor: 'system',
+  })
   if (policy.decision === POLICY_DECISION.AUTO_DENY) {
     run.outcome = OUTCOME.DENIED
     move(run, RUN_STATUS.COMPLETED)
@@ -581,11 +607,74 @@ function handoff(run: RunRecord, output: Extract<Plan, { type: 'request_human' }
   move(run, RUN_STATUS.AWAITING_APPROVAL)
 }
 
-function writeTemplateBrief(run: RunRecord): void {
-  const lines = run.order?.lines.map((line) => `${line.description} (${formatMoney(line.unitPriceMinor)})`) ?? []
-  run.briefText = ['Plain summary.', ...lines, run.policyReasons.join(', ')].join(' ')
-  run.briefGrounded = false
-  addStep(run, { kind: STEP_KIND.BRIEF, name: 'template', status: STEP_STATUS.SUCCEEDED, input: null, output: { grounded: false }, actor: 'system' })
+async function writeReviewerBrief(run: RunRecord, client: BriefClient | undefined): Promise<void> {
+  const stepCount = run.stepCount
+  if (run.modelMode !== MODEL_MODE.LIVE || !client) {
+    storeTemplate(run, null)
+    return
+  }
+  try {
+    const reply = await client.complete(briefMessages(run))
+    run.liveCalls += 1
+    const parsed = parseBrief(reply.text)
+    if (!parsed) {
+      storeTemplate(run, 'The brief was not valid.')
+      run.stepCount = stepCount
+      return
+    }
+    const failure = groundingFailure(run.steps, parsed)
+    if (failure) {
+      storeTemplate(run, failure)
+      run.stepCount = stepCount
+      return
+    }
+    storeBrief(run, { ...parsed, grounded: true }, null)
+  } catch {
+    run.liveCalls += 1
+    storeTemplate(run, 'The brief call failed.')
+  }
+  run.stepCount = stepCount
+}
+
+function briefMessages(run: RunRecord): { role: string; content: string }[] {
+  return [
+    {
+      role: 'system',
+      content:
+        'Write the reviewer brief. Reply with one JSON object and no other text. Use {"sentences":[{"text":"...","sourceSeqs":[1]}],"recommendation":"approve","recommendationReason":{"text":"...","sourceSeqs":[1]}}. recommendation is approve, reject, or unsure. Cite only seq values from the data. Copy each dollar amount from a cited step. When you write the $100.00 limit, cite the policy step. When two lines share a description and the complaint does not name one line, the plan already handed off. Do not invent a line.',
+    },
+    { role: 'user', content: JSON.stringify(briefSources(run.steps)) },
+  ]
+}
+
+function storeTemplate(run: RunRecord, reason: string | null): void {
+  const lines = templateLines(run)
+  storeBrief(run, templateBrief(lines), reason)
+}
+
+function templateLines(run: RunRecord): string[] {
+  const items =
+    run.order?.lines.map((line) => {
+      const status = run.shipments[line.trackingId]?.status ?? 'unknown'
+      return `${line.description} (${formatMoney(line.unitPriceMinor)}), box ${status}`
+    }) ?? []
+  const total = run.order ? formatMoney(run.order.totalMinor) : formatMoney(0)
+  return [...items, `Total ${total}.`, `Risk ${run.riskTier ?? 'unknown'}.`, run.policyReasons.join(', ')]
+}
+
+function storeBrief(run: RunRecord, brief: ReviewerBrief, reason: string | null): void {
+  run.brief = brief
+  run.briefGrounded = brief.grounded
+  run.briefText = brief.sentences.map((sentence) => sentence.text).join(' ')
+  addStep(run, {
+    kind: STEP_KIND.BRIEF,
+    name: brief.grounded ? 'model' : 'template',
+    status: STEP_STATUS.SUCCEEDED,
+    input: null,
+    output: { grounded: brief.grounded },
+    errorMessage: reason,
+    actor: 'system',
+  })
 }
 
 function cappedAmount(run: RunRecord, lineIds: string[]): number {

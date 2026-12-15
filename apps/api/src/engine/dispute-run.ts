@@ -48,13 +48,16 @@ export class DisputeRun extends DurableObject {
 
   async launch(input: LaunchInput): Promise<ActionResult> {
     await this.ensureTable()
-    const plan = input.modelMode === MODEL_MODE.LIVE ? (run: RunRecord) => planLive(run, new GatewayModelClient(this.gateway)) : undefined
-    return performLaunch(this.slot(input.tenantId), input, plan)
+    const client = input.modelMode === MODEL_MODE.LIVE ? new GatewayModelClient(this.gateway) : undefined
+    const plan = client ? (run: RunRecord) => planLive(run, client) : undefined
+    return performLaunch(this.slot(input.tenantId), input, plan, client)
   }
 
-  async post(input: { tenantId: string; body: DisputeBody; now: number }): Promise<ActionResult> {
+  async post(input: { tenantId: string; body: DisputeBody; now: number; modelMode?: string }): Promise<ActionResult> {
     await this.ensureTable()
-    return performPost(this.slot(input.tenantId), input)
+    const client = input.modelMode === MODEL_MODE.LIVE ? new GatewayModelClient(this.gateway) : undefined
+    const plan = client ? (run: RunRecord) => planLive(run, client) : undefined
+    return performPost(this.slot(input.tenantId), input, plan, client)
   }
 
   async read(): Promise<ActionResult> {

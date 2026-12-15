@@ -55,8 +55,16 @@ function mountShop(app: Hono, shop: Shop): void {
   })
   app.post('/api/v1/disputes', async (c) => {
     const token = bearer(c.req.header('Authorization'))
-    const body = (await c.req.json()) as DisputeBody
-    const result = await shop.postDispute(token, body, Date.now())
+    const raw = (await c.req.json()) as DisputeBody & { modelMode?: string }
+    const modelMode = raw.modelMode === MODEL_MODE.LIVE ? MODEL_MODE.LIVE : MODEL_MODE.SCRIPTED
+    const body: DisputeBody = {
+      disputeId: raw.disputeId,
+      orderId: raw.orderId,
+      userId: raw.userId,
+      customerMessage: raw.customerMessage,
+      claim: raw.claim,
+    }
+    const result = await shop.postDispute(token, body, Date.now(), modelMode)
     return c.json(result.body, result.status as 202)
   })
   app.get('/api/v1/disputes', async (c) => {

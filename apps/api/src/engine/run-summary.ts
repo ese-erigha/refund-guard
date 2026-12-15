@@ -13,6 +13,7 @@ export function runSummary(run: RunRecord) {
     amountMinor: run.amountMinor,
     pendingAction: run.pendingAction,
     handoff: run.handoff,
+    brief: run.brief,
     budgetFallback: run.budgetFallback,
     steps: run.steps,
   }
