@@ -10,6 +10,7 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     name: Deploy the web Worker
+    # The build embeds the API origin and the Turnstile site key.
     env:
       VITE_API_ORIGIN: https://refund-guard-staging-api.ese-erigha.workers.dev
       VITE_TURNSTILE_SITE_KEY: 0x4AAAAAAGwT4YIfhdtFC-yR

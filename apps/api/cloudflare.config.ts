@@ -40,7 +40,7 @@ const config = {
       TURNSTILE_SECRET_KEY: bindings.secret(),
       SANDBOX_CREATE_LIMITER: bindings.rateLimit({ namespace: '1001', simple: { limit: 30, period: 60 } }),
       SANDBOX_LIMITER: bindings.rateLimit({ namespace: '1002', simple: { limit: 20, period: 60 } }),
-      MODEL_DAILY_BUDGET_MICROS_DEMO: bindings.text('0'),
+      MODEL_DAILY_BUDGET_MICROS_DEMO: bindings.text('5000000'),
       SPEND_GUARD: bindings.durableObject({
         worker: 'refund-guard-staging-api',
         exportName: 'SpendGuard',
