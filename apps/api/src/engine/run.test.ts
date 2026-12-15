@@ -11,6 +11,7 @@ import {
   RUN_STATUS,
   STEP_KIND,
 } from 'refund-guard-domain'
+import { performLaunch } from './run-actions.ts'
 import { createRun, drive, planScripted, resume, type Plan, type RunRecord } from './run.ts'
 
 function world() {
@@ -128,6 +129,23 @@ describe('scripted runs', () => {
     assert.equal(run.outcome, OUTCOME.REFUNDED)
     const replay = run.steps.find((step) => step.output && typeof step.output === 'object' && 'replayed' in step.output && step.output.replayed === true)
     assert.ok(replay)
+  })
+
+  it('when a crash happens inside one launch, then the replay finishes the refund', async () => {
+    const commerce = world()
+    let saved: RunRecord | null = null
+    const result = await performLaunch(
+      {
+        commerce,
+        load: async () => null,
+        save: async (run) => {
+          saved = run
+        },
+      },
+      { tenantId: 'tenant-1', scenarioId: 'lost-mug', runNumber: 1, chaos: { crashAfterCommit: true }, now: STALE_REFERENCE_NOW },
+    )
+    assert.equal(result.status, 202)
+    assert.equal(saved?.outcome, OUTCOME.REFUNDED)
   })
 
   it('when a paused lamp is approved, then one refund is stored', async () => {

@@ -53,6 +53,7 @@ export async function performLaunch(
     crashAfterCommit: input.chaos?.crashAfterCommit ?? false,
   })
   await drive(run, slot.commerce, plan)
+  if (run.hold && run.status === RUN_STATUS.RUNNING) await drive(run, slot.commerce, plan)
   await slot.save(run)
   return { status: 202, body: { disputeId } }
 }
