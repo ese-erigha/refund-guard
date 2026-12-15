@@ -133,19 +133,19 @@ describe('scripted runs', () => {
 
   it('when a crash happens inside one launch, then the replay finishes the refund', async () => {
     const commerce = world()
-    let saved: RunRecord | null = null
+    const saved: { run: RunRecord | null } = { run: null }
     const result = await performLaunch(
       {
         commerce,
         load: async () => null,
         save: async (run) => {
-          saved = run
+          saved.run = run
         },
       },
       { tenantId: 'tenant-1', scenarioId: 'lost-mug', runNumber: 1, chaos: { crashAfterCommit: true }, now: STALE_REFERENCE_NOW },
     )
     assert.equal(result.status, 202)
-    assert.equal(saved?.outcome, OUTCOME.REFUNDED)
+    assert.equal(saved.run?.outcome, OUTCOME.REFUNDED)
   })
 
   it('when a paused lamp is approved, then one refund is stored', async () => {
