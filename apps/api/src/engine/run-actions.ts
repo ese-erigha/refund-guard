@@ -94,6 +94,7 @@ export async function performPost(
     crashAfterCommit: input.chaos?.crashAfterCommit ?? false,
   })
   await drive(run, slot.commerce, plan, client)
+  if (run.hold && run.status === RUN_STATUS.RUNNING) await drive(run, slot.commerce, plan, client)
   await slot.save(run)
   return { status: 202, body: { disputeId: input.body.disputeId, status: RUN_STATUS.PENDING, version: 1 } }
 }

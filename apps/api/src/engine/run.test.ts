@@ -2,17 +2,19 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { MemoryCommerce, STALE_REFERENCE_NOW } from 'commerce'
 import {
+  CLAIM_TYPE,
   FAILURE_REASON,
   MODEL_MODE,
   OUTCOME,
   POLICY_DECISION,
   POLICY_REASON,
   READ_TOOL,
+  REMEDY,
   RUN_STATUS,
   STEP_KIND,
 } from 'refund-guard-domain'
 import { planLive, type ModelClient, type ModelReply } from './model-client.ts'
-import { performLaunch } from './run-actions.ts'
+import { performLaunch, performPost } from './run-actions.ts'
 import { createRun, drive, planScripted, resume, type Plan, type RunRecord } from './run.ts'
 
 function world() {
@@ -186,6 +188,35 @@ describe('scripted runs', () => {
         },
       },
       { tenantId: 'tenant-1', scenarioId: 'lost-mug', runNumber: 1, chaos: { crashAfterCommit: true }, now: STALE_REFERENCE_NOW },
+    )
+    assert.equal(result.status, 202)
+    assert.equal(saved.run?.outcome, OUTCOME.REFUNDED)
+  })
+
+  it('when a custom complaint crashes after the refund, then the replay finishes it', async () => {
+    const commerce = world()
+    const saved: { run: RunRecord | null } = { run: null }
+    const claim = { remedy: REMEDY.REFUND, items: [{ lineId: 'mug', claimType: CLAIM_TYPE.LOST }] }
+    const result = await performPost(
+      {
+        commerce,
+        load: async () => null,
+        save: async (run) => {
+          saved.run = run
+        },
+      },
+      {
+        tenantId: 'tenant-1',
+        now: STALE_REFERENCE_NOW,
+        chaos: { crashAfterCommit: true },
+        body: {
+          disputeId: 'd-crash-post',
+          orderId: 'order-lost-mug',
+          userId: 'user-low',
+          customerMessage: 'The mug never came.',
+          claim,
+        },
+      },
     )
     assert.equal(result.status, 202)
     assert.equal(saved.run?.outcome, OUTCOME.REFUNDED)
