@@ -1,3 +1,4 @@
+import { DurableObject } from 'cloudflare:workers'
 import { MemoryCommerce } from 'commerce'
 import { performLaunch, performPost, performRead, performResume, type LaunchInput } from './run-actions.ts'
 import type { ResumeInput } from './run-directory.ts'
@@ -13,14 +14,14 @@ type DurableState = {
   blockConcurrencyWhile<T>(callback: () => Promise<T>): Promise<T>
 }
 
-export class DisputeRun {
+export class DisputeRun extends DurableObject {
   private readonly state: DurableState
   private readonly commerce = new MemoryCommerce()
 
-  constructor(ctx: DurableState, env: unknown) {
+  constructor(ctx: DurableObject['ctx'], env: unknown) {
+    super(ctx, env)
     this.state = ctx
-    void env
-    void ctx.blockConcurrencyWhile(() => this.ensureTable())
+    void this.state.blockConcurrencyWhile(() => this.ensureTable())
   }
 
   async launch(input: LaunchInput): Promise<ActionResult> {
