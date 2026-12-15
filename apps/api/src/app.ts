@@ -1,5 +1,6 @@
 import { ERROR_CODE } from 'refund-guard-domain'
 import { Hono } from 'hono'
+import { LIST_LIMIT } from './engine/project-dispute.ts'
 import type { DisputeBody } from './engine/run.ts'
 import type { Shop } from './shop.ts'
 
@@ -55,6 +56,14 @@ function mountShop(app: Hono, shop: Shop): void {
     const body = (await c.req.json()) as DisputeBody
     const result = await shop.postDispute(token, body, Date.now())
     return c.json(result.body, result.status as 202)
+  })
+  app.get('/api/v1/disputes', async (c) => {
+    const token = bearer(c.req.header('Authorization'))
+    const status = c.req.query('status') ?? null
+    const cursor = c.req.query('cursor') ?? null
+    const limit = Number(c.req.query('limit') ?? LIST_LIMIT.DEFAULT)
+    const result = await shop.listDisputes(token, status, cursor, Number.isFinite(limit) ? limit : LIST_LIMIT.DEFAULT, Date.now())
+    return c.json(result.body, result.status as 200)
   })
   app.get('/api/v1/disputes/:disputeId', async (c) => {
     const token = bearer(c.req.header('Authorization'))

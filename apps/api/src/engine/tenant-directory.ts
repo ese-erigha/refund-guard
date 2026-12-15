@@ -31,6 +31,7 @@ type SqlStatement = {
   bind(...values: unknown[]): SqlStatement
   run(): Promise<unknown>
   first<T>(): Promise<T | null>
+  all<T>(): Promise<{ results: T[] }>
 }
 
 export type SqlDatabase = {

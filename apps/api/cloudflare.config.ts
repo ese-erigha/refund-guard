@@ -1,4 +1,4 @@
-import { bindings, defineConfig, exports } from 'cf/config'
+import { bindings, defineConfig, exports, triggers } from 'cf/config'
 import * as entrypoint from './src/index.ts' with { type: 'cf-worker' }
 
 const config = {
@@ -8,6 +8,12 @@ const config = {
     compatibilityDate: '2026-12-10',
     observability: { enabled: true, traces: { enabled: true } },
     workersDev: true,
+    triggers: [
+      triggers.queue({
+        name: 'refund-guard-staging-events',
+        deadLetterQueue: 'refund-guard-staging-events-dlq',
+      }),
+    ],
     exports: {
       DisputeRun: exports.durableObject({ storage: 'sqlite' }),
     },
@@ -17,6 +23,7 @@ const config = {
         id: '4e4372af-f7a6-42f0-9e24-45d11536afed',
         name: 'refund-guard-staging-db',
       }),
+      EVENTS: bindings.queue({ name: 'refund-guard-staging-events' }),
       DISPUTE_RUN: bindings.durableObject({
         worker: 'refund-guard-staging-api',
         exportName: 'DisputeRun',

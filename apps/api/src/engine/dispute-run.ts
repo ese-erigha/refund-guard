@@ -1,11 +1,14 @@
 import { DurableObject } from 'cloudflare:workers'
 import { MemoryCommerce } from 'commerce'
+import { messageFromRun, type DisputeMessage } from './project-dispute.ts'
 import { performLaunch, performPost, performRead, performResume, type LaunchInput } from './run-actions.ts'
 import type { ResumeInput } from './run-directory.ts'
 import type { ActionResult } from './run-summary.ts'
 import type { DisputeBody, RunRecord } from './run.ts'
 
 const RUN_TABLE = 'CREATE TABLE IF NOT EXISTS run_state (id INTEGER PRIMARY KEY CHECK (id = 1), body TEXT NOT NULL)'
+const OUTBOX_TABLE =
+  'CREATE TABLE IF NOT EXISTS outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, body_json TEXT NOT NULL, created_at INTEGER NOT NULL, sent INTEGER NOT NULL)'
 
 type SqlCursor = { toArray(): Record<string, unknown>[] }
 
@@ -62,6 +65,7 @@ export class DisputeRun extends DurableObject {
 
   private async ensureTable(): Promise<void> {
     this.query(RUN_TABLE)
+    this.query(OUTBOX_TABLE)
   }
 
   private async loadRun(): Promise<RunRecord | null> {
@@ -77,11 +81,31 @@ export class DisputeRun extends DurableObject {
     return run
   }
 
+  async unsent(): Promise<DisputeMessage[]> {
+    await this.ensureTable()
+    const rows = this.query('SELECT id, body_json FROM outbox WHERE sent = 0 ORDER BY id')
+    return rows.flatMap(readOutbox)
+  }
+
+  async markSent(ids: number[]): Promise<void> {
+    await this.ensureTable()
+    for (const id of ids) this.query('UPDATE outbox SET sent = 1 WHERE id = ?', id)
+  }
+
   private async saveRun(run: RunRecord): Promise<void> {
+    const occurredAt = Date.now()
     this.query('INSERT OR REPLACE INTO run_state (id, body) VALUES (1, ?)', JSON.stringify(run))
+    this.query('INSERT INTO outbox (body_json, created_at, sent) VALUES (?, ?, 0)', JSON.stringify(messageFromRun(run, 0, occurredAt)), occurredAt)
   }
 
   private query(sql: string, ...bindings: unknown[]): Record<string, unknown>[] {
     return this.state.storage.sql.exec(sql, ...bindings).toArray()
   }
+}
+
+function readOutbox(row: Record<string, unknown>): DisputeMessage[] {
+  if (typeof row.body_json !== 'string' || typeof row.id !== 'number') return []
+  const message = JSON.parse(row.body_json) as DisputeMessage
+  message.outboxId = row.id
+  return [message]
 }

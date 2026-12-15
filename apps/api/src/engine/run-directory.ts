@@ -8,6 +8,7 @@ import {
   type ChaosInput,
   type LaunchInput,
 } from './run-actions.ts'
+import type { DisputeMessage } from './project-dispute.ts'
 import type { ActionResult } from './run-summary.ts'
 import type { DisputeBody, RunRecord } from './run.ts'
 
@@ -16,6 +17,7 @@ export interface RunDirectory {
   post(input: { tenantId: string; body: DisputeBody; now: number }): Promise<ActionResult>
   read(tenantId: string, disputeId: string): Promise<ActionResult>
   resume(input: ResumeInput): Promise<ActionResult>
+  flush(tenantId: string, disputeId: string): Promise<void>
 }
 
 export type ResumeInput = {
@@ -47,6 +49,11 @@ export class MemoryRunDirectory implements RunDirectory {
     return performResume(this.slot(input.tenantId), input)
   }
 
+  async flush(tenantId: string, disputeId: string): Promise<void> {
+    void tenantId
+    void disputeId
+  }
+
   private slot(tenantId: string) {
     const keyFor = (disputeId: string) => `${tenantId}:${disputeId}`
     return {
@@ -59,11 +66,17 @@ export class MemoryRunDirectory implements RunDirectory {
   }
 }
 
+export type EventQueue = {
+  send(body: unknown): Promise<void>
+}
+
 export type DisputeRunRpc = {
   launch(input: LaunchInput): Promise<ActionResult>
   post(input: { tenantId: string; body: DisputeBody; now: number }): Promise<ActionResult>
   read(): Promise<ActionResult>
   resume(input: ResumeInput): Promise<ActionResult>
+  unsent(): Promise<DisputeMessage[]>
+  markSent(ids: number[]): Promise<void>
 }
 
 export type DisputeRunNamespace = {
@@ -73,9 +86,11 @@ export type DisputeRunNamespace = {
 
 export class DurableRunDirectory implements RunDirectory {
   private readonly namespace: DisputeRunNamespace
+  private readonly events: EventQueue | null
 
-  constructor(namespace: DisputeRunNamespace) {
+  constructor(namespace: DisputeRunNamespace, events: EventQueue | null) {
     this.namespace = namespace
+    this.events = events
   }
 
   launch(input: LaunchInput): Promise<ActionResult> {
@@ -92,6 +107,15 @@ export class DurableRunDirectory implements RunDirectory {
 
   resume(input: ResumeInput): Promise<ActionResult> {
     return this.stub(input.tenantId, input.disputeId).resume(input)
+  }
+
+  async flush(tenantId: string, disputeId: string): Promise<void> {
+    if (!this.events) return
+    const stub = this.stub(tenantId, disputeId)
+    const messages = await stub.unsent()
+    if (messages.length === 0) return
+    for (const message of messages) await this.events.send(message)
+    await stub.markSent(messages.map((message) => message.outboxId))
   }
 
   private stub(tenantId: string, disputeId: string): DisputeRunRpc {
