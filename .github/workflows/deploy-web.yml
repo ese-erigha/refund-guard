@@ -19,6 +19,8 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm turbo run build --filter=web...
+        env:
+          VITE_API_ORIGIN: https://refund-guard-staging-api.ese-erigha.workers.dev
       - name: Deploy
         working-directory: apps/web
         env:
