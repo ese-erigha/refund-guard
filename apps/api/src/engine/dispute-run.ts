@@ -8,12 +8,8 @@ const RUN_TABLE = 'CREATE TABLE IF NOT EXISTS run_state (id INTEGER PRIMARY KEY 
 
 type SqlCursor = { toArray(): Record<string, unknown>[] }
 
-type DurableSql = {
-  exec(query: string, ...bindings: unknown[]): SqlCursor
-}
-
 type DurableState = {
-  storage: { sql: DurableSql }
+  storage: { sql: { exec(query: string, ...bindings: unknown[]): SqlCursor } }
   blockConcurrencyWhile<T>(callback: () => Promise<T>): Promise<T>
 }
 
@@ -64,11 +60,11 @@ export class DisputeRun {
   }
 
   private async ensureTable(): Promise<void> {
-    this.state.storage.sql.exec(RUN_TABLE)
+    this.query(RUN_TABLE)
   }
 
   private async loadRun(): Promise<RunRecord | null> {
-    const rows = this.state.storage.sql.exec('SELECT body FROM run_state WHERE id = 1').toArray()
+    const rows = this.query('SELECT body FROM run_state WHERE id = 1')
     const body = rows[0]?.body
     if (typeof body !== 'string') return null
     return JSON.parse(body) as RunRecord
@@ -81,6 +77,10 @@ export class DisputeRun {
   }
 
   private async saveRun(run: RunRecord): Promise<void> {
-    this.state.storage.sql.exec('INSERT OR REPLACE INTO run_state (id, body) VALUES (1, ?)', JSON.stringify(run))
+    this.query('INSERT OR REPLACE INTO run_state (id, body) VALUES (1, ?)', JSON.stringify(run))
+  }
+
+  private query(sql: string, ...bindings: unknown[]): Record<string, unknown>[] {
+    return this.state.storage.sql.exec(sql, ...bindings).toArray()
   }
 }

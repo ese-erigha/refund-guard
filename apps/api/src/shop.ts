@@ -53,7 +53,12 @@ export class Shop {
     const runNumber = await this.tenants.takeRunNumber(sandbox.tenant.id, now)
     if (runNumber === null) return fail(401, SHOP_CODE.UNAUTHORIZED, 'The sandbox token is invalid.')
     const request = { tenantId: sandbox.tenant.id, scenarioId, runNumber, chaos, now }
-    return this.runs.launch(request)
+    try {
+      return await this.runs.launch(request)
+    } catch (error) {
+      console.error(error)
+      throw error
+    }
   }
 
   async postDispute(token: string, body: DisputeBody, now: number) {
