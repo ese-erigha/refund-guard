@@ -50,13 +50,19 @@ export class Shop {
     return { status: 201, body: { sandboxToken: signToken(id, expiresAt, this.signingKey), expiresAt } }
   }
 
-  async launch(token: string, scenarioId: string, chaos: { crashAfterCommit?: boolean; tool?: string; mode?: string; count?: number } | undefined, now: number) {
+  async launch(
+    token: string,
+    scenarioId: string,
+    chaos: { crashAfterCommit?: boolean; tool?: string; mode?: string; count?: number } | undefined,
+    now: number,
+    modelMode?: string,
+  ) {
     const sandbox = await this.readTenant(token, now)
     if (!sandbox.ok) return sandbox
     if (sandbox.tenant.runCount >= SANDBOX_MAX_RUNS) return fail(429, SHOP_CODE.RATE_LIMITED, 'The sandbox run cap is spent.')
     const runNumber = await this.tenants.takeRunNumber(sandbox.tenant.id, now)
     if (runNumber === null) return fail(401, SHOP_CODE.UNAUTHORIZED, 'The sandbox token is invalid.')
-    const request = { tenantId: sandbox.tenant.id, scenarioId, runNumber, chaos, now }
+    const request = { tenantId: sandbox.tenant.id, scenarioId, runNumber, chaos, now, modelMode }
     try {
       const result = await this.runs.launch(request)
       await this.flushResult(sandbox.tenant.id, result)
