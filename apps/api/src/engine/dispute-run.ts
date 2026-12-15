@@ -1,5 +1,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import { MemoryCommerce } from 'commerce'
+import { MODEL_MODE } from 'refund-guard-domain'
+import { GatewayModelClient, planLive, type GatewayConfig } from './model-client.ts'
 import { messageFromRun, type DisputeMessage } from './project-dispute.ts'
 import { performLaunch, performPost, performRead, performResume, type LaunchInput } from './run-actions.ts'
 import type { ResumeInput } from './run-directory.ts'
@@ -20,16 +22,34 @@ type DurableState = {
 export class DisputeRun extends DurableObject {
   private readonly state: DurableState
   private readonly commerce = new MemoryCommerce()
+  private readonly gateway: GatewayConfig
 
-  constructor(ctx: DurableObject['ctx'], env: unknown) {
+  constructor(
+    ctx: DurableObject['ctx'],
+    env: {
+      AI_GATEWAY_ACCOUNT_ID?: string
+      AI_GATEWAY_ID?: string
+      AI_GATEWAY_TOKEN?: string
+      OPENROUTER_API_KEY?: string
+      AGENT_MODEL_ID?: string
+    },
+  ) {
     super(ctx, env)
     this.state = ctx
+    this.gateway = {
+      accountId: env.AI_GATEWAY_ACCOUNT_ID ?? '',
+      gatewayId: env.AI_GATEWAY_ID ?? '',
+      gatewayToken: env.AI_GATEWAY_TOKEN ?? '',
+      openRouterKey: env.OPENROUTER_API_KEY ?? '',
+      modelId: env.AGENT_MODEL_ID ?? '',
+    }
     void this.state.blockConcurrencyWhile(() => this.ensureTable())
   }
 
   async launch(input: LaunchInput): Promise<ActionResult> {
     await this.ensureTable()
-    return performLaunch(this.slot(input.tenantId), input)
+    const plan = input.modelMode === MODEL_MODE.LIVE ? (run: RunRecord) => planLive(run, new GatewayModelClient(this.gateway)) : undefined
+    return performLaunch(this.slot(input.tenantId), input, plan)
   }
 
   async post(input: { tenantId: string; body: DisputeBody; now: number }): Promise<ActionResult> {

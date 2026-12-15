@@ -104,6 +104,7 @@ export type RunRecord = {
   now: number
   budgetSpent: boolean
   liveCalls: number
+  lastUsage: { inputTokens: number; outputTokens: number; costMicros: number; latencyMs: number } | null
 }
 
 export type Plan =
@@ -160,10 +161,15 @@ export function createRun(input: {
     now: input.now,
     budgetSpent: input.budgetSpent,
     liveCalls: 0,
+    lastUsage: null,
   }
 }
 
-export async function drive(run: RunRecord, commerce: MemoryCommerce, plan: (run: RunRecord) => Plan = planScripted): Promise<RunRecord> {
+export async function drive(
+  run: RunRecord,
+  commerce: MemoryCommerce,
+  plan: (run: RunRecord) => Plan | Promise<Plan> = (record) => planScripted(record),
+): Promise<RunRecord> {
   run.hold = false
   if (run.status === RUN_STATUS.PENDING) move(run, RUN_STATUS.RUNNING)
   while (run.status === RUN_STATUS.RUNNING && !run.hold) {
@@ -176,7 +182,7 @@ export async function drive(run: RunRecord, commerce: MemoryCommerce, plan: (run
       fail(run, FAILURE_REASON.MAX_STEPS_EXCEEDED)
       continue
     }
-    const output = plan(run)
+    const output = await plan(run)
     noteModel(run, output)
     if (output.type === 'invalid') {
       rejectInvalid(run)
@@ -305,11 +311,12 @@ function noteModel(run: RunRecord, output: Plan): void {
     input: null,
     output,
     actor: 'model',
-    inputTokens: run.modelMode === MODEL_MODE.LIVE ? 20 : 0,
-    outputTokens: run.modelMode === MODEL_MODE.LIVE ? 10 : 0,
-    costMicros: run.modelMode === MODEL_MODE.LIVE ? 100 : 0,
-    latencyMs: 1,
+    inputTokens: run.lastUsage?.inputTokens ?? 0,
+    outputTokens: run.lastUsage?.outputTokens ?? 0,
+    costMicros: run.lastUsage?.costMicros ?? 0,
+    latencyMs: run.lastUsage?.latencyMs ?? 0,
   })
+  run.lastUsage = null
 }
 
 function rejectInvalid(run: RunRecord): void {

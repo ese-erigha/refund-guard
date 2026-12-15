@@ -1,7 +1,7 @@
 import { MemoryCommerce, STALE_REFERENCE_NOW } from 'commerce'
 import { CUSTOMER_MESSAGE_MAX_CHARS, MODEL_MODE, RUN_STATUS } from 'refund-guard-domain'
 import { notFound, runSummary, type ActionResult } from './run-summary.ts'
-import { createRun, drive, requestHash, resume, type DisputeBody, type RunRecord } from './run.ts'
+import { createRun, drive, requestHash, resume, type DisputeBody, type Plan, type RunRecord } from './run.ts'
 
 export type ChaosInput = {
   crashAfterCommit?: boolean
@@ -25,7 +25,11 @@ export function ensureSeed(commerce: MemoryCommerce, tenantId: string): void {
   commerce.seedSandbox(tenantId)
 }
 
-export async function performLaunch(slot: RunSlot, input: LaunchInput): Promise<ActionResult> {
+export async function performLaunch(
+  slot: RunSlot,
+  input: LaunchInput,
+  plan?: (run: RunRecord) => Plan | Promise<Plan>,
+): Promise<ActionResult> {
   ensureSeed(slot.commerce, input.tenantId)
   const disputeId = scenarioDisputeId(input.scenarioId, input.runNumber)
   const existing = await slot.load(disputeId)
@@ -44,11 +48,11 @@ export async function performLaunch(slot: RunSlot, input: LaunchInput): Promise<
     tenantId: input.tenantId,
     body,
     now: STALE_REFERENCE_NOW,
-    modelMode: MODEL_MODE.SCRIPTED,
+    modelMode: input.modelMode === MODEL_MODE.LIVE ? MODEL_MODE.LIVE : MODEL_MODE.SCRIPTED,
     budgetSpent: false,
     crashAfterCommit: input.chaos?.crashAfterCommit ?? false,
   })
-  await drive(run, slot.commerce)
+  await drive(run, slot.commerce, plan)
   await slot.save(run)
   return { status: 202, body: { disputeId } }
 }
@@ -59,6 +63,7 @@ export type LaunchInput = {
   runNumber: number
   chaos?: ChaosInput
   now: number
+  modelMode?: string
 }
 
 export async function performPost(slot: RunSlot, input: { tenantId: string; body: DisputeBody; now: number }): Promise<ActionResult> {

@@ -1,5 +1,6 @@
 import { ERROR_CODE } from 'refund-guard-domain'
 import { Hono } from 'hono'
+import { MODEL_MODE } from 'refund-guard-domain'
 import { LIST_LIMIT } from './engine/project-dispute.ts'
 import type { DisputeBody } from './engine/run.ts'
 import type { Shop } from './shop.ts'
@@ -48,7 +49,8 @@ function mountShop(app: Hono, shop: Shop): void {
   app.post('/api/v1/scenarios/:scenarioId/runs', async (c) => {
     const token = bearer(c.req.header('Authorization'))
     const body = await c.req.json().catch(() => ({}))
-    const result = await shop.launch(token, c.req.param('scenarioId'), body.chaos, Date.now())
+    const modelMode = body.modelMode === MODEL_MODE.LIVE ? MODEL_MODE.LIVE : MODEL_MODE.SCRIPTED
+    const result = await shop.launch(token, c.req.param('scenarioId'), body.chaos, Date.now(), modelMode)
     return c.json(result.body, result.status as 202)
   })
   app.post('/api/v1/disputes', async (c) => {

@@ -1,0 +1,49 @@
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+import { MemoryCommerce, STALE_REFERENCE_NOW } from 'commerce'
+import { FAILURE_REASON, MODEL_MODE, RUN_STATUS, STEP_KIND } from 'refund-guard-domain'
+import { planLive, type ModelClient, type ModelReply } from './model-client.ts'
+import { createRun, drive } from './run.ts'
+
+class StubModel implements ModelClient {
+  private index = 0
+  private readonly texts: string[]
+
+  constructor(texts: string[]) {
+    this.texts = texts
+  }
+
+  async complete(): Promise<ModelReply> {
+    const text = this.texts[this.index] ?? ''
+    this.index += 1
+    return { text, inputTokens: 20, outputTokens: 10, costMicros: 100, latencyMs: 4 }
+  }
+}
+
+describe('live model client', () => {
+  it('when the model replies with invalid JSON twice, then the run fails', async () => {
+    const commerce = new MemoryCommerce()
+    commerce.seedSandbox('tenant-1')
+    const scenario = commerce.scenario('tenant-1', 'lost-mug')
+    if (!scenario) throw new Error('missing scenario')
+    const run = createRun({
+      tenantId: 'tenant-1',
+      body: {
+        disputeId: 'd-live',
+        orderId: scenario.orderId,
+        userId: scenario.userId,
+        customerMessage: scenario.title,
+      },
+      now: STALE_REFERENCE_NOW,
+      modelMode: MODEL_MODE.LIVE,
+      budgetSpent: false,
+      crashAfterCommit: false,
+    })
+    await drive(run, commerce, (record) => planLive(record, new StubModel(['nope', 'still nope'])))
+    assert.equal(run.status, RUN_STATUS.FAILED)
+    assert.equal(run.failureReason, FAILURE_REASON.INVALID_MODEL_OUTPUT)
+    const modelStep = run.steps.find((step) => step.kind === STEP_KIND.MODEL)
+    assert.equal(modelStep?.inputTokens, 20)
+    assert.equal(modelStep?.outputTokens, 10)
+  })
+})

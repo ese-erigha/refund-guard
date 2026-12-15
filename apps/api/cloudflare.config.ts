@@ -19,6 +19,11 @@ const config = {
     },
     env: {
       WEB_ORIGIN: bindings.text('https://refund-guard-staging-web.ese-erigha.workers.dev'),
+      AI_GATEWAY_ACCOUNT_ID: bindings.text('ebdd8a56ec566f7624f98652addd5ecf'),
+      AI_GATEWAY_ID: bindings.text('refund-guard-staging-ai-gateway'),
+      AGENT_MODEL_ID: bindings.text('anthropic/claude-haiku-5.5'),
+      OPENROUTER_API_KEY: bindings.secret(),
+      AI_GATEWAY_TOKEN: bindings.secret(),
       ENGINE_DB: bindings.d1({
         id: '4e4372af-f7a6-42f0-9e24-45d11536afed',
         name: 'refund-guard-staging-db',
