@@ -13,7 +13,7 @@ const config = {
         name: 'refund-guard-staging-events',
         deadLetterQueue: 'refund-guard-staging-events-dlq',
       }),
-      triggers.scheduled({ cron: '0 3 * * *' }),
+      triggers.scheduled({ schedule: '0 3 * * *' }),
     ],
     exports: {
       DisputeRun: exports.durableObject({ storage: 'sqlite' }),
