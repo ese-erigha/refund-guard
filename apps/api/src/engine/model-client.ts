@@ -1,4 +1,4 @@
-import { AGENT_MODEL_ID, MODEL_MAX_OUTPUT_TOKENS, MODEL_TEMPERATURE, MODEL_TIMEOUT_MS, READ_TOOL } from 'refund-guard-domain'
+import { AGENT_MODEL_ID, MODEL_MAX_OUTPUT_TOKENS, MODEL_TEMPERATURE, MODEL_TIMEOUT_MS, READ_TOOL, STEP_STATUS } from 'refund-guard-domain'
 import { ModelOutput } from 'refund-guard-domain'
 import type { Plan, RunRecord } from './run.ts'
 
@@ -28,7 +28,7 @@ export function promptFor(run: RunRecord): { role: string; content: string }[] {
   const history = run.steps
     .filter((step) => step.kind !== 'transition')
     .slice(-8)
-    .map((step) => `${step.seq} ${step.kind} ${step.name ?? ''} ${step.status}`)
+    .map(historyLine)
     .join('\n')
   const data = {
     disputeId: run.input.disputeId,
@@ -47,6 +47,18 @@ export function promptFor(run: RunRecord): { role: string; content: string }[] {
       content: `DATA\n${JSON.stringify(data)}\nEND\nSTEPS\n${history}\nCall ${READ_TOOL.GET_ORDER} before you propose a resolution.`,
     },
   ]
+}
+
+function historyLine(step: RunRecord['steps'][number]): string {
+  const base = `${step.seq} ${step.name ?? step.kind} ${step.status}`
+  if (step.status !== STEP_STATUS.SUCCEEDED || !step.output || typeof step.output !== 'object') return base
+  const output = step.output as { lines?: { lineId?: string; description?: string; trackingId?: string }[]; status?: string; trackingId?: string }
+  if (step.name === READ_TOOL.GET_ORDER && output.lines) {
+    const lines = output.lines.map((line) => `${line.lineId ?? ''} ${line.description ?? ''} box ${line.trackingId ?? ''}`).join('; ')
+    return `${base} ${lines}`
+  }
+  if (step.name === READ_TOOL.GET_SHIPMENT_TRACKING) return `${base} ${output.trackingId ?? ''} ${output.status ?? ''}`
+  return base
 }
 
 export function parsePlan(text: string): Plan {
