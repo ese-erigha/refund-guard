@@ -43,7 +43,20 @@ export function createApp(webOrigin: string, shop?: Shop): Hono {
 
 function mountShop(app: Hono, shop: Shop): void {
   app.post('/api/v1/sandboxes', async (c) => {
-    const result = await shop.createSandbox(c.req.header('X-Eval-Token'), Date.now())
+    const raw = await c.req.json().catch(() => ({}))
+    const turnstileToken = typeof raw.turnstileToken === 'string' ? raw.turnstileToken : undefined
+    const result = await shop.createSandbox({
+      evalHeader: c.req.header('X-Eval-Token'),
+      turnstileToken,
+      clientIp: c.req.header('CF-Connecting-IP') ?? 'local',
+      now: Date.now(),
+    })
+    if (result.status === 429) c.header('Retry-After', '60')
+    return c.json(result.body, result.status as 201)
+  })
+  app.post('/api/v1/sandboxes/reset', async (c) => {
+    const result = await shop.resetSandbox(bearer(c.req.header('Authorization')), c.req.header('CF-Connecting-IP') ?? 'local', Date.now())
+    if (result.status === 429) c.header('Retry-After', '60')
     return c.json(result.body, result.status as 201)
   })
   app.post('/api/v1/scenarios/:scenarioId/runs', async (c) => {

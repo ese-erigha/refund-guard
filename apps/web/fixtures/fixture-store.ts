@@ -112,6 +112,11 @@ export function resumeDispute(id: string, body: unknown, now: number): { status:
   return approve(stored, command.lineIds, now)
 }
 
+export function createSandbox(now: number): { sandboxToken: string; expiresAt: number } {
+  tokenCount += 1
+  return { sandboxToken: `sb_${tokenCount}`, expiresAt: now + SANDBOX_TTL_HOURS * (DAY_MS / 24) }
+}
+
 export function resetSandbox(now: number): { sandboxToken: string; expiresAt: number } {
   clearDisputes()
   tokenCount += 1

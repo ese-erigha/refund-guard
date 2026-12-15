@@ -10,12 +10,18 @@ export { DisputeRun }
 type QueueMessage = { body: DisputeMessage; ack(): void }
 type MessageBatch = { messages: QueueMessage[] }
 
+type CreateLimiter = {
+  limit(input: { key: string }): Promise<{ success: boolean }>
+}
+
 type WorkerEnv = ApiEnv & {
   ENGINE_DB: SqlDatabase
   DISPUTE_RUN: DisputeRunNamespace
   EVENTS?: EventQueue
   EVAL_TOKEN?: string
   SESSION_SIGNING_KEY?: string
+  TURNSTILE_SECRET_KEY?: string
+  SANDBOX_CREATE_LIMITER?: CreateLimiter
 }
 
 let shop: Shop | undefined
@@ -39,5 +45,8 @@ function openShop(env: WorkerEnv): Shop {
     runs: new DurableRunDirectory(env.DISPUTE_RUN, env.EVENTS ?? null),
     index: env.ENGINE_DB,
   }
-  return new Shop(env.EVAL_TOKEN ?? '', env.SESSION_SIGNING_KEY ?? '', stores)
+  return new Shop(env.EVAL_TOKEN ?? '', env.SESSION_SIGNING_KEY ?? '', stores, {
+    turnstileSecret: env.TURNSTILE_SECRET_KEY,
+    createLimiter: env.SANDBOX_CREATE_LIMITER,
+  })
 }

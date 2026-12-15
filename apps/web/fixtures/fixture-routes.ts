@@ -1,6 +1,6 @@
 import { ERROR_CODE, POLICY_PROSE, renderPolicyPdf } from 'refund-guard-domain'
 
-import { openDispute, readDispute, readDisputes, resetSandbox, resumeDispute } from './fixture-store.ts'
+import { createSandbox, openDispute, readDispute, readDisputes, resetSandbox, resumeDispute } from './fixture-store.ts'
 
 export type FixtureCall = {
   method: string
@@ -16,6 +16,7 @@ const DISPUTE_PATH = /^\/api\/v1\/disputes\/([^/]+)$/
 export function answerRequest(call: FixtureCall): Response {
   if (call.pathname === '/health' && call.method === 'GET') return json({ ok: true })
   if (call.pathname === '/api/v1/policy/document' && call.method === 'GET') return pdf()
+  if (call.pathname === '/api/v1/sandboxes' && call.method === 'POST') return json(createSandbox(call.now), 201)
   if (call.pathname === '/api/v1/sandboxes/reset' && call.method === 'POST') {
     return json(resetSandbox(call.now), 201)
   }

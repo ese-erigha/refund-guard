@@ -17,29 +17,66 @@ type ShopStores = {
   index?: SqlDatabase
 }
 
+type CreateLimiter = {
+  limit(input: { key: string }): Promise<{ success: boolean }>
+}
+
+type ShopGuards = {
+  turnstileSecret?: string
+  verifyTurnstile?: (token: string) => Promise<boolean>
+  createLimiter?: CreateLimiter
+}
+
+export type SandboxCreateInput = {
+  evalHeader?: string
+  turnstileToken?: string
+  clientIp: string
+  now: number
+}
+
 export class Shop {
   private readonly evalToken: string
   private readonly signingKey: string
   private readonly tenants: TenantDirectory
   private readonly runs: RunDirectory
   private readonly index: SqlDatabase | null
+  private readonly guards: ShopGuards
 
-  constructor(evalToken: string, signingKey: string, stores?: ShopStores) {
+  constructor(evalToken: string, signingKey: string, stores?: ShopStores, guards?: ShopGuards) {
     this.evalToken = evalToken
     this.signingKey = signingKey
     this.tenants = stores?.tenants ?? new MemoryTenantDirectory()
     this.runs = stores?.runs ?? new MemoryRunDirectory()
     this.index = stores?.index ?? null
+    this.guards = guards ?? {}
   }
 
-  async createSandbox(header: string | undefined, now: number): Promise<{ status: number; body: unknown }> {
-    if (header !== this.evalToken) return fail(401, SHOP_CODE.UNAUTHORIZED, 'The evaluation token is missing.')
+  async createSandbox(input: SandboxCreateInput): Promise<{ status: number; body: unknown }> {
+    if (secretMatches(input.evalHeader, this.evalToken)) return this.insertSandbox(true, input.now)
+    const limited = await this.takeCreateSlot(input.clientIp)
+    if (limited) return limited
+    const allowed = await this.admitVisitor(input.turnstileToken)
+    if (!allowed) return fail(401, SHOP_CODE.UNAUTHORIZED, 'The visitor check failed.')
+    return this.insertSandbox(false, input.now)
+  }
+
+  async resetSandbox(token: string, clientIp: string, now: number): Promise<{ status: number; body: unknown }> {
+    const sandbox = await this.readTenant(token, now)
+    if (!sandbox.ok) return sandbox
+    if (!sandbox.tenant.isEval) {
+      const limited = await this.takeCreateSlot(clientIp)
+      if (limited) return limited
+    }
+    return this.insertSandbox(sandbox.tenant.isEval, now)
+  }
+
+  private async insertSandbox(isEval: boolean, now: number): Promise<{ status: number; body: unknown }> {
     const pdf = renderPolicyPdf(POLICY_PROSE)
     const extracted = extractPolicy(readPolicyText(pdf))
     if (extracted.status !== POLICY_ROW_STATUS.CONFIRMED) return fail(500, SHOP_CODE.POLICY, 'The policy could not be confirmed.')
     const id = randomUUID()
     const expiresAt = now + SANDBOX_TTL_HOURS * 60 * 60 * 1000
-    const row: TenantRow = { id, isEval: true, expiresAt, createdAt: now, updatedAt: now, runCount: 0 }
+    const row: TenantRow = { id, isEval, expiresAt, createdAt: now, updatedAt: now, runCount: 0 }
     const policy: PolicyRow = {
       pdf,
       status: POLICY_ROW_STATUS.CONFIRMED,
@@ -48,6 +85,20 @@ export class Shop {
     }
     await this.tenants.insert(row, policy)
     return { status: 201, body: { sandboxToken: signToken(id, expiresAt, this.signingKey), expiresAt } }
+  }
+
+  private async admitVisitor(token: string | undefined): Promise<boolean> {
+    if (!token) return false
+    if (this.guards.verifyTurnstile) return this.guards.verifyTurnstile(token)
+    if (!this.guards.turnstileSecret) return false
+    return verifyTurnstileToken(token, this.guards.turnstileSecret)
+  }
+
+  private async takeCreateSlot(clientIp: string): Promise<{ status: number; body: unknown } | null> {
+    if (!this.guards.createLimiter) return null
+    const slot = await this.guards.createLimiter.limit({ key: clientIp })
+    if (slot.success) return null
+    return fail(429, SHOP_CODE.RATE_LIMITED, 'The sandbox start limit is spent.')
   }
 
   async launch(
@@ -134,6 +185,22 @@ function parseCursor(cursor: string | null): { updatedAt: number; disputeId: str
   const disputeId = cursor.slice(split + 1)
   if (!Number.isFinite(updatedAt) || disputeId.length === 0) return null
   return { updatedAt, disputeId }
+}
+
+function secretMatches(header: string | undefined, secret: string): boolean {
+  if (!header || secret.length === 0) return false
+  const left = Buffer.from(header)
+  const right = Buffer.from(secret)
+  if (left.length !== right.length) return false
+  return timingSafeEqual(left, right)
+}
+
+async function verifyTurnstileToken(token: string, secret: string): Promise<boolean> {
+  const body = new URLSearchParams({ secret, response: token })
+  const response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body })
+  if (!response.ok) return false
+  const payload = (await response.json()) as { success?: boolean }
+  return payload.success === true
 }
 
 function fail(status: number, code: string, message: string): { status: number; body: unknown } {

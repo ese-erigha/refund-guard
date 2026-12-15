@@ -1,7 +1,7 @@
 import { CHAOS_MODE, READ_TOOL, RUN_STATUS } from 'refund-guard-domain'
 
 import type { ApiResult } from './http-client.ts'
-import { requestJson } from './http-client.ts'
+import { requestWithSandbox } from './sandboxes.service.ts'
 import type { CreatedDispute, DisputeDetail, DisputeList, FileComplaint, ResumeBody } from './dispute-types.ts'
 
 export async function sendComplaint(input: { orderId: string; customerMessage: string }): Promise<ApiResult<CreatedDispute>> {
@@ -20,20 +20,20 @@ export async function sendComplaintWithFault(input: {
 
 export async function getDispute(disputeId: string): Promise<ApiResult<DisputeDetail>> {
   const request = { path: `/api/v1/disputes/${disputeId}` }
-  return requestJson<DisputeDetail>(request)
+  return requestWithSandbox<DisputeDetail>(request)
 }
 
 export async function listWaitingDisputes(): Promise<ApiResult<DisputeList>> {
   const request = { path: `/api/v1/disputes?status=${RUN_STATUS.AWAITING_APPROVAL}` }
-  return requestJson<DisputeList>(request)
+  return requestWithSandbox<DisputeList>(request)
 }
 
 export async function resumeDispute(disputeId: string, body: ResumeBody): Promise<ApiResult<DisputeDetail>> {
   const request = { path: `/api/v1/disputes/${disputeId}/resume`, method: 'POST', body }
-  return requestJson<DisputeDetail>(request)
+  return requestWithSandbox<DisputeDetail>(request)
 }
 
 async function postDispute(body: FileComplaint): Promise<ApiResult<CreatedDispute>> {
   const request = { path: '/api/v1/disputes', method: 'POST', body }
-  return requestJson<CreatedDispute>(request)
+  return requestWithSandbox<CreatedDispute>(request)
 }

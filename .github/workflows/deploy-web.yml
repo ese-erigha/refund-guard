@@ -12,6 +12,7 @@ jobs:
     name: Deploy the web Worker
     env:
       VITE_API_ORIGIN: https://refund-guard-staging-api.ese-erigha.workers.dev
+      VITE_TURNSTILE_SITE_KEY: 0x4AAAAAAGwT4YIfhdtFC-yR
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -23,6 +24,7 @@ jobs:
       - run: pnpm turbo run build --filter=web...
         env:
           VITE_API_ORIGIN: https://refund-guard-staging-api.ese-erigha.workers.dev
+          VITE_TURNSTILE_SITE_KEY: 0x4AAAAAAGwT4YIfhdtFC-yR
       - name: Deploy
         working-directory: apps/web
         env:

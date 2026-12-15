@@ -35,6 +35,8 @@ const config = {
       }),
       EVAL_TOKEN: bindings.secret(),
       SESSION_SIGNING_KEY: bindings.secret(),
+      TURNSTILE_SECRET_KEY: bindings.secret(),
+      SANDBOX_CREATE_LIMITER: bindings.rateLimit({ namespace: '1001', simple: { limit: 30, period: 60 } }),
     },
   },
 }

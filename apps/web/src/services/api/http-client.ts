@@ -8,7 +8,7 @@ export type ApiError = {
 
 export type ApiResult<T> = { ok: true; status: number; body: T } | { ok: false; status: number; error: ApiError }
 
-type JsonRequest = {
+export type JsonRequest = {
   path: string
   method?: string
   body?: unknown

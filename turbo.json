@@ -4,7 +4,7 @@
     "build": {
       "dependsOn": ["^build"],
       "outputs": ["dist/**", ".cloudflare/output/**"],
-      "env": ["VITE_API_ORIGIN"]
+      "env": ["VITE_API_ORIGIN", "VITE_TURNSTILE_SITE_KEY"]
     },
     "dev": {
       "dependsOn": ["^build"],

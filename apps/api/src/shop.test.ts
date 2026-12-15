@@ -8,8 +8,40 @@ import { Shop } from './shop.ts'
 
 const ORIGIN = 'https://refund-guard-staging-web.ese-erigha.workers.dev'
 
+async function startSandboxes(app: ReturnType<typeof createApp>, count: number, clientIp: string): Promise<number[]> {
+  const statuses: number[] = []
+  for (let index = 0; index < count; index += 1) {
+    const response = await app.request('http://localhost/api/v1/sandboxes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'CF-Connecting-IP': clientIp },
+      body: JSON.stringify({ turnstileToken: 'ok' }),
+    })
+    statuses.push(response.status)
+  }
+  return statuses
+}
+
 function shop(): Shop {
   return new Shop('eval-token', 'signing-key')
+}
+
+function guardedShop(verifyTurnstile: (token: string) => Promise<boolean>, limit = 30): Shop {
+  return new Shop('eval-token', 'signing-key', undefined, { verifyTurnstile, createLimiter: new MemoryLimiter(limit) })
+}
+
+class MemoryLimiter {
+  private readonly counts = new Map<string, number>()
+  private readonly max: number
+
+  constructor(max: number) {
+    this.max = max
+  }
+
+  async limit(input: { key: string }): Promise<{ success: boolean }> {
+    const next = (this.counts.get(input.key) ?? 0) + 1
+    this.counts.set(input.key, next)
+    return { success: next <= this.max }
+  }
 }
 
 describe('sandbox routes', () => {
@@ -45,7 +77,7 @@ describe('sandbox routes', () => {
     const stores = { tenants: new MemoryTenantDirectory(), runs: new MemoryRunDirectory() }
     const first = new Shop('eval-token', 'signing-key', stores)
     const second = new Shop('eval-token', 'signing-key', stores)
-    const created = await first.createSandbox('eval-token', 1_700_000_000_000)
+    const created = await first.createSandbox({ evalHeader: 'eval-token', clientIp: '203.0.113.5', now: 1_700_000_000_000 })
     const token = (created.body as { sandboxToken: string }).sandboxToken
     const launched = await second.launch(token, 'lost-mug', undefined, 1_700_000_000_001)
     assert.equal(launched.status, 202)
@@ -56,6 +88,61 @@ describe('sandbox routes', () => {
     assert.equal(body.status, RUN_STATUS.COMPLETED)
     assert.equal(body.outcome, OUTCOME.REFUNDED)
     assert.equal(body.steps.length > 0, true)
+  })
+
+  it('when the visitor check fails, then sandbox creation returns 401', async () => {
+    const store = guardedShop(async () => false)
+    const app = createApp(ORIGIN, store)
+    const response = await app.request('http://localhost/api/v1/sandboxes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ turnstileToken: 'bad' }),
+    })
+    assert.equal(response.status, 401)
+  })
+
+  it('when the visitor check passes, then a sandbox is created', async () => {
+    const app = createApp(ORIGIN, guardedShop(async () => true))
+    const response = await app.request('http://localhost/api/v1/sandboxes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ turnstileToken: 'ok' }),
+    })
+    assert.equal(response.status, 201)
+  })
+
+  it('when one address starts 30 sandboxes, then each start returns 201', async () => {
+    const app = createApp(ORIGIN, guardedShop(async () => true, 30))
+    const statuses = await startSandboxes(app, 30, '203.0.113.9')
+    assert.deepEqual(statuses, Array.from({ length: 30 }, () => 201))
+  })
+
+  it('when the start limit is spent, then the next sandbox returns 429', async () => {
+    const app = createApp(ORIGIN, guardedShop(async () => true, 1))
+    const headers = { 'Content-Type': 'application/json', 'CF-Connecting-IP': '203.0.113.10' }
+    const body = JSON.stringify({ turnstileToken: 'ok' })
+    const first = await app.request('http://localhost/api/v1/sandboxes', { method: 'POST', headers, body })
+    const second = await app.request('http://localhost/api/v1/sandboxes', { method: 'POST', headers, body })
+    assert.equal(first.status, 201)
+    assert.equal(second.status, 429)
+    assert.equal(second.headers.get('Retry-After'), '60')
+  })
+
+  it('when the visitor starts over, then the new token replaces the sandbox', async () => {
+    const app = createApp(ORIGIN, guardedShop(async () => true))
+    const created = await app.request('http://localhost/api/v1/sandboxes', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ turnstileToken: 'ok' }),
+    })
+    const first = (await created.json()) as { sandboxToken: string }
+    const reset = await app.request('http://localhost/api/v1/sandboxes/reset', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${first.sandboxToken}` },
+    })
+    const second = (await reset.json()) as { sandboxToken: string }
+    assert.equal(reset.status, 201)
+    assert.equal(second.sandboxToken === first.sandboxToken, false)
   })
 
   it('when the token is forged, then the dispute route returns 401', async () => {
