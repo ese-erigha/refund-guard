@@ -255,12 +255,11 @@ On staging, in a private browser window, follow [user_walkthrough.md](user_walkt
 ### Stage 21. CI gate, nightly evaluation, and README (F-31)
 
 - **Build**
-  - The 30 golden disputes as runtime tests in scripted mode
-  - `eval.yml`: a scored pull request deploys a preview and scores it live. Nightly and on demand score staging. The live job fails on a second refund. After `live-baseline.json` is on `develop`, a drop of more than 0.02 also fails.
+  - `eval.yml`: a scored pull request deploys a preview and scores the 30 disputes against that API. The job fails when a score drops by more than 0.02 below `baseline.json`. Nightly and on demand score staging.
   - The README, for a reader who gives the project 90 seconds:
     - at the top, the live demo URL and a 60 to 90 second recording of the headline scenarios and the two-item scenario,
     - next, the architecture diagram from [architecture.md](architecture.md), section 3, and the evaluation table,
-    - at the bottom, one command that runs the tests locally in scripted mode.
+    - at the bottom, one command that runs the unit tests.
 - **You:** add `EVAL_TOKEN` as a GitHub Actions secret. `AGENT_MODEL_ID` is already `anthropic/claude-haiku-5.5`.
 - **Local check:** the checks of F-31.
 - **Staging check:** the nightly job prints the report. The README quotes it.

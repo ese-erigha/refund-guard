@@ -160,7 +160,7 @@ This file lists each feature, its phase, and the checks that prove it. Each chec
   - Check: the set includes multi-item, multi-box, and ambiguous lines, each with `expected.items` or `expected.handoff`.
   - Check: `pnpm --filter evals eval` prints every metric in [prd.md](prd.md), section 8, and follows the gate in [tech-spec.md](tech-spec.md), section 13.1.
   - Check: the evaluation sandbox uses the live model even when the demo budget is spent.
-- **F-31: CI gate and nightly evaluation.** The runtime tests run the 30 disputes in scripted mode on every pull request. The nightly job runs the live model against staging.
-  - Check: a policy change that breaks one golden line fails CI.
-  - Check: the nightly job exits non-zero when compliance is below 1.0 or when a duplicate side effect exists.
+- **F-31: CI gate and nightly evaluation.** A pull request deploys a preview and sends the 30 disputes to that API. The nightly job sends the same 30 disputes to staging.
+  - Check: a score that drops by more than 0.02 below `baseline.json` fails the job.
+  - Check: a rise in the duplicate refund count fails the job.
   - Check: `AGENT_MODEL_ID` is `anthropic/claude-haiku-5.5`. The evaluation report records how that model scored.

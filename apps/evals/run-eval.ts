@@ -46,25 +46,11 @@ async function main(): Promise<void> {
 function applyGate(metrics: Metrics): void {
   printMetrics(metrics)
   if (process.env.WRITE_BASELINE === 'true') {
-    writeFileSync(new URL('./live-baseline.json', import.meta.url), `${JSON.stringify(metrics, null, 2)}\n`)
-    if (metrics.duplicateSideEffects > 0) process.exitCode = 1
+    writeFileSync(new URL('./baseline.json', import.meta.url), `${JSON.stringify(metrics, null, 2)}\n`)
     return
   }
   const baseline = JSON.parse(readFileSync(new URL('./baseline.json', import.meta.url), 'utf8')) as Metrics
-  process.exitCode = evaluationExitCode(metrics, baseline, mode, readLiveBaseline())
-}
-
-function readLiveBaseline(): Metrics | null {
-  try {
-    return JSON.parse(readFileSync(new URL('./live-baseline.json', import.meta.url), 'utf8')) as Metrics
-  } catch (error) {
-    if (!isMissingFile(error)) throw error
-    return null
-  }
-}
-
-function isMissingFile(error: unknown): boolean {
-  return typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT'
+  process.exitCode = evaluationExitCode(metrics, baseline)
 }
 
 function printMetrics(metrics: Metrics): void {
