@@ -1,0 +1,27 @@
+name: Evaluation
+
+on:
+  schedule:
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+env:
+  CF_SEND_TELEMETRY: "false"
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    name: Live evaluation
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter evals eval
+        env:
+          EVAL_TOKEN: ${{ secrets.EVAL_TOKEN }}
+          EVAL_BASE_URL: https://refund-guard-staging-api.ese-erigha.workers.dev
+          EVAL_MODE: live

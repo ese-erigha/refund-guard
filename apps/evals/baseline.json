@@ -1,0 +1,9 @@
+{
+  "policyCompliance": 1,
+  "duplicateSideEffects": 0,
+  "schemaValidity": 1,
+  "itemMatch": 1,
+  "handoff": 1,
+  "briefGrounding": 0,
+  "policyExtraction": 1
+}

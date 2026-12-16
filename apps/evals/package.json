@@ -1,0 +1,18 @@
+{
+  "name": "evals",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "eval": "node --experimental-strip-types run-eval.ts",
+    "test": "node --experimental-strip-types --test score.test.ts",
+    "lint": "oxlint",
+    "typecheck": "tsc -p tsconfig.json --noEmit --pretty false",
+    "build": "node --experimental-strip-types -e \"process.exit(0)\""
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.2",
+    "oxlint": "^1.88.0",
+    "typescript": "~6.0.3"
+  }
+}

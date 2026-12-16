@@ -62,6 +62,18 @@ importers:
         specifier: ~6.0.3
         version: 6.0.3
 
+  apps/evals:
+    devDependencies:
+      '@types/node':
+        specifier: ^24.19.2
+        version: 24.19.5
+      oxlint:
+        specifier: ^1.88.0
+        version: 1.97.0
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
+
   apps/web:
     dependencies:
       '@fontsource-variable/dm-sans':
