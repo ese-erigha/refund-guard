@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { describe, it } from 'node:test'
 import { Shop } from './shop.ts'
 import { STALE_REFERENCE_NOW } from 'commerce'
@@ -60,7 +61,7 @@ export async function mismatches(rows: Golden[]): Promise<string[]> {
 
 describe('golden disputes', () => {
   it('when the 30 golden disputes run in scripted mode, then each one matches its policy', async () => {
-    const rows = readGolden(new URL('../../../apps/evals/disputes.jsonl', import.meta.url))
+    const rows = readGolden(fileURLToPath(new URL('../../../apps/evals/disputes.jsonl', import.meta.url)))
     const found = await mismatches(rows)
     assert.deepEqual(found, [])
   })
