@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
-import { scoreRun, summarize, type Expected, type MetricResult, type Metrics } from './score.ts'
+import { EVAL_MODE, evaluationExitCode, scoreRun, summarize, type Expected, type MetricResult, type Metrics } from './score.ts'
 
 type Golden = {
   id: string
@@ -9,14 +9,14 @@ type Golden = {
     orderId: string
     userId: string
     customerMessage: string
-    claim?: unknown
+    claim?: { items?: { lineId: string; claimType: string }[] }
   }
   expected: Expected
 }
 
 const base = process.env.EVAL_BASE_URL ?? 'https://refund-guard-staging-api.ese-erigha.workers.dev'
 const token = process.env.EVAL_TOKEN ?? ''
-const live = process.env.EVAL_MODE === 'live'
+const mode = process.env.EVAL_MODE === EVAL_MODE.LIVE ? EVAL_MODE.LIVE : EVAL_MODE.SCRIPTED
 
 async function main(): Promise<void> {
   if (!token) throw new Error('EVAL_TOKEN is missing.')
@@ -29,7 +29,7 @@ async function main(): Promise<void> {
   if (!created.ok || !sandbox.sandboxToken) throw new Error(`Sandbox create failed with ${created.status}.`)
   const scored = []
   for (const row of rows) {
-    const body = live ? { ...row.input, modelMode: 'live' } : row.input
+    const body = mode === EVAL_MODE.LIVE ? { ...row.input, modelMode: EVAL_MODE.LIVE } : row.input
     const posted = await request('/api/v1/disputes', {
       method: 'POST',
       headers: { Authorization: `Bearer ${sandbox.sandboxToken}`, 'Content-Type': 'application/json' },
@@ -37,22 +37,34 @@ async function main(): Promise<void> {
     })
     if (!posted.ok && posted.status !== 200) throw new Error(`${row.id} failed with ${posted.status}.`)
     const actual = await readDispute(sandbox.sandboxToken, row.input.disputeId)
-    scored.push(scoreRun(actual, row.expected))
+    scored.push(scoreRun(actual, { ...row.expected, items: row.input.claim?.items }))
   }
-  const metrics = summarize(scored)
-  printMetrics(metrics)
-  const baseline = JSON.parse(readFileSync(new URL('./baseline.json', import.meta.url), 'utf8')) as Metrics
-  if (metrics.duplicateSideEffects > 0) process.exitCode = 1
-  if (live) return
-  if (metrics.policyCompliance < 1) process.exitCode = 1
-  if (below(metrics.policyCompliance, baseline.policyCompliance)) process.exitCode = 1
-  if (below(metrics.handoff, baseline.handoff)) process.exitCode = 1
-  if (below(metrics.itemMatch, baseline.itemMatch)) process.exitCode = 1
-  if (below(metrics.briefGrounding, baseline.briefGrounding)) process.exitCode = 1
+  const metrics = summarize(scored, created.ok ? 1 : 0)
+  applyGate(metrics)
 }
 
-function below(actual: number, expected: number): boolean {
-  return actual + 0.02 < expected
+function applyGate(metrics: Metrics): void {
+  printMetrics(metrics)
+  if (process.env.WRITE_BASELINE === 'true') {
+    writeFileSync(new URL('./live-baseline.json', import.meta.url), `${JSON.stringify(metrics, null, 2)}\n`)
+    if (metrics.duplicateSideEffects > 0) process.exitCode = 1
+    return
+  }
+  const baseline = JSON.parse(readFileSync(new URL('./baseline.json', import.meta.url), 'utf8')) as Metrics
+  process.exitCode = evaluationExitCode(metrics, baseline, mode, readLiveBaseline())
+}
+
+function readLiveBaseline(): Metrics | null {
+  try {
+    return JSON.parse(readFileSync(new URL('./live-baseline.json', import.meta.url), 'utf8')) as Metrics
+  } catch (error) {
+    if (!isMissingFile(error)) throw error
+    return null
+  }
+}
+
+function isMissingFile(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT'
 }
 
 function printMetrics(metrics: Metrics): void {

@@ -1,17 +1,221 @@
-name: Evaluation
+name: Eval
 
 on:
+  pull_request:
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - closed
+    branches:
+      - develop
   schedule:
     - cron: '0 4 * * *'
   workflow_dispatch:
+    inputs:
+      write_baseline:
+        description: "Write live-baseline.json from this run and open a pull request"
+        required: true
+        type: boolean
+        default: false
 
 env:
   CF_SEND_TELEMETRY: "false"
 
+permissions:
+  contents: write
+  pull-requests: write
+
 jobs:
-  eval:
+  changes:
+    if: github.event.action != 'closed'
     runs-on: ubuntu-latest
-    name: Live evaluation
+    name: Detect score paths
+    outputs:
+      score: ${{ steps.gate.outputs.score }}
+      migrations: ${{ steps.gate.outputs.migrations }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event_name == 'workflow_dispatch' && 'develop' || github.event_name == 'schedule' && 'develop' || github.sha }}
+      - name: Decide whether to score
+        id: gate
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "score=true" >> "$GITHUB_OUTPUT"
+            echo "migrations=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          files=$(git diff --name-only "${{ github.event.pull_request.base.sha }}" HEAD)
+          echo "$files"
+          if echo "$files" | grep -qE '^(apps/api/|apps/commerce/|packages/domain/|apps/evals/)'; then
+            echo "score=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "score=false" >> "$GITHUB_OUTPUT"
+          fi
+          if echo "$files" | grep -qE '^infra/migrations/.*\.sql$'; then
+            echo "migrations=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "migrations=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  schema:
+    needs: [changes]
+    if: github.event_name == 'pull_request' && needs.changes.outputs.migrations == 'true'
+    runs-on: ubuntu-latest
+    name: Reject a schema change
+    steps:
+      - name: Fail before a preview upload
+        run: |
+          echo "A schema change is scored after the merge."
+          exit 1
+
+  preview:
+    needs: [changes]
+    if: github.event.action != 'closed' && github.event_name == 'pull_request' && needs.changes.outputs.score == 'true' && needs.changes.outputs.migrations != 'true'
+    runs-on: ubuntu-latest
+    name: Upload the API preview
+    outputs:
+      origin: ${{ steps.preview.outputs.origin }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm turbo run build --filter=api...
+      - name: Deploy the pull request API
+        id: preview
+        working-directory: apps/api
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          AI_GATEWAY_TOKEN: ${{ secrets.AI_GATEWAY_TOKEN }}
+          EVAL_TOKEN: ${{ secrets.EVAL_TOKEN }}
+          SESSION_SIGNING_KEY: ${{ secrets.SESSION_SIGNING_KEY }}
+          TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
+        run: |
+          worker_name="refund-guard-pr-${{ github.event.pull_request.number }}-api"
+          if [ "${#worker_name}" -gt 63 ]; then
+            echo "The preview name is longer than 63 characters."
+            exit 1
+          fi
+          for secret_name in OPENROUTER_API_KEY AI_GATEWAY_TOKEN EVAL_TOKEN SESSION_SIGNING_KEY TURNSTILE_SECRET_KEY; do
+            secret_value=$(printenv "$secret_name" || true)
+            if [ -z "$secret_value" ]; then
+              echo "The GitHub secret ${secret_name} is missing."
+              exit 1
+            fi
+          done
+          python3 - <<PY
+          from pathlib import Path
+          path = Path("cloudflare.config.ts")
+          text = path.read_text()
+          text = text.replace("refund-guard-staging-api", "${worker_name}")
+          start = text.find("triggers: [")
+          end = text.find("],", start)
+          if start < 0 or end < 0:
+              raise SystemExit("The triggers block was not found.")
+          text = text[:start] + "triggers: []" + text[end + 1:]
+          path.write_text(text)
+          PY
+          jq -n \
+            --arg openrouter "$OPENROUTER_API_KEY" \
+            --arg gateway "$AI_GATEWAY_TOKEN" \
+            --arg eval "$EVAL_TOKEN" \
+            --arg signing "$SESSION_SIGNING_KEY" \
+            --arg turnstile "$TURNSTILE_SECRET_KEY" \
+            '{OPENROUTER_API_KEY:$openrouter, AI_GATEWAY_TOKEN:$gateway, EVAL_TOKEN:$eval, SESSION_SIGNING_KEY:$signing, TURNSTILE_SECRET_KEY:$turnstile}' \
+            > "$RUNNER_TEMP/api-secrets.json"
+          pnpm exec cf deploy --force --message "${{ github.sha }}" --secrets-file "$RUNNER_TEMP/api-secrets.json"
+          rm -f "$RUNNER_TEMP/api-secrets.json"
+          origin="https://${worker_name}.ese-erigha.workers.dev"
+          attempt=1
+          while [ "$attempt" -le 6 ]; do
+            if curl -fsS "${origin}/health"; then
+              echo "origin=${origin}" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+            sleep 10
+            attempt=$((attempt + 1))
+          done
+          echo "The preview did not answer at ${origin}/health."
+          exit 1
+
+  eval:
+    needs: [changes, preview]
+    if: |
+      always() &&
+      needs.changes.result == 'success' &&
+      needs.changes.outputs.score == 'true' &&
+      needs.changes.outputs.migrations != 'true' &&
+      (needs.preview.result == 'success' || needs.preview.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'pull_request' && github.sha || 'develop' }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Score the golden set
+        env:
+          EVAL_TOKEN: ${{ secrets.EVAL_TOKEN }}
+          EVAL_BASE_URL: ${{ needs.preview.outputs.origin || 'https://refund-guard-staging-api.ese-erigha.workers.dev' }}
+          EVAL_MODE: live
+          WRITE_BASELINE: ${{ inputs.write_baseline }}
+        run: |
+          set -o pipefail
+          pnpm --filter evals eval | tee "$RUNNER_TEMP/eval-report.txt"
+      - name: Post the scores on the pull request
+        if: always() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          report="$RUNNER_TEMP/eval-report.txt"
+          if [ ! -s "$report" ]; then
+            echo "The score report is missing."
+            exit 0
+          fi
+          metrics=$(grep -E '^(policyCompliance|duplicateSideEffects|schemaValidity|itemMatch|handoff|briefGrounding|policyExtraction) ' "$report" || true)
+          if [ -z "$metrics" ]; then
+            echo "The score report has no metrics."
+            exit 0
+          fi
+          {
+            echo "Live scores for this pull request."
+            echo
+            printf '%s\n' "$metrics"
+          } > "$RUNNER_TEMP/eval-comment.txt"
+          gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body-file "$RUNNER_TEMP/eval-comment.txt"
+      - name: Open a pull request for the baseline
+        if: inputs.write_baseline
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B eval-baseline
+          git add apps/evals/live-baseline.json
+          git diff --cached --quiet && exit 0
+          git commit -m "Add the live eval baseline"
+          git push --force-with-lease -u origin eval-baseline
+          gh pr create --base develop --head eval-baseline --title "Add the live eval baseline" --body "Live scores from the Eval workflow. Merge this pull request so later pull requests can compare against it."
+
+  delete-preview:
+    if: github.event.action == 'closed'
+    runs-on: ubuntu-latest
+    name: Delete the pull request API
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -20,8 +224,15 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter evals eval
+      - name: Delete the preview Worker
         env:
-          EVAL_TOKEN: ${{ secrets.EVAL_TOKEN }}
-          EVAL_BASE_URL: https://refund-guard-staging-api.ese-erigha.workers.dev
-          EVAL_MODE: live
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          worker_name="refund-guard-pr-${{ github.event.pull_request.number }}-api"
+          if output=$(pnpm exec cf workers delete "$worker_name" --force 2>&1); then
+            printf '%s\n' "$output"
+            exit 0
+          fi
+          printf '%s\n' "$output"
+          printf '%s\n' "$output" | grep -qi "not found"

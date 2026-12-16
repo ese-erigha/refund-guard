@@ -991,7 +991,11 @@ Each check in [features.md](features.md) becomes at least one test. This section
 
 `pnpm --filter evals eval` creates an evaluation sandbox with `EVAL_TOKEN`, then posts each line to `POST /api/v1/disputes`. Every request sends `User-Agent: refund-guard-evals/1.0`. Browser Integrity Check runs on every `workers.dev` request, and it can block a default library user agent with error 1010 before the Worker runs. The command prints the metrics in [prd.md](prd.md), section 8.
 
-The command exits non-zero when compliance is below 1.0, when a duplicate side effect exists, or when another metric falls more than 0.02 below `baseline.json`.
+A scripted run exits non-zero in three cases. Compliance is below 1.0. A duplicate side effect exists. Another metric falls more than 0.02 below `baseline.json`.
+
+A live run exits non-zero when a duplicate side effect exists. When `live-baseline.json` is present, a live run also exits non-zero when a metric falls more than 0.02 below that file. A pull request run posts the seven scores on the pull request. The scripted file `baseline.json` stays as it is.
+
+Set `WRITE_BASELINE=true` to write `live-baseline.json`. The workflow then opens a pull request. Merge that pull request to keep the live baseline.
 
 ## 14. CI and deploy
 
@@ -1003,7 +1007,7 @@ Four GitHub workflows. The two deploy workflows stay apart, so a screen change d
   - The script creates a missing queue or the gateway. An existing resource stays as it is. A `cf` failure other than a missing resource stops the script.
   - Each deploy passes `--message <sha>`.
 - `deploy-web.yml` runs only after that check succeeds, and only when the push changes `apps/web`, `packages/domain`, the lockfile, or itself. It builds and deploys the web Worker only.
-- `eval.yml`. Nightly and on demand. It runs the evaluation suite in live mode against staging and uploads the report.
+- `eval.yml`. On a scored pull request, it deploys a preview and scores the 30 disputes in live mode. It posts the seven scores on the pull request. It deletes the preview when the pull request closes. Nightly and on demand, it scores staging. The write input saves `live-baseline.json` and opens a pull request.
 
 Migration rules:
 
