@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
 import { scoreRun, summarize, type Expected, type MetricResult, type Metrics } from './score.ts'
 
@@ -9,7 +9,7 @@ type Golden = {
     orderId: string
     userId: string
     customerMessage: string
-    claim?: unknown
+    claim?: { items?: { lineId: string; claimType: string }[] }
   }
   expected: Expected
 }
@@ -37,18 +37,24 @@ async function main(): Promise<void> {
     })
     if (!posted.ok && posted.status !== 200) throw new Error(`${row.id} failed with ${posted.status}.`)
     const actual = await readDispute(sandbox.sandboxToken, row.input.disputeId)
-    scored.push(scoreRun(actual, row.expected))
+    scored.push(scoreRun(actual, { ...row.expected, items: row.input.claim?.items }))
   }
-  const metrics = summarize(scored)
+  const metrics = summarize(scored, created.ok ? 1 : 0)
   printMetrics(metrics)
+  if (process.env.WRITE_BASELINE === 'true') {
+    writeFileSync(new URL('./baseline.json', import.meta.url), `${JSON.stringify(metrics, null, 2)}\n`)
+    if (metrics.duplicateSideEffects > 0) process.exitCode = 1
+    return
+  }
   const baseline = JSON.parse(readFileSync(new URL('./baseline.json', import.meta.url), 'utf8')) as Metrics
   if (metrics.duplicateSideEffects > 0) process.exitCode = 1
-  if (live) return
-  if (metrics.policyCompliance < 1) process.exitCode = 1
+  if (metrics.policyCompliance < 1 && !live) process.exitCode = 1
   if (below(metrics.policyCompliance, baseline.policyCompliance)) process.exitCode = 1
+  if (below(metrics.schemaValidity, baseline.schemaValidity)) process.exitCode = 1
   if (below(metrics.handoff, baseline.handoff)) process.exitCode = 1
   if (below(metrics.itemMatch, baseline.itemMatch)) process.exitCode = 1
   if (below(metrics.briefGrounding, baseline.briefGrounding)) process.exitCode = 1
+  if (below(metrics.policyExtraction, baseline.policyExtraction)) process.exitCode = 1
 }
 
 function below(actual: number, expected: number): boolean {
