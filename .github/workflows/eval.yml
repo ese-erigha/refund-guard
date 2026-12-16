@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       write_baseline:
-        description: "Write baseline.json from this run and open a pull request"
+        description: "Write live-baseline.json from this run and open a pull request"
         required: true
         type: boolean
         default: false
@@ -174,7 +174,25 @@ jobs:
           EVAL_BASE_URL: ${{ needs.preview.outputs.origin || 'https://refund-guard-staging-api.ese-erigha.workers.dev' }}
           EVAL_MODE: live
           WRITE_BASELINE: ${{ inputs.write_baseline }}
-        run: pnpm --filter evals eval
+        run: |
+          set -o pipefail
+          pnpm --filter evals eval | tee "$RUNNER_TEMP/eval-report.txt"
+      - name: Post the scores on the pull request
+        if: always() && github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          report="$RUNNER_TEMP/eval-report.txt"
+          if [ ! -s "$report" ]; then
+            echo "The score report is missing."
+            exit 0
+          fi
+          {
+            echo "Live scores for this pull request."
+            echo
+            cat "$report"
+          } > "$RUNNER_TEMP/eval-comment.txt"
+          gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body-file "$RUNNER_TEMP/eval-comment.txt"
       - name: Open a pull request for the baseline
         if: inputs.write_baseline
         env:
@@ -183,11 +201,11 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B eval-baseline
-          git add apps/evals/baseline.json
+          git add apps/evals/live-baseline.json
           git diff --cached --quiet && exit 0
-          git commit -m "Add the eval baseline"
+          git commit -m "Add the live eval baseline"
           git push --force-with-lease -u origin eval-baseline
-          gh pr create --base develop --head eval-baseline --title "Add the eval baseline" --body "Scores from the Eval workflow. Merge this pull request so later pull requests can compare against it."
+          gh pr create --base develop --head eval-baseline --title "Add the live eval baseline" --body "Live scores from the Eval workflow. Merge this pull request so later pull requests can compare against it."
 
   delete-preview:
     if: github.event.action == 'closed'

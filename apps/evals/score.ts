@@ -37,6 +37,15 @@ export type Metrics = {
   policyExtraction: number
 }
 
+export const EVAL_MODE = {
+  LIVE: 'live',
+  SCRIPTED: 'scripted',
+} as const
+
+export type EvalMode = (typeof EVAL_MODE)[keyof typeof EVAL_MODE]
+
+const SCORE_DROP = 0.02
+
 export function scoreRun(actual: MetricResult, expected: Expected): Score {
   const steps = actual.steps ?? []
   const refunds = steps.filter((step) => step.name === 'refund' && step.status === 'succeeded')
@@ -77,6 +86,42 @@ function proposedItems(steps: NonNullable<MetricResult['steps']>): ClaimItem[] |
     if (output.type === 'propose_resolution' && output.items) return output.items
   }
   return null
+}
+
+export function evaluationExitCode(
+  metrics: Metrics,
+  baseline: Metrics,
+  mode: EvalMode,
+  liveBaseline: Metrics | null,
+): number {
+  if (metrics.duplicateSideEffects > 0) return 1
+  if (mode === EVAL_MODE.LIVE) return liveExitCode(metrics, liveBaseline)
+  return scriptedExitCode(metrics, baseline)
+}
+
+function liveExitCode(metrics: Metrics, liveBaseline: Metrics | null): number {
+  if (liveBaseline === null) return 0
+  if (scoreDropped(metrics, liveBaseline)) return 1
+  return 0
+}
+
+function scriptedExitCode(metrics: Metrics, baseline: Metrics): number {
+  if (metrics.policyCompliance < 1) return 1
+  if (scoreDropped(metrics, baseline)) return 1
+  return 0
+}
+
+function scoreDropped(metrics: Metrics, baseline: Metrics): boolean {
+  if (below(metrics.policyCompliance, baseline.policyCompliance)) return true
+  if (below(metrics.schemaValidity, baseline.schemaValidity)) return true
+  if (below(metrics.handoff, baseline.handoff)) return true
+  if (below(metrics.itemMatch, baseline.itemMatch)) return true
+  if (below(metrics.briefGrounding, baseline.briefGrounding)) return true
+  return below(metrics.policyExtraction, baseline.policyExtraction)
+}
+
+function below(actual: number, expected: number): boolean {
+  return actual + SCORE_DROP < expected
 }
 
 function itemKey(items: ClaimItem[]): string {

@@ -256,7 +256,7 @@ On staging, in a private browser window, follow [user_walkthrough.md](user_walkt
 
 - **Build**
   - The 30 golden disputes as runtime tests in scripted mode
-  - `eval.yml`: nightly and on demand, live mode, against staging
+  - `eval.yml`: a scored pull request deploys a preview and scores it live. Nightly and on demand score staging. The live job fails on a second refund. After `live-baseline.json` is on `develop`, a drop of more than 0.02 also fails.
   - The README, for a reader who gives the project 90 seconds:
     - at the top, the live demo URL and a 60 to 90 second recording of the headline scenarios and the two-item scenario,
     - next, the architecture diagram from [architecture.md](architecture.md), section 3, and the evaluation table,
