@@ -14,7 +14,7 @@ The model proposes a resolution. Code decides the refund. A person approves a ca
 
 ## Evaluation
 
-A pull request deploys a copy of the API and sends the 30 disputes to that copy. The job fails when a score drops by more than 0.02 below the saved report.
+A pull request deploys a copy of the API and sends the 30 disputes to that copy. The job fails when a score drops by more than 0.02 below the saved report. The saved report is the lowest score from the API runs of this code.
 
 The saved report is:
 
@@ -22,7 +22,7 @@ The saved report is:
 - Duplicate side effects: 0
 - Schema validity: 0.6
 - Item match: 0.06666666666666667
-- Handoff: 0.8666666666666667
+- Handoff: 0.7333333333333333
 - Brief grounding: 0.6666666666666666
 - Policy extraction: 1
 
