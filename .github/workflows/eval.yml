@@ -187,10 +187,15 @@ jobs:
             echo "The score report is missing."
             exit 0
           fi
+          metrics=$(grep -E '^(policyCompliance|duplicateSideEffects|schemaValidity|itemMatch|handoff|briefGrounding|policyExtraction) ' "$report" || true)
+          if [ -z "$metrics" ]; then
+            echo "The score report has no metrics."
+            exit 0
+          fi
           {
             echo "Live scores for this pull request."
             echo
-            cat "$report"
+            printf '%s\n' "$metrics"
           } > "$RUNNER_TEMP/eval-comment.txt"
           gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body-file "$RUNNER_TEMP/eval-comment.txt"
       - name: Open a pull request for the baseline
