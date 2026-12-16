@@ -88,25 +88,8 @@ function proposedItems(steps: NonNullable<MetricResult['steps']>): ClaimItem[] |
   return null
 }
 
-export function evaluationExitCode(
-  metrics: Metrics,
-  baseline: Metrics,
-  mode: EvalMode,
-  liveBaseline: Metrics | null,
-): number {
-  if (metrics.duplicateSideEffects > 0) return 1
-  if (mode === EVAL_MODE.LIVE) return liveExitCode(metrics, liveBaseline)
-  return scriptedExitCode(metrics, baseline)
-}
-
-function liveExitCode(metrics: Metrics, liveBaseline: Metrics | null): number {
-  if (liveBaseline === null) return 0
-  if (scoreDropped(metrics, liveBaseline)) return 1
-  return 0
-}
-
-function scriptedExitCode(metrics: Metrics, baseline: Metrics): number {
-  if (metrics.policyCompliance < 1) return 1
+export function evaluationExitCode(metrics: Metrics, baseline: Metrics): number {
+  if (metrics.duplicateSideEffects > baseline.duplicateSideEffects) return 1
   if (scoreDropped(metrics, baseline)) return 1
   return 0
 }

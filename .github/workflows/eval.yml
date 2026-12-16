@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       write_baseline:
-        description: "Write live-baseline.json from this run and open a pull request"
+        description: "Write baseline.json from this run and open a pull request"
         required: true
         type: boolean
         default: false
@@ -206,11 +206,11 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B eval-baseline
-          git add apps/evals/live-baseline.json
+          git add apps/evals/baseline.json
           git diff --cached --quiet && exit 0
-          git commit -m "Add the live eval baseline"
+          git commit -m "Add the eval baseline"
           git push --force-with-lease -u origin eval-baseline
-          gh pr create --base develop --head eval-baseline --title "Add the live eval baseline" --body "Live scores from the Eval workflow. Merge this pull request so later pull requests can compare against it."
+          gh pr create --base develop --head eval-baseline --title "Add the eval baseline" --body "Scores from the Eval workflow. Merge this pull request so later pull requests can compare against it."
 
   delete-preview:
     if: github.event.action == 'closed'

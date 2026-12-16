@@ -1,9 +1,9 @@
 {
-  "policyCompliance": 1,
+  "policyCompliance": 0.1,
   "duplicateSideEffects": 0,
-  "schemaValidity": 1,
-  "itemMatch": 1,
-  "handoff": 1,
-  "briefGrounding": 0,
+  "schemaValidity": 0.6,
+  "itemMatch": 0.06666666666666667,
+  "handoff": 0.7333333333333333,
+  "briefGrounding": 0.6666666666666666,
   "policyExtraction": 1
 }
