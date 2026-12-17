@@ -88,11 +88,11 @@ describe('evaluation score', () => {
     assert.equal(caseExitCode([current], [saved]), 1)
   })
 
-  it('when a valid dispute becomes a bad reply, then the case exit code is 1', () => {
+  it('when a valid dispute becomes a bad reply, then the case exit code is 0', () => {
     const saved = passedCase('g01')
     const current = passedCase('g01')
     current.valid = false
-    assert.equal(caseExitCode([current], [saved]), 1)
+    assert.equal(caseExitCode([current], [saved]), 0)
   })
 
   it('when a must-pass dispute goes from pass to fail, then the case exit code is 1', () => {

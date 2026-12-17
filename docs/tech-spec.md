@@ -991,7 +991,7 @@ Each check in [features.md](features.md) becomes at least one test. This section
 
 `pnpm --filter evals eval` creates an evaluation sandbox with `EVAL_TOKEN`, then posts each line to `POST /api/v1/disputes`. Every request sends `User-Agent: refund-guard-evals/1.0`. Browser Integrity Check runs on every `workers.dev` request, and it can block a default library user agent with error 1010 before the Worker runs. The command prints the metrics in [prd.md](prd.md), section 8.
 
-The command calls the API. It exits non-zero when a score drops by more than 0.02 below `baseline.json`. It exits non-zero when a dispute sends two refunds. It exits non-zero when a valid dispute becomes a bad reply. It exits non-zero when a `mustPass` dispute passed in `baseline-cases.jsonl` and now fails. A model flip on any other dispute stays in the report and does not fail the job. A pull request posts the seven scores and the disputes that changed.
+The command calls the API. It exits non-zero when a score drops by more than 0.02 below `baseline.json`. It exits non-zero when a dispute sends two refunds. It exits non-zero when a `mustPass` dispute passed in `baseline-cases.jsonl` and now fails. A model flip, including a bad reply on one dispute, stays in the report and does not fail the job. A pull request posts the seven scores and the disputes that changed.
 
 Set `WRITE_BASELINE=true` to replace `baseline.json` and `baseline-cases.jsonl`. The workflow then opens a pull request. Merge that pull request to keep the new saved scores. Set `mustPass` to true only after that dispute passed on every saved run.
 

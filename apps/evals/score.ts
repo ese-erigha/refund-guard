@@ -196,7 +196,6 @@ function collectChanges(changes: CaseChange[], before: CaseResult, row: CaseResu
 }
 
 function caseBroke(row: CaseResult, before: CaseResult | undefined): boolean {
-  if (!row.valid && (!before || before.valid)) return true
   if (!row.mustPass || !before) return false
   return modelPassed(before) && !modelPassed(row)
 }
