@@ -991,9 +991,9 @@ Each check in [features.md](features.md) becomes at least one test. This section
 
 `pnpm --filter evals eval` creates an evaluation sandbox with `EVAL_TOKEN`, then posts each line to `POST /api/v1/disputes`. Every request sends `User-Agent: refund-guard-evals/1.0`. Browser Integrity Check runs on every `workers.dev` request, and it can block a default library user agent with error 1010 before the Worker runs. The command prints the metrics in [prd.md](prd.md), section 8.
 
-The command calls the API. It exits non-zero when a score drops by more than 0.02 below `baseline.json`. It also exits non-zero when the duplicate refund count rises. A pull request posts the seven scores.
+The command calls the API. It exits non-zero when a score drops by more than 0.02 below `baseline.json`. It exits non-zero when a dispute sends two refunds. It exits non-zero when a valid dispute becomes a bad reply. It exits non-zero when a `mustPass` dispute passed in `baseline-cases.jsonl` and now fails. A model flip on any other dispute stays in the report and does not fail the job. A pull request posts the seven scores and the disputes that changed.
 
-Set `WRITE_BASELINE=true` to replace `baseline.json`. The workflow then opens a pull request. Merge that pull request to keep the new saved scores.
+Set `WRITE_BASELINE=true` to replace `baseline.json` and `baseline-cases.jsonl`. The workflow then opens a pull request. Merge that pull request to keep the new saved scores. Set `mustPass` to true only after that dispute passed on every saved run.
 
 ## 14. CI and deploy
 
@@ -1005,7 +1005,7 @@ Four GitHub workflows. The two deploy workflows stay apart, so a screen change d
   - The script creates a missing queue or the gateway. An existing resource stays as it is. A `cf` failure other than a missing resource stops the script.
   - Each deploy passes `--message <sha>`.
 - `deploy-web.yml` runs only after that check succeeds, and only when the push changes `apps/web`, `packages/domain`, the lockfile, or itself. It builds and deploys the web Worker only.
-- `eval.yml`. On a scored pull request, it deploys a preview and scores the 30 disputes against that API. It posts the seven scores on the pull request. It fails when a score drops by more than 0.02 below `baseline.json`. It deletes the preview when the pull request closes. Nightly and on demand, it scores staging. The write input saves `baseline.json` and opens a pull request.
+- `eval.yml`. On a scored pull request, it deploys a preview and scores the 30 disputes against that API. It posts the seven scores and the disputes that changed. It fails on a code break or on a drop of more than 0.02 below `baseline.json`. It deletes the preview when the pull request closes. Nightly and on demand, it scores staging. The write input saves `baseline.json` and `baseline-cases.jsonl` and opens a pull request.
 
 Migration rules:
 

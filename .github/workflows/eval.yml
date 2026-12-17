@@ -187,7 +187,7 @@ jobs:
             echo "The score report is missing."
             exit 0
           fi
-          metrics=$(grep -E '^(policyCompliance|duplicateSideEffects|schemaValidity|itemMatch|handoff|briefGrounding|policyExtraction) ' "$report" || true)
+          metrics=$(grep -E '^(policyCompliance|duplicateSideEffects|schemaValidity|itemMatch|handoff|briefGrounding|policyExtraction|changed|saved disputes missing)' "$report" || true)
           if [ -z "$metrics" ]; then
             echo "The score report has no metrics."
             exit 0
@@ -206,7 +206,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B eval-baseline
-          git add apps/evals/baseline.json
+          git add apps/evals/baseline.json apps/evals/baseline-cases.jsonl
           git diff --cached --quiet && exit 0
           git commit -m "Add the eval baseline"
           git push --force-with-lease -u origin eval-baseline

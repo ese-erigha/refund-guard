@@ -1,6 +1,19 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
-import { EVAL_MODE, evaluationExitCode, scoreRun, summarize, type Expected, type MetricResult, type Metrics } from './score.ts'
+import {
+  EVAL_MODE,
+  caseChanges,
+  caseExitCode,
+  caseResult,
+  evaluationExitCode,
+  formatCaseChange,
+  scoreRun,
+  summarize,
+  type CaseResult,
+  type Expected,
+  type MetricResult,
+  type Metrics,
+} from './score.ts'
 
 type Golden = {
   id: string
@@ -12,6 +25,7 @@ type Golden = {
     claim?: { items?: { lineId: string; claimType: string }[] }
   }
   expected: Expected
+  mustPass?: boolean
 }
 
 const base = process.env.EVAL_BASE_URL ?? 'https://refund-guard-staging-api.ese-erigha.workers.dev'
@@ -28,6 +42,7 @@ async function main(): Promise<void> {
   const sandbox = (await created.json()) as { sandboxToken?: string }
   if (!created.ok || !sandbox.sandboxToken) throw new Error(`Sandbox create failed with ${created.status}.`)
   const scored = []
+  const cases: CaseResult[] = []
   for (const row of rows) {
     const body = mode === EVAL_MODE.LIVE ? { ...row.input, modelMode: EVAL_MODE.LIVE } : row.input
     const posted = await request('/api/v1/disputes', {
@@ -37,20 +52,61 @@ async function main(): Promise<void> {
     })
     if (!posted.ok && posted.status !== 200) throw new Error(`${row.id} failed with ${posted.status}.`)
     const actual = await readDispute(sandbox.sandboxToken, row.input.disputeId)
-    scored.push(scoreRun(actual, { ...row.expected, items: row.input.claim?.items }))
+    const score = scoreRun(actual, { ...row.expected, items: row.input.claim?.items })
+    scored.push(score)
+    cases.push(caseResult(row.id, row.mustPass === true, score))
   }
   const metrics = summarize(scored, created.ok ? 1 : 0)
-  applyGate(metrics)
+  applyGate(metrics, cases)
 }
 
-function applyGate(metrics: Metrics): void {
+function applyGate(metrics: Metrics, cases: CaseResult[]): void {
   printMetrics(metrics)
+  const saved = readSavedCases()
+  printCaseChanges(saved, cases)
+  if (process.env.WRITE_BASELINE === 'true' || !saved) writeCases(cases)
   if (process.env.WRITE_BASELINE === 'true') {
     writeFileSync(new URL('./baseline.json', import.meta.url), `${JSON.stringify(metrics, null, 2)}\n`)
     return
   }
   const baseline = JSON.parse(readFileSync(new URL('./baseline.json', import.meta.url), 'utf8')) as Metrics
-  process.exitCode = evaluationExitCode(metrics, baseline)
+  const metricsCode = evaluationExitCode(metrics, baseline)
+  const casesCode = caseExitCode(cases, saved)
+  if (metricsCode === 1 || casesCode === 1) process.exitCode = 1
+}
+
+function printCaseChanges(saved: CaseResult[] | null, cases: CaseResult[]): void {
+  if (!saved) {
+    console.log('saved disputes missing')
+    return
+  }
+  const changes = caseChanges(cases, saved)
+  if (changes.length === 0) {
+    console.log('changed none')
+    return
+  }
+  for (const change of changes) console.log(formatCaseChange(change))
+}
+
+function readSavedCases(): CaseResult[] | null {
+  try {
+    return readFileSync(new URL('./baseline-cases.jsonl', import.meta.url), 'utf8')
+      .split('\n')
+      .filter((line) => line.length > 0)
+      .map((line) => JSON.parse(line) as CaseResult)
+  } catch (error) {
+    if (!isMissingFile(error)) throw error
+    return null
+  }
+}
+
+function writeCases(cases: CaseResult[]): void {
+  const lines = cases.map((row) => JSON.stringify(row))
+  writeFileSync(new URL('./baseline-cases.jsonl', import.meta.url), `${lines.join('\n')}\n`)
+}
+
+function isMissingFile(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT'
 }
 
 function printMetrics(metrics: Metrics): void {
