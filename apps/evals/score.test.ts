@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { evaluationExitCode, scoreRun, summarize, type Metrics } from './score.ts'
+import {
+  caseChanges,
+  caseExitCode,
+  caseResult,
+  evaluationExitCode,
+  formatCaseChange,
+  scoreRun,
+  summarize,
+  type CaseResult,
+  type Metrics,
+} from './score.ts'
 
 const lowScore: Metrics = {
   policyCompliance: 0.2,
@@ -70,4 +80,54 @@ describe('evaluation score', () => {
     const baseline: Metrics = { ...lowScore, policyCompliance: 0.5 }
     assert.equal(evaluationExitCode(metrics, baseline), 1)
   })
+
+  it('when a dispute sends two refunds, then the case exit code is 1', () => {
+    const saved = passedCase('g01')
+    const current = passedCase('g01')
+    current.duplicate = true
+    assert.equal(caseExitCode([current], [saved]), 1)
+  })
+
+  it('when a valid dispute becomes a bad reply, then the case exit code is 0', () => {
+    const saved = passedCase('g01')
+    const current = passedCase('g01')
+    current.valid = false
+    assert.equal(caseExitCode([current], [saved]), 0)
+  })
+
+  it('when a must-pass dispute goes from pass to fail, then the case exit code is 1', () => {
+    const saved = passedCase('g01')
+    const current = passedCase('g01')
+    current.mustPass = true
+    current.handoff = false
+    assert.equal(caseExitCode([current], [saved]), 1)
+  })
+
+  it('when a dispute that already fails flips, then the case exit code is 0', () => {
+    const saved = passedCase('g07')
+    saved.handoff = false
+    const current = passedCase('g07')
+    current.compliant = false
+    assert.equal(caseExitCode([current], [saved]), 0)
+  })
+
+  it('when a dispute improves, then the change list shows fail to pass', () => {
+    const saved = passedCase('g07')
+    saved.handoff = false
+    const current = passedCase('g07')
+    const changes = caseChanges([current], [saved])
+    assert.equal(formatCaseChange(changes[0]), 'changed g07 handoff fail to pass')
+  })
 })
+
+function passedCase(id: string): CaseResult {
+  const score = scoreRun(
+    {
+      policyDecision: 'AUTO_APPROVE',
+      handoff: null,
+      steps: [{ name: 'propose_resolution', status: 'succeeded', output: { type: 'propose_resolution', items: [{ lineId: 'mug', claimType: 'LOST' }] } }],
+    },
+    { policyDecision: 'AUTO_APPROVE', handoff: false, items: [{ lineId: 'mug', claimType: 'LOST' }] },
+  )
+  return caseResult(id, false, score)
+}

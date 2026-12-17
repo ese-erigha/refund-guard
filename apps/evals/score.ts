@@ -107,6 +107,111 @@ function below(actual: number, expected: number): boolean {
   return actual + SCORE_DROP < expected
 }
 
+export type CaseResult = {
+  id: string
+  mustPass: boolean
+  duplicate: boolean
+  valid: boolean
+  compliant: boolean
+  itemMatch: boolean
+  handoff: boolean
+}
+
+export const CASE_CHECK = {
+  DUPLICATE: 'duplicate',
+  VALID: 'valid',
+  COMPLIANT: 'compliant',
+  ITEM_MATCH: 'itemMatch',
+  HANDOFF: 'handoff',
+} as const
+
+type CaseCheck = (typeof CASE_CHECK)[keyof typeof CASE_CHECK]
+
+const CASE_CHECKS: CaseCheck[] = [
+  CASE_CHECK.DUPLICATE,
+  CASE_CHECK.VALID,
+  CASE_CHECK.COMPLIANT,
+  CASE_CHECK.ITEM_MATCH,
+  CASE_CHECK.HANDOFF,
+]
+
+export const CHANGE_DIRECTION = {
+  PASS_TO_FAIL: 'pass to fail',
+  FAIL_TO_PASS: 'fail to pass',
+} as const
+
+export type CaseChange = {
+  id: string
+  check: CaseCheck
+  direction: (typeof CHANGE_DIRECTION)[keyof typeof CHANGE_DIRECTION]
+}
+
+export function caseResult(id: string, mustPass: boolean, score: Score): CaseResult {
+  const result: CaseResult = {
+    id,
+    mustPass,
+    duplicate: score.duplicate,
+    valid: score.valid,
+    compliant: score.compliant,
+    itemMatch: score.itemMatch,
+    handoff: score.handoff,
+  }
+  return result
+}
+
+export function caseChanges(current: CaseResult[], saved: CaseResult[]): CaseChange[] {
+  const prior = new Map(saved.map((row) => [row.id, row]))
+  const changes: CaseChange[] = []
+  for (const row of current) {
+    const before = prior.get(row.id)
+    if (!before) continue
+    collectChanges(changes, before, row)
+  }
+  return changes
+}
+
+export function formatCaseChange(change: CaseChange): string {
+  return `changed ${change.id} ${change.check} ${change.direction}`
+}
+
+export function caseExitCode(current: CaseResult[], saved: CaseResult[] | null): number {
+  if (current.some((row) => row.duplicate)) return 1
+  if (!saved) return 0
+  const prior = new Map(saved.map((row) => [row.id, row]))
+  for (const row of current) {
+    if (caseBroke(row, prior.get(row.id))) return 1
+  }
+  return 0
+}
+
+function collectChanges(changes: CaseChange[], before: CaseResult, row: CaseResult): void {
+  for (const check of CASE_CHECKS) {
+    const wasPass = checkPassed(before, check)
+    const nowPass = checkPassed(row, check)
+    if (wasPass === nowPass) continue
+    const direction = wasPass ? CHANGE_DIRECTION.PASS_TO_FAIL : CHANGE_DIRECTION.FAIL_TO_PASS
+    const change: CaseChange = { id: row.id, check, direction }
+    changes.push(change)
+  }
+}
+
+function caseBroke(row: CaseResult, before: CaseResult | undefined): boolean {
+  if (!row.mustPass || !before) return false
+  return modelPassed(before) && !modelPassed(row)
+}
+
+function modelPassed(row: CaseResult): boolean {
+  return row.valid && !row.duplicate && row.compliant && row.itemMatch && row.handoff
+}
+
+function checkPassed(row: CaseResult, check: CaseCheck): boolean {
+  if (check === CASE_CHECK.DUPLICATE) return !row.duplicate
+  if (check === CASE_CHECK.VALID) return row.valid
+  if (check === CASE_CHECK.COMPLIANT) return row.compliant
+  if (check === CASE_CHECK.ITEM_MATCH) return row.itemMatch
+  return row.handoff
+}
+
 function itemKey(items: ClaimItem[]): string {
   return items
     .map((item) => `${item.lineId}:${item.claimType}`)

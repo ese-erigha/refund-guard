@@ -14,7 +14,7 @@ The model proposes a resolution. Code decides the refund. A person approves a ca
 
 ## Evaluation
 
-A pull request deploys a copy of the API and sends the 30 disputes to that copy. The job fails when a score drops by more than 0.02 below the saved report. The saved report is the lowest score from the API runs of this code.
+A pull request deploys a copy of the API and sends the 30 disputes to that copy. The job fails when a score drops by more than 0.02 below the saved report. The saved report is the lowest score from the API runs of this code. The comment also lists each dispute that changed. A model flip does not fail the job unless that dispute is marked must-pass.
 
 The saved report is:
 
