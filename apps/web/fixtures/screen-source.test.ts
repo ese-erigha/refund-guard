@@ -12,6 +12,13 @@ describe('screen source', () => {
     assert.equal(source.includes('Cloudflare app'), false)
   })
 
+  it('when the orders screen source is read, then the short visit links are present', () => {
+    const source = readFileSync(join(root, 'screens/orders-screen.tsx'), 'utf8')
+    assert.match(source, /SHORTCUTS/)
+    assert.match(source, /\/compare/)
+    assert.match(source, /\/evals/)
+  })
+
   it('when the order screen source is read, then it has no claim-type control', () => {
     const source = readFileSync(join(root, 'screens/order-screen.tsx'), 'utf8')
     assert.equal(source.includes('<select'), false)
