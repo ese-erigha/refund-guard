@@ -33,7 +33,9 @@ Status colors: working is accent, waiting is warning, refunded is success, denie
 
 One site. The visitor files the complaint and reviews it. Submit does not open a second app.
 
-- **Orders `/`.** The seeded orders, in the shape of an order history. The order name is the items. The order id sits under that name. The other columns are Placed, Total, and Delivery. Delivery is Delivered, On the way, Returned, or Partly delivered. A damage report and a lost box do not change this column. Those facts stay on the shipping note. The visitor names them in the complaint. Start over is in the header.
+- **Orders `/`.** The seeded orders, in the shape of an order history. The order name is the items. The order id sits under that name. The other columns are Placed, Total, and Delivery. Delivery is Delivered, On the way, Returned, or Partly delivered. A damage report and a lost box do not change this column. Those facts stay on the shipping note. The visitor names them in the complaint. Start over is in the header. Above the order list, four links open the short visit: Refund, Pause, Denial, and Unclear cups. A fifth link opens the compare page.
+- **Compare `/compare`.** Two saved traces of the same complaint. The left trace is a recording in which the model was allowed to refund. The right trace is the governed run. Neither trace calls the model.
+- **Eval `/evals`.** The last saved API scores and the disputes that changed. This page is not part of the short visit.
 - **Order `/orders/:orderId`.** Back to orders sits at the top. The columns are Item, Qty, Price, and Delivery, with the same delivery words as the list. Under it, a free-text complaint and Send. No claim-type menu. A closed demo section explains a lookup failure. Leave it off for a normal complaint.
 - **Case `/cases/:disputeId`.** Back to orders sits at the top. The title is the item. Needs review stays in the header, and the page does not repeat it.
   - The complaint is what the customer wrote.
@@ -79,6 +81,27 @@ Stage 3 of [delivery.md](delivery.md) copies the template, which already has thi
 
 - **Build:** Reset in the header. A fault toggle on the order page, passed through on submit. The budget banner when `budgetFallback` is true: "Live model budget reached for today. This run uses the scripted planner. The engine, policy, and ledger are the same."
 - **Local check:** reset clears the fixture sandbox and returns to the order list. The banner shows only for the fallback fixture.
+
+### W7. Shortcuts and saved traces
+
+Stage 22 of [delivery.md](delivery.md). The complaint form stays. This stage is the short visit.
+
+- **Build:** the first screen shows Refund, Pause, Denial, and Unclear cups above the order list. Each link opens a saved trace that is already finished. The cases are the lost mug refund, the lamp pause, the stale coat denial, and the two white cups. The case page shows every step with no model call.
+- **Local check:** the first screen shows the four links. Each link opens a finished trace. The complaint form still posts.
+
+### W8. Two traces side by side
+
+Stage 23 of [delivery.md](delivery.md).
+
+- **Build:** a link on the first screen opens `/compare`. The page shows two recorded traces of the same complaint. The left trace is a recording in which the model was allowed to refund. The right trace is the governed run. The left trace is a file. It is not a live mode.
+- **Local check:** the page shows both traces. The left trace pays. The right trace does not pay until the code allows it.
+
+### W9. Eval page
+
+Stage 24 of [delivery.md](delivery.md). This page is not part of the short visit.
+
+- **Build:** a page that shows the last saved API scores and the disputes that changed. The page reads a file in the web app. Show the real numbers. Do not write that all 30 disputes passed.
+- **Local check:** the page shows the seven scores and the change lines from the saved report.
 
 ## 5. Fixture cases
 

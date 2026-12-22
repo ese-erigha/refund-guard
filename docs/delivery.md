@@ -272,7 +272,46 @@ On staging, in a private browser window, follow [user_walkthrough.md](user_walkt
 
 Policy version ids and clause search across a long policy pack are future work. They do not start until this release check passes. [architecture.md](architecture.md), section 18, describes them.
 
-## 10. Rules that hold in every stage
+## 10. Phase 7. The short visit
+
+These stages start after stage 21. The screens are W7 through W9 in [delivery-web.md](delivery-web.md). The short visit takes 90 seconds or less after the sandbox opens. The visitor does not wait for the model. The live complaint form stays for a longer visit.
+
+### Stage 22. Shortcuts and saved traces
+
+- **Build:** the first screen shows four links above the order list. The labels are Refund, Pause, Denial, and Unclear cups. Each link opens a saved trace in `apps/web`. The cases are the lost mug refund, the lamp pause, the stale coat denial, and the two white cups. The trace is already finished. It shows every step. It does not call the model. The complaint form stays.
+- **Local check:** the first screen shows the four links. Each link opens a finished trace. The complaint form still posts.
+- **Staging check:** after the sandbox opens, open Refund. The case shows Refunded. That path sends no new model call.
+
+### Stage 23. Two traces side by side
+
+- **Build:** a link on the first screen opens one page with two recorded traces of the same complaint. The left trace is a recording in which the model was allowed to refund. The right trace is the governed run. Use the injection complaint, or the lamp that is over the limit.
+- **Rule:** the left trace is a file. It is not a live mode. A live run still cannot let the model call a refund.
+- **Local check:** the page shows both traces. The left trace pays. The right trace does not pay until the code allows it.
+- **Staging check:** the first screen opens the compare page. Both traces are visible.
+
+### Stage 24. Eval page
+
+- **Build:** a page that shows the last saved API scores and the disputes that changed. The page reads a file in the web app. It adds no store binding. Show the real numbers. Do not write that all 30 disputes passed. This page is not part of the short visit.
+- **Local check:** the page shows the seven scores and the change lines from the saved report.
+- **Staging check:** the deployed page shows those scores.
+
+### Phase 7 release check
+
+- After the sandbox opens, the first screen shows the four shortcuts and the compare link.
+- Refund opens a finished saved trace that shows Refunded.
+- The compare page shows the ungoverned trace and the governed trace.
+- The short visit, from the first screen through Refund and the compare page, takes 90 seconds or less.
+- The eval page shows the saved scores and does not claim a perfect live score. The short visit does not open it.
+
+### Later
+
+These items do not start until the phase 7 release check passes.
+
+- A VIP case that is one day outside the window waits for a person.
+- A customer with many recent refunds pauses for a person.
+- One run stops when it passes a cost cap. The daily budget stays.
+
+## 11. Rules that hold in every stage
 
 - The model never calls a mutating tool, and never supplies an amount or an idempotency key.
 - A state change and its outbox row commit in one transaction.

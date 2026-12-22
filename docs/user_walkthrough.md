@@ -2,6 +2,17 @@
 
 This page follows one visit to the demo. Each section says what you do, what the app does, and what you see at the end. The words stay plain. A later page will cover the same path in more technical detail.
 
+## The short visit
+
+The short visit takes 90 seconds or less after the shop opens. You do not wait for the model.
+
+1. Open the demo. A short bot check may flash by. The shop then opens.
+2. The first screen shows four links: Refund, Pause, Denial, and Unclear cups. A fifth link opens the compare page.
+3. Open Refund. The case is already finished. You see the steps and Refunded. No new model call runs.
+4. Open the compare page. The left trace is a recording in which the model was allowed to refund. The right trace is the governed run of the same complaint.
+
+The sections below are the longer visit. You open an order, write a complaint, and wait for the case to finish.
+
 ## 1. You open the demo
 
 You open the demo link. There is no account and no sign-up. A short bot check may flash by.

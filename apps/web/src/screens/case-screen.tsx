@@ -35,8 +35,16 @@ export function CaseScreen({ disputeId }: { disputeId: string }) {
 const CASE_GUIDE =
   'The complaint is what the customer wrote. The shipping note is what the delivery company recorded about the box.'
 
-function CaseBody({ detail, onDecided }: { detail: DisputeDetail; onDecided: (detail: DisputeDetail) => void }) {
-  const review = showsDecision(detail.status)
+export function CaseBody({
+  detail,
+  onDecided,
+  readOnly = false,
+}: {
+  detail: DisputeDetail
+  onDecided: (detail: DisputeDetail) => void
+  readOnly?: boolean
+}) {
+  const review = showsDecision(detail.status) && !readOnly
   const working = detail.status === RUN_STATUS.PENDING || detail.status === RUN_STATUS.RUNNING
   const claimTypes = readMatchedItems(detail.steps).map((item) => item.claimType)
   const heading = readCaseHeading(detail.steps, detail.disputeId)
@@ -49,6 +57,7 @@ function CaseBody({ detail, onDecided }: { detail: DisputeDetail; onDecided: (de
       <ComplaintText text={heading.complaint} />
       <MatchedList detail={detail} />
       <PolicyLinks reasons={detail.policyReasons} claimTypes={claimTypes} />
+      {readOnly && showsDecision(detail.status) ? <p className="mt-6 text-ink">Waiting for a person.</p> : null}
       {review ? <ReviewBlock detail={detail} onDecided={onDecided} /> : null}
       <section className="mt-8">
         <h2 className="text-sm font-medium text-mute">What the system did</h2>
