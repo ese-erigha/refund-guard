@@ -43,7 +43,7 @@ function OrderRow({ order }: { order: CatalogOrder }) {
       </td>
       <td className="px-5 py-4 text-ink">{formatPlaced(order.placedAt)}</td>
       <td className="px-5 py-4 font-mono text-ink">{formatMinor(orderTotal(order), order.currency)}</td>
-      <td className="px-5 py-4 text-ink">{orderStatusLabel(order)}</td>
+      <td className="whitespace-pre-line px-5 py-4 text-ink">{orderStatusLabel(order)}</td>
     </tr>
   )
 }

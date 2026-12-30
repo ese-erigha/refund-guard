@@ -17,11 +17,11 @@ During this setup the app fills the shop records:
 
 The app then reads that PDF back and pulls out the rules: the dollar limit, how many days a customer has, and what proof a claim needs. It keeps those rules only when they match the document. If a required sentence is missing, it does not invent a number. Later complaints in that sandbox wait for a person.
 
-**You see** a list of orders. Each row names the items, the placed date, the total, and the status. A delivered box shows Delivered and the date. A lost box shows Lost. When the boxes differ, the cell names both. The whole row opens the order. The internal order id is not shown.
+**You see** a list of orders. Each row names the items, the placed date, the total, and the status. A delivered box shows Delivered, a vertical bar, and the date. A lost box shows Lost. When the boxes differ, each item keeps its own status. The whole row opens the order. The internal order id is not shown.
 
 ## 2. You open an order and write a complaint
 
-You click an order. The page shows that order only: each item, the quantity, the price, and the status. A delivered box shows Delivered and the date. A lost box shows Lost.
+You click an order. The page shows that order only: each item, the quantity, the price, and the status. A delivered box shows Delivered, a vertical bar, and the date. A lost box shows Lost.
 
 Under the order is a box for free text. You write the complaint in your own words. You do not pick a claim type from a menu.
 

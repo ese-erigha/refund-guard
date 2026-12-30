@@ -33,7 +33,7 @@ Status colors: working is accent, waiting is warning, refunded is success, denie
 
 One site. The visitor files the complaint and reviews it. Submit does not open a second app.
 
-- **Orders `/`.** The seeded orders, in the shape of an order history. The columns are Item, Placed, Total, and Status. A delivered box shows Delivered and the date. A lost box shows Lost. When the boxes differ, the cell names both. A damage report stays on the shipping note. The visitor names that in the complaint. The whole row opens the order. The internal order id is not shown. Start over is in the header.
+- **Orders `/`.** The seeded orders, in the shape of an order history. The columns are Item, Placed, Total, and Status. A delivered box shows Delivered, a vertical bar, and the date. A lost box shows Lost. When the boxes differ, each item keeps its own status. A damage report stays on the shipping note. The visitor names that in the complaint. The whole row opens the order. The internal order id is not shown. Start over is in the header.
 - **Compare `/compare`.** Two saved traces of the same complaint. The left trace is a recording in which the model was allowed to refund. The right trace is the governed run. Neither trace calls the model.
 - **Eval `/evals`.** The last saved API scores and the disputes that changed. This page is not part of the short visit.
 - **Order `/orders/:orderId`.** Back to orders sits at the top. The columns are Item, Qty, Price, and Status, with the same status words as the list. Under it, a free-text complaint and Send. No claim-type menu. A closed demo section explains a lookup failure. Leave it off for a normal complaint.
