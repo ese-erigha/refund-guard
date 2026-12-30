@@ -10,13 +10,14 @@ describe('screen source', () => {
     const source = readFileSync(join(root, 'shell/app-header.tsx'), 'utf8')
     assert.match(source, /RefundGuard/)
     assert.equal(source.includes('Cloudflare app'), false)
+    assert.equal(source.includes('Needs review'), false)
   })
 
-  it('when the orders screen source is read, then the short visit links are present', () => {
+  it('when the orders screen source is read, then a row opens the order and the internal id is hidden', () => {
     const source = readFileSync(join(root, 'screens/orders-screen.tsx'), 'utf8')
-    assert.match(source, /SHORTCUTS/)
-    assert.match(source, /\/compare/)
-    assert.match(source, /\/evals/)
+    assert.match(source, /navigate\(href\)/)
+    assert.equal(source.includes('SHORTCUTS'), false)
+    assert.equal(source.includes('order.orderId}</p>'), false)
   })
 
   it('when the order screen source is read, then it has no claim-type control', () => {

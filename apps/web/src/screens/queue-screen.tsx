@@ -84,7 +84,6 @@ function QueueList({ rows }: { rows: WaitingRow[] }) {
                 <AppLink href={`/cases/${row.disputeId}`} className="text-ink">
                   {row.itemLabel ?? row.disputeId}
                 </AppLink>
-                {row.orderId ? <p className="mt-1 whitespace-nowrap font-mono text-xs text-mute">{row.orderId}</p> : null}
               </td>
               <td className="max-w-xs px-5 py-4 text-ink" title={row.complaint ?? undefined}>
                 <span className="line-clamp-2">{complaintPreview(row.complaint)}</span>

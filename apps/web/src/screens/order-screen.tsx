@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { CHAOS_MODE, READ_TOOL } from 'refund-guard-domain'
 
-import { lineDeliveryLabel, orderItemLabel } from '../catalog/labels.ts'
+import { orderItemLabel } from '../catalog/labels.ts'
 import type { FileComplaint } from '../services/api/dispute-types.ts'
-import { formatMinor } from '../catalog/money.ts'
+import { formatMinor, formatPlaced } from '../catalog/money.ts'
 import { lineAmount, orderById } from '../catalog/orders.ts'
 import { navigate } from '../routing/navigate.ts'
 import { sendComplaint, sendComplaintWithFault } from '../services/api/disputes.service.ts'
@@ -53,8 +53,7 @@ export function OrderScreen({ orderId }: { orderId: string }) {
         page="order"
         text="Write what went wrong in your own words, then send. You do not pick a category."
       />
-      <p className="mt-6 font-mono text-sm text-mute">{order.orderId}</p>
-      <h1 className="mt-2 text-3xl font-semibold tracking-[-0.03em] text-ink">{orderItemLabel(order)}</h1>
+      <h1 className="mt-6 text-3xl font-semibold tracking-[-0.03em] text-ink">{orderItemLabel(order)}</h1>
       <div className="surface-card mt-8 overflow-hidden">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-line bg-sunken text-xs tracking-wide text-mute">
@@ -62,7 +61,7 @@ export function OrderScreen({ orderId }: { orderId: string }) {
               <th className="px-5 py-3 font-medium">Item</th>
               <th className="px-5 py-3 font-medium">Qty</th>
               <th className="px-5 py-3 font-medium">Price</th>
-              <th className="px-5 py-3 font-medium">Delivery</th>
+              <th className="px-5 py-3 font-medium">Delivered</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
@@ -71,7 +70,7 @@ export function OrderScreen({ orderId }: { orderId: string }) {
                 <td className="px-5 py-4 text-ink">{line.description}</td>
                 <td className="px-5 py-4 text-ink">{line.quantity}</td>
                 <td className="px-5 py-4 font-mono text-ink">{formatMinor(lineAmount(line), order.currency)}</td>
-                <td className="px-5 py-4 text-ink">{lineDeliveryLabel(line)}</td>
+                <td className="px-5 py-4 text-ink">{formatPlaced(line.deliveredAt ?? order.placedAt)}</td>
               </tr>
             ))}
           </tbody>
@@ -91,18 +90,21 @@ export function OrderScreen({ orderId }: { orderId: string }) {
           />
         </div>
         <details className="mt-4 text-sm text-mute">
-          <summary className="cursor-pointer">Demo: make a lookup fail</summary>
-          <p className="mt-3">
-            A lookup is the case reading this order. Turn this on and that first read fails. The case reads the order again and then continues. Leave it off for a normal complaint.
-          </p>
-          <label className="mt-3 flex items-center gap-2 text-ink">
-            <input type="checkbox" checked={fault} onChange={(event) => setFault(event.target.checked)} />
-            Fail the first lookup once.
-          </label>
-          <label className="mt-3 flex items-center gap-2 text-ink">
-            <input type="checkbox" checked={crash || order.crashAfterCommit === true} onChange={(event) => setCrash(event.target.checked)} />
-            Stop once after the refund is sent.
-          </label>
+          <summary className="cursor-pointer">Demo options</summary>
+          <div className="mt-3 flex items-center gap-2 text-ink">
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={fault} onChange={(event) => setFault(event.target.checked)} />
+              Make the first order check fail
+            </label>
+            <Hint text="When we start, we check this order. This makes that first check fail. We wait, check again, and still finish. Leave this off for a normal complaint." />
+          </div>
+          <div className="mt-3 flex items-center gap-2 text-ink">
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={crash || order.crashAfterCommit === true} onChange={(event) => setCrash(event.target.checked)} />
+              Show that the refund is not sent twice
+            </label>
+            <Hint text="The refund goes out once. This demo then stops the complaint and continues it. The app finds the refund that already went out, so it does not send the money again. Leave this off for a normal complaint." />
+          </div>
         </details>
         {error ? <p className="mt-3 text-sm text-danger">{error}</p> : null}
         <div className="mt-4">
@@ -112,6 +114,26 @@ export function OrderScreen({ orderId }: { orderId: string }) {
         </div>
       </form>
     </section>
+  )
+}
+
+function Hint({ text }: { text: string }) {
+  return (
+    <span className="group relative inline-flex">
+      <button
+        type="button"
+        className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-line text-[10px] text-mute"
+        aria-label={text}
+      >
+        ?
+      </button>
+      <span
+        role="tooltip"
+        className="pointer-events-none absolute left-full top-1/2 z-10 ml-2 hidden w-72 -translate-y-1/2 rounded-md border border-line bg-surface px-3 py-2 text-xs text-ink shadow-card group-hover:block group-focus-within:block"
+      >
+        {text}
+      </span>
+    </span>
   )
 }
 

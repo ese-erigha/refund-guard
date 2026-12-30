@@ -112,7 +112,7 @@ export const ORDERS: CatalogOrder[] = [
         unitPriceMinor: 4_200,
         trackingId: 'box-mug',
         boxStatus: SHIPMENT_STATUS.LOST,
-        deliveredAt: null,
+        deliveredAt: DELIVERED_AT,
         damageReported: false,
         hasCarrierException: true,
       }),
@@ -131,7 +131,7 @@ export const ORDERS: CatalogOrder[] = [
         unitPriceMinor: 45_000,
         trackingId: 'box-lamp',
         boxStatus: SHIPMENT_STATUS.LOST,
-        deliveredAt: null,
+        deliveredAt: DELIVERED_AT,
         damageReported: false,
         hasCarrierException: true,
       }),
@@ -160,7 +160,7 @@ export const ORDERS: CatalogOrder[] = [
         unitPriceMinor: 12_000,
         trackingId: 'box-lamp-2',
         boxStatus: SHIPMENT_STATUS.LOST,
-        deliveredAt: null,
+        deliveredAt: DELIVERED_AT,
         damageReported: false,
         hasCarrierException: true,
       }),
@@ -233,7 +233,7 @@ export const ORDERS: CatalogOrder[] = [
         unitPriceMinor: 4_200,
         trackingId: 'box-bowl',
         boxStatus: SHIPMENT_STATUS.LOST,
-        deliveredAt: null,
+        deliveredAt: DELIVERED_AT,
         damageReported: false,
         hasCarrierException: true,
       }),
@@ -264,6 +264,11 @@ export const ORDERS: CatalogOrder[] = [
 
 export function orderById(orderId: string): CatalogOrder | null {
   return ORDERS.find((item) => item.orderId === orderId) ?? null
+}
+
+export function orderDeliveredAt(item: CatalogOrder): number {
+  const dates = item.lines.map((line) => line.deliveredAt ?? item.placedAt)
+  return Math.max(...dates)
 }
 
 export function orderTotal(item: CatalogOrder): number {

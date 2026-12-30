@@ -2,17 +2,6 @@
 
 This page follows one visit to the demo. Each section says what you do, what the app does, and what you see at the end. The words stay plain. A later page will cover the same path in more technical detail.
 
-## The short visit
-
-The short visit takes 90 seconds or less after the shop opens. You do not wait for the model.
-
-1. Open the demo. A short bot check may flash by. The shop then opens.
-2. The first screen shows four links: Refund, Pause, Denial, and Unclear cups. A fifth link opens the compare page.
-3. Open Refund. The case is already finished. You see the steps and Refunded. No new model call runs.
-4. Open the compare page. The left trace is a recording in which the model was allowed to refund. The right trace is the governed run of the same complaint.
-
-The sections below are the longer visit. You open an order, write a complaint, and wait for the case to finish.
-
 ## 1. You open the demo
 
 You open the demo link. There is no account and no sign-up. A short bot check may flash by.
@@ -22,13 +11,13 @@ The app then builds a private copy of a small shop, just for you. That copy is c
 During this setup the app fills the shop records:
 
 - A set of orders, with items, prices, and which box each item shipped in.
-- A delivery record for each box. The order list shows that record as Delivered, On the way, or Returned. A damage report and a lost box stay on the record. The list does not call the order damaged or lost. The visitor says that in the complaint.
+- A delivery record for each box. The order list shows Delivered, Shipped, or Returned. A damage report and a lost box stay on the record. The list does not call the order damaged or lost. The visitor says that in the complaint.
 - A trust rating for each customer: low risk, medium risk, or high risk.
 - A short refund policy, written as an ordinary document and saved as a PDF.
 
 The app then reads that PDF back and pulls out the rules: the dollar limit, how many days a customer has, and what proof a claim needs. It keeps those rules only when they match the document. If a required sentence is missing, it does not invent a number. Later complaints in that sandbox wait for a person.
 
-**You see** a list of orders, the way an order history looks. Each row names the order, the date, the items, the total, and the delivery: Delivered, On the way, Returned, or Partly delivered.
+**You see** a list of orders. Each row names the items, the date, the total, and the delivery: Delivered, Shipped, Returned, or both when the items differ. The whole row opens the order. The internal order id is not shown.
 
 ## 2. You open an order and write a complaint
 

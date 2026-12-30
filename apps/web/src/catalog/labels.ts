@@ -13,9 +13,8 @@ import type { CatalogOrder } from './orders.ts'
 
 export const DELIVERY_LABEL = {
   DELIVERED: 'Delivered',
-  ON_THE_WAY: 'On the way',
+  SHIPPED: 'Shipped',
   RETURNED: 'Returned',
-  PARTLY: 'Partly delivered',
 } as const
 
 export function carrierRecordLabel(line: { boxStatus: ShipmentStatus; damageReported: boolean }): string {
@@ -27,21 +26,19 @@ export function carrierRecordLabel(line: { boxStatus: ShipmentStatus; damageRepo
 function carrierStatusLabel(status: ShipmentStatus): string {
   if (status === SHIPMENT_STATUS.LOST) return 'Lost'
   if (status === SHIPMENT_STATUS.DELIVERED) return 'Delivered'
-  if (status === SHIPMENT_STATUS.IN_TRANSIT) return 'On the way'
+  if (status === SHIPMENT_STATUS.IN_TRANSIT) return 'Shipped'
   return 'Returned'
 }
 
 export function lineDeliveryLabel(line: { boxStatus: ShipmentStatus }): string {
   if (line.boxStatus === SHIPMENT_STATUS.RETURNED) return DELIVERY_LABEL.RETURNED
   if (line.boxStatus === SHIPMENT_STATUS.DELIVERED) return DELIVERY_LABEL.DELIVERED
-  return DELIVERY_LABEL.ON_THE_WAY
+  return DELIVERY_LABEL.SHIPPED
 }
 
 export function orderDeliveryLabel(item: CatalogOrder): string {
-  const labels = item.lines.map((entry) => lineDeliveryLabel(entry))
-  const first = labels[0]
-  if (first !== undefined && labels.every((label) => label === first)) return first
-  return DELIVERY_LABEL.PARTLY
+  const labels = [...new Set(item.lines.map((entry) => lineDeliveryLabel(entry)))]
+  return labels.join(', ')
 }
 
 export function orderItemLabel(item: CatalogOrder): string {
