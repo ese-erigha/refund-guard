@@ -144,6 +144,19 @@ describe('scripted runs', () => {
     })
   })
 
+  it('when a handoff names a line that is not on the order, then the run waits for a person', () => {
+    const commerce = world()
+    const plan = (run: RunRecord): Plan => {
+      if (!run.order) return { type: 'call_tool', tool: READ_TOOL.GET_ORDER, args: { orderId: run.input.orderId } }
+      return { type: 'request_human', reason: 'The complaint and the box record disagree.', candidateLineIds: ['box-mug'] }
+    }
+    return launch(commerce, 'lost-mug', 'd-repair', { plan }).then((run) => {
+      assert.equal(run.status, RUN_STATUS.AWAITING_APPROVAL)
+      assert.deepEqual(run.handoff?.candidateLineIds, ['mug'])
+      assert.equal(run.failureReason, null)
+    })
+  })
+
   it('when the cups are ambiguous, then the run hands off without a pending action', () => {
     const commerce = world()
     return launch(commerce, 'two-cups', 'd-cups').then((run) => {

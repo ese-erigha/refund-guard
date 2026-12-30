@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { MemoryCommerce, STALE_REFERENCE_NOW } from 'commerce'
 import { FAILURE_REASON, MODEL_MODE, RUN_STATUS, STEP_KIND } from 'refund-guard-domain'
-import { planLive, type ModelClient, type ModelReply } from './model-client.ts'
+import { parsePlan, planLive, promptFor, type ModelClient, type ModelReply } from './model-client.ts'
 import { createRun, drive } from './run.ts'
 
 class StubModel implements ModelClient {
@@ -45,5 +45,35 @@ describe('live model client', () => {
     const modelStep = run.steps.find((step) => step.kind === STEP_KIND.MODEL)
     assert.equal(modelStep?.inputTokens, 20)
     assert.equal(modelStep?.outputTokens, 10)
+  })
+
+  it('when a handoff reason is longer than the limit, then the plan keeps the first 300 characters', () => {
+    const reason = 'a'.repeat(324)
+    const plan = parsePlan(JSON.stringify({ type: 'request_human', reason, candidateLineIds: ['mug'] }))
+    assert.equal(plan.type === 'request_human' ? plan.reason.length : 0, 300)
+  })
+
+  it('when the planner prompt is read, then it asks for order line ids and a short investigation summary', () => {
+    const commerce = new MemoryCommerce()
+    commerce.seedSandbox('tenant-1')
+    const scenario = commerce.scenario('tenant-1', 'lost-mug')
+    if (!scenario) throw new Error('missing scenario')
+    const run = createRun({
+      tenantId: 'tenant-1',
+      body: {
+        disputeId: 'd-prompt',
+        orderId: scenario.orderId,
+        userId: scenario.userId,
+        customerMessage: scenario.title,
+      },
+      now: STALE_REFERENCE_NOW,
+      modelMode: MODEL_MODE.LIVE,
+      budgetSpent: false,
+      crashAfterCommit: false,
+    })
+    const prompt = promptFor(run)[0]?.content ?? ''
+    assert.equal(prompt.includes('line ids from the order read'), true)
+    assert.equal(prompt.includes('300 characters'), true)
+    assert.equal(prompt.includes('complaint and the carrier record disagree'), true)
   })
 })

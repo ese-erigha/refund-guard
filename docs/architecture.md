@@ -259,6 +259,7 @@ A mutating call that exhausts its retries does not fail the run at once.
 - **Model timeout, `429`, or `5xx`.** Retry with backoff. After 3 retries, the run fails with `RETRIES_EXHAUSTED`. No side effect has occurred at this point.
 - **Model output that fails the schema.** The engine records the error and sends a short repair message on the next turn. That turn counts as a step. Two invalid outputs in a row fail the run with `INVALID_MODEL_OUTPUT`.
 - **Model output with a forbidden argument,** such as an order id that is not in the dispute. The engine records a contract error and returns it to the model as the tool result. The same forbidden call twice fails the run with `CONTRACT_VIOLATION`.
+- **Handoff with a line id that is not on the order.** The engine replaces the candidate list with the order line ids and hands the case to a person. The run does not fail.
 - **Read tool timeout or `5xx`.** Retry with backoff. After 3 retries, the run fails with `RETRIES_EXHAUSTED`.
 - **Read tool response that fails the schema (schema drift).** The fault does not get better on retry. The run fails with `CONTRACT_VIOLATION`.
 - **Mutating tool timeout or `5xx`.** Retry with the same key. After 3 retries, run the check in section 7.1.

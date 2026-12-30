@@ -49,6 +49,7 @@ export function DecisionPanel({ detail, onDecided }: { detail: DisputeDetail; on
 
   return (
     <section className="mt-6">
+      {handoff ? <p className="mb-4 text-sm text-ink">{handoff.reason}</p> : null}
       {handoff ? (
         <ul className="surface-card divide-y divide-line overflow-hidden">
           {lines.map((line) => (

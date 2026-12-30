@@ -198,6 +198,7 @@ One web app serves the demo. The visitor files the complaint and reviews it. The
   - Done when a damaged mug in a box with a damage report, and a lost lamp in a box marked delivered, goes to a person with reason `NO_EVIDENCE`.
 - **US-3.3:** As a visitor, I want the agent to hand off instead of guessing.
   - Done when "the cup broke" on an order with two cups pauses with a handoff reason and both cups as candidates, and no pending action.
+  - Done when the complaint and the carrier record disagree, the case pauses for a person, and the handoff reason names both.
 - **US-3.4:** As a reviewer, I want a short brief I can trust.
   - Done when every brief sentence links to steps that hold its amounts and item names, and a brief that fails that check shows the plain summary instead.
 

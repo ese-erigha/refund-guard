@@ -193,19 +193,20 @@ export async function drive(
       continue
     }
     const output = await plan(run)
-    noteModel(run, output)
-    if (output.type === 'invalid') {
+    const checked = output.type === 'request_human' ? repairHandoff(run, output) : output
+    noteModel(run, checked)
+    if (checked.type === 'invalid') {
       rejectInvalid(run)
       continue
     }
-    const guard = guardOutput(run, output)
+    const guard = guardOutput(run, checked)
     if (guard) {
       noteViolation(run, guard)
       continue
     }
-    if (output.type === 'call_tool') startTool(run, output)
-    else if (output.type === 'request_human') handoff(run, output)
-    else await decide(run, commerce, output)
+    if (checked.type === 'call_tool') startTool(run, checked)
+    else if (checked.type === 'request_human') handoff(run, checked)
+    else await decide(run, commerce, checked)
   }
   if (run.status === RUN_STATUS.AWAITING_APPROVAL && run.briefText === null) await writeReviewerBrief(run, client)
   return run
@@ -591,6 +592,14 @@ async function decide(run: RunRecord, commerce: MemoryCommerce, output: Extract<
   }
   startStoredAction(run, action)
   await finishTool(run, commerce, openStep(run) as StepRecord)
+}
+
+function repairHandoff(run: RunRecord, output: Extract<Plan, { type: 'request_human' }>): Extract<Plan, { type: 'request_human' }> {
+  if (!run.order) return output
+  const known = output.candidateLineIds.filter((lineId) => run.order?.lines.some((line) => line.lineId === lineId))
+  const unique = [...new Set(known)]
+  const candidateLineIds = unique.length > 0 ? unique : run.order.lines.map((line) => line.lineId)
+  return { type: 'request_human', reason: output.reason, candidateLineIds }
 }
 
 function handoff(run: RunRecord, output: Extract<Plan, { type: 'request_human' }>): void {

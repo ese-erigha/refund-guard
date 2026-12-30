@@ -478,9 +478,9 @@ The engine checks each valid output against the dispute before it runs a tool.
 - `get_shipment_tracking.trackingId` is the tracking id of a line on the order result. An order can have several.
 - `propose_resolution` needs a succeeded order read, a succeeded risk read, and a succeeded shipment read for the box of every proposed line.
 - Each item `lineId` is a line on the order, and appears once.
-- `request_human` needs a succeeded order read. Each `candidateLineIds` entry is a line on the order.
+- `request_human` needs a succeeded order read. Each `candidateLineIds` entry is a line on the order. When a candidate id is not on the order, the engine replaces the candidate list with the order line ids and hands the case to a person.
 
-A failed guard records an `error` step with code `CONTRACT_VIOLATION`. The engine sends the code and a one-line message to the model as the tool result. The same failed call twice in one run fails the run with `CONTRACT_VIOLATION`.
+A failed guard records an `error` step with code `CONTRACT_VIOLATION`. The engine sends the code and a one-line message to the model as the tool result. The same failed call twice in one run fails the run with `CONTRACT_VIOLATION`. A bad handoff line id does not fail the run.
 
 ### 5.4 Commerce service
 
