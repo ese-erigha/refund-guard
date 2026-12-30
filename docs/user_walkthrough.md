@@ -11,17 +11,17 @@ The app then builds a private copy of a small shop, just for you. That copy is c
 During this setup the app fills the shop records:
 
 - A set of orders, with items, prices, and which box each item shipped in.
-- A delivery record for each box. The order list shows Delivered, Shipped, or Returned. A damage report and a lost box stay on the record. The list does not call the order damaged or lost. The visitor says that in the complaint.
+- A delivery record for each box. The order list shows Delivered with the date, or Lost. A damage report stays on the record. The list does not call the order damaged. The visitor says that in the complaint.
 - A trust rating for each customer: low risk, medium risk, or high risk.
 - A short refund policy, written as an ordinary document and saved as a PDF.
 
 The app then reads that PDF back and pulls out the rules: the dollar limit, how many days a customer has, and what proof a claim needs. It keeps those rules only when they match the document. If a required sentence is missing, it does not invent a number. Later complaints in that sandbox wait for a person.
 
-**You see** a list of orders. Each row names the items, the date, the total, and the delivery: Delivered, Shipped, Returned, or both when the items differ. The whole row opens the order. The internal order id is not shown.
+**You see** a list of orders. Each row names the items, the placed date, the total, and the status. A delivered box shows Delivered and the date. A lost box shows Lost. When the boxes differ, the cell names both. The whole row opens the order. The internal order id is not shown.
 
 ## 2. You open an order and write a complaint
 
-You click an order. The page shows that order only: each item, the quantity, the price, and whether that package is delivered or still on the way.
+You click an order. The page shows that order only: each item, the quantity, the price, and the status. A delivered box shows Delivered and the date. A lost box shows Lost.
 
 Under the order is a box for free text. You write the complaint in your own words. You do not pick a claim type from a menu.
 

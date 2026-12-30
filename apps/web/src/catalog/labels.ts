@@ -9,10 +9,12 @@ import {
   type ShipmentStatus,
 } from 'refund-guard-domain'
 
-import type { CatalogOrder } from './orders.ts'
+import { formatPlaced } from './money.ts'
+import type { CatalogLine, CatalogOrder } from './orders.ts'
 
 export const DELIVERY_LABEL = {
   DELIVERED: 'Delivered',
+  LOST: 'Lost',
   SHIPPED: 'Shipped',
   RETURNED: 'Returned',
 } as const
@@ -30,15 +32,26 @@ function carrierStatusLabel(status: ShipmentStatus): string {
   return 'Returned'
 }
 
-export function lineDeliveryLabel(line: { boxStatus: ShipmentStatus }): string {
+export function lineStatusLabel(line: { boxStatus: ShipmentStatus; deliveredAt: number | null }): string {
+  if (line.boxStatus === SHIPMENT_STATUS.LOST) return DELIVERY_LABEL.LOST
   if (line.boxStatus === SHIPMENT_STATUS.RETURNED) return DELIVERY_LABEL.RETURNED
-  if (line.boxStatus === SHIPMENT_STATUS.DELIVERED) return DELIVERY_LABEL.DELIVERED
-  return DELIVERY_LABEL.SHIPPED
+  if (line.boxStatus === SHIPMENT_STATUS.IN_TRANSIT) return DELIVERY_LABEL.SHIPPED
+  if (line.deliveredAt === null) return DELIVERY_LABEL.DELIVERED
+  return `${DELIVERY_LABEL.DELIVERED} ${formatPlaced(line.deliveredAt)}`
 }
 
-export function orderDeliveryLabel(item: CatalogOrder): string {
-  const labels = [...new Set(item.lines.map((entry) => lineDeliveryLabel(entry)))]
-  return labels.join(', ')
+export function orderStatusLabel(item: CatalogOrder): string {
+  const labels = [...new Set(item.lines.map((entry) => lineStatusLabel(entry)))]
+  if (labels.length === 1) return labels[0] ?? DELIVERY_LABEL.DELIVERED
+  const words = [...new Set(item.lines.map((entry) => statusWord(entry)))]
+  return words.join(', ')
+}
+
+function statusWord(line: CatalogLine): string {
+  if (line.boxStatus === SHIPMENT_STATUS.LOST) return DELIVERY_LABEL.LOST
+  if (line.boxStatus === SHIPMENT_STATUS.RETURNED) return DELIVERY_LABEL.RETURNED
+  if (line.boxStatus === SHIPMENT_STATUS.IN_TRANSIT) return DELIVERY_LABEL.SHIPPED
+  return DELIVERY_LABEL.DELIVERED
 }
 
 export function orderItemLabel(item: CatalogOrder): string {

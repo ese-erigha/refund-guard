@@ -1,6 +1,6 @@
-import { orderItemLabel } from '../catalog/labels.ts'
+import { orderItemLabel, orderStatusLabel } from '../catalog/labels.ts'
 import { formatMinor, formatPlaced } from '../catalog/money.ts'
-import { ORDERS, orderDeliveredAt, orderTotal, type CatalogOrder } from '../catalog/orders.ts'
+import { ORDERS, orderTotal, type CatalogOrder } from '../catalog/orders.ts'
 import { AppLink } from '../routing/app-link.tsx'
 import { navigate } from '../routing/navigate.ts'
 import { PageGuide } from '../ui/page-guide.tsx'
@@ -18,7 +18,7 @@ export function OrdersScreen() {
               <th className="px-5 py-3 font-medium">Item</th>
               <th className="px-5 py-3 font-medium">Placed</th>
               <th className="px-5 py-3 font-medium">Total</th>
-              <th className="px-5 py-3 font-medium">Delivered</th>
+              <th className="px-5 py-3 font-medium">Status</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
@@ -43,7 +43,7 @@ function OrderRow({ order }: { order: CatalogOrder }) {
       </td>
       <td className="px-5 py-4 text-ink">{formatPlaced(order.placedAt)}</td>
       <td className="px-5 py-4 font-mono text-ink">{formatMinor(orderTotal(order), order.currency)}</td>
-      <td className="px-5 py-4 text-ink">{formatPlaced(orderDeliveredAt(order))}</td>
+      <td className="px-5 py-4 text-ink">{orderStatusLabel(order)}</td>
     </tr>
   )
 }

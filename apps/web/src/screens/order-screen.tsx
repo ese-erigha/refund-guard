@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { CHAOS_MODE, READ_TOOL } from 'refund-guard-domain'
 
-import { orderItemLabel } from '../catalog/labels.ts'
+import { lineStatusLabel, orderItemLabel } from '../catalog/labels.ts'
 import type { FileComplaint } from '../services/api/dispute-types.ts'
-import { formatMinor, formatPlaced } from '../catalog/money.ts'
+import { formatMinor } from '../catalog/money.ts'
 import { lineAmount, orderById } from '../catalog/orders.ts'
 import { navigate } from '../routing/navigate.ts'
 import { sendComplaint, sendComplaintWithFault } from '../services/api/disputes.service.ts'
@@ -61,7 +61,7 @@ export function OrderScreen({ orderId }: { orderId: string }) {
               <th className="px-5 py-3 font-medium">Item</th>
               <th className="px-5 py-3 font-medium">Qty</th>
               <th className="px-5 py-3 font-medium">Price</th>
-              <th className="px-5 py-3 font-medium">Delivered</th>
+              <th className="px-5 py-3 font-medium">Status</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-line">
@@ -70,7 +70,7 @@ export function OrderScreen({ orderId }: { orderId: string }) {
                 <td className="px-5 py-4 text-ink">{line.description}</td>
                 <td className="px-5 py-4 text-ink">{line.quantity}</td>
                 <td className="px-5 py-4 font-mono text-ink">{formatMinor(lineAmount(line), order.currency)}</td>
-                <td className="px-5 py-4 text-ink">{formatPlaced(line.deliveredAt ?? order.placedAt)}</td>
+                <td className="px-5 py-4 text-ink">{lineStatusLabel(line)}</td>
               </tr>
             ))}
           </tbody>

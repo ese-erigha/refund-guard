@@ -16,6 +16,7 @@ describe('screen source', () => {
   it('when the orders screen source is read, then a row opens the order and the internal id is hidden', () => {
     const source = readFileSync(join(root, 'screens/orders-screen.tsx'), 'utf8')
     assert.match(source, /navigate\(href\)/)
+    assert.match(source, /Status/)
     assert.equal(source.includes('SHORTCUTS'), false)
     assert.equal(source.includes('order.orderId}</p>'), false)
   })
