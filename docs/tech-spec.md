@@ -756,11 +756,11 @@ Every route except `POST /api/v1/sandboxes` and `GET /health` needs `Authorizati
 ### 7.3 Dispute routes
 
 - `POST /api/v1/disputes`. Body: `DisputeInput`. The custom dispute form and the evaluation job use it.
-  - `202` for a new run: `{ "disputeId", "status": "PENDING", "version": 1 }`.
+  - `202` for a new run: `{ "disputeId", "status": "PENDING", "version": 1 }`. The object saves the run, sets the alarm, and returns. The alarm runs the loop.
   - `200` for a repeat with the same body: the current summary.
   - `409` with code `DISPUTE_ID_CONFLICT` for a repeat with a different body.
-- `GET /api/v1/disputes?status=&cursor=&limit=`. Reads `dispute_index`. `limit` is at most 100. The cursor is the last `updated_at` and `dispute_id`.
-- `GET /api/v1/disputes/:disputeId`. The summary plus `steps`, read from the object.
+- `GET /api/v1/disputes?status=&cursor=&limit=`. Reads `dispute_index`, then adds `orderId`, `itemLabel`, and `complaint` from the object. `limit` is at most 100. The cursor is the last `updated_at` and `dispute_id`.
+- `GET /api/v1/disputes/:disputeId`. The summary plus `steps` and `customerMessage`, read from the object.
 - `POST /api/v1/disputes/:disputeId/resume`. Body: `{ "decision": "approve" | "reject", "expectedVersion": 7, "reason": "…", "lineIds": ["l_1"] }`. A reject needs a reason. An approve after a handoff needs `lineIds`. Any other approve must omit it, or the call returns `400`.
   - `200` with the new summary.
   - `409` with code `VERSION_CONFLICT` or `NOT_AWAITING_APPROVAL`, with the current summary.

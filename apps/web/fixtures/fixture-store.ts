@@ -164,6 +164,7 @@ function completed(
 ): DisputeDetail {
   return {
     disputeId: stored.id,
+    customerMessage: stored.customerMessage,
     status: RUN_STATUS.COMPLETED,
     version: stored.version + 1,
     outcome,
@@ -191,6 +192,7 @@ function project(stored: Stored, now: number): DisputeDetail {
   const done = count === stored.script.steps.length
   return {
     disputeId: stored.id,
+    customerMessage: stored.customerMessage,
     status: done ? stored.script.finalStatus : count === 0 ? RUN_STATUS.PENDING : RUN_STATUS.RUNNING,
     version: stored.version,
     outcome: done ? stored.script.outcome : null,

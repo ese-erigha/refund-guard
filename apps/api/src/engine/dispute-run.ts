@@ -3,7 +3,7 @@ import { MemoryCommerce } from 'commerce'
 import { MODEL_MODE } from 'refund-guard-domain'
 import { GatewayModelClient, planLive, type GatewayConfig } from './model-client.ts'
 import { messageFromRun, type DisputeMessage } from './project-dispute.ts'
-import { performLaunch, performPost, performRead, performResume, type LaunchInput } from './run-actions.ts'
+import { continueRun, performLaunch, performPost, performRead, performResume, type LaunchInput } from './run-actions.ts'
 import type { ResumeInput } from './run-directory.ts'
 import type { ActionResult } from './run-summary.ts'
 import type { DisputeBody, RunRecord } from './run.ts'
@@ -15,7 +15,10 @@ const OUTBOX_TABLE =
 type SqlCursor = { toArray(): Record<string, unknown>[] }
 
 type DurableState = {
-  storage: { sql: { exec(query: string, ...bindings: unknown[]): SqlCursor } }
+  storage: {
+    sql: { exec(query: string, ...bindings: unknown[]): SqlCursor }
+    setAlarm(scheduledTimeMs: number): Promise<void>
+  }
   blockConcurrencyWhile<T>(callback: () => Promise<T>): Promise<T>
 }
 
@@ -35,7 +38,7 @@ export class DisputeRun extends DurableObject {
     },
   ) {
     super(ctx, env)
-    this.state = ctx
+    this.state = ctx as DurableState
     this.gateway = {
       accountId: env.AI_GATEWAY_ACCOUNT_ID ?? '',
       gatewayId: env.AI_GATEWAY_ID ?? '',
@@ -55,9 +58,23 @@ export class DisputeRun extends DurableObject {
 
   async post(input: { tenantId: string; body: DisputeBody; now: number; modelMode?: string; chaos?: import('./run-actions.ts').ChaosInput; budgetSpent?: boolean }): Promise<ActionResult> {
     await this.ensureTable()
-    const client = this.clientFor(input.modelMode, input.budgetSpent)
-    const plan = client ? (run: RunRecord) => planLive(run, client) : undefined
-    return performPost(this.slot(input.tenantId), input, plan, client)
+    const accepted = await performPost(this.slot(input.tenantId), input)
+    if (accepted.status === 202) await this.state.storage.setAlarm(Date.now())
+    return accepted
+  }
+
+  async alarm(): Promise<void> {
+    await this.ensureTable()
+    const run = await this.loadRun()
+    if (!run) return
+    const client = this.clientFor(run.modelMode, run.budgetSpent)
+    const plan = client ? (record: RunRecord) => planLive(record, client) : undefined
+    try {
+      await continueRun(this.slot(run.tenantId), run.disputeId, plan, client)
+    } catch (error) {
+      console.error(error)
+      await this.state.storage.setAlarm(Date.now() + 2_000)
+    }
   }
 
   async read(): Promise<ActionResult> {

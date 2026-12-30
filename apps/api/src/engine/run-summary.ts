@@ -5,6 +5,10 @@ export type ActionResult = { status: number; body: unknown }
 export function runSummary(run: RunRecord) {
   return {
     disputeId: run.disputeId,
+    orderId: run.input.orderId,
+    itemLabel: itemLabel(run),
+    complaint: run.input.customerMessage,
+    customerMessage: run.input.customerMessage,
     status: run.status,
     version: run.version,
     outcome: run.outcome,
@@ -18,6 +22,11 @@ export function runSummary(run: RunRecord) {
     budgetFallback: run.budgetFallback,
     steps: run.steps,
   }
+}
+
+function itemLabel(run: RunRecord): string | null {
+  if (!run.order) return null
+  return run.order.lines.map((line) => line.description).join(', ')
 }
 
 export function notFound(message: string): ActionResult {

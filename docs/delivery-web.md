@@ -33,7 +33,7 @@ Status colors: working is accent, waiting is warning, refunded is success, denie
 
 One site. The visitor files the complaint and reviews it. Submit does not open a second app.
 
-- **Orders `/`.** The seeded orders, in the shape of an order history. The columns are Item, Placed, Total, and Status. A delivered box shows Delivered, a vertical bar, and the date. A lost box shows Lost. When the boxes differ, each item keeps its own status. A damage report stays on the shipping note. The visitor names that in the complaint. The whole row opens the order. The internal order id is not shown. Start over is in the header.
+- **Orders `/`.** The seeded orders, in the shape of an order history. The columns are Item, Placed, Total, and Status. A delivered box shows Delivered, a vertical bar, and the date. A lost box shows Lost. When the boxes differ, each item keeps its own status. Two items with the same name show First and Second. After a complaint, Status shows Working, Waiting for your decision, Refunded, Denied, Rejected, or Failed. A damage report stays on the shipping note. The visitor names that in the complaint. The whole row opens the order. The internal order id is not shown. Needs review and Start over are in the header.
 - **Compare `/compare`.** Two saved traces of the same complaint. The left trace is a recording in which the model was allowed to refund. The right trace is the governed run. Neither trace calls the model.
 - **Eval `/evals`.** The last saved API scores and the disputes that changed. This page is not part of the short visit.
 - **Order `/orders/:orderId`.** Back to orders sits at the top. The columns are Item, Qty, Price, and Status, with the same status words as the list. Under it, a free-text complaint and Send. No claim-type menu. A closed demo section explains a lookup failure. Leave it off for a normal complaint.
@@ -41,9 +41,9 @@ One site. The visitor files the complaint and reviews it. Submit does not open a
   - The complaint is what the customer wrote.
   - The shipping note is what the delivery company recorded about the box. The table columns are Item, Claim, Amount, and Shipping note.
   - Why is the policy sentence.
-  - What the system did is the trace. The shipping step names the shipping note. Attempt counts, timings, and token counts stay off the lines. The refund key stays on the refund step.
-  - A review shows the complaint, the shipping note, and why, then Approve and Reject. The line says "Approve or reject this complaint." Those buttons stay hidden while the case is working. A finished case shows one result line, such as "Refunded $28.00."
-- **Needs review `/queue`.** Back to orders sits at the top. Complaints that still need a person, oldest first. Each row shows the order. The order id sits under the item name. The other columns are the complaint, the amount, why it waits, and when it was filed. A long complaint is cut to two lines. The full text is on the case. Opening a row returns to that case, already in the review. The visitor does not need this list to decide the case they just sent.
+  - What the system did is the trace. Each finished action is one line. The line names the item, the amount, and the result. A waiting case ends with why it waits and that you approve or reject. Attempt counts, timings, token counts, and the refund key stay off the lines.
+  - A review shows the complaint, the shipping note, and why, then Approve and Reject. The line says "Approve or reject this complaint." Those buttons stay hidden while the case is working. A finished case shows one result line, such as "Refunded $28.00." Why uses a plain sentence, with a link to the policy PDF.
+- **Needs review `/queue`.** Back to orders sits at the top. Complaints that still need a person, oldest first. Each row shows the order name, the complaint, the amount, why it waits, and when it was filed. A long complaint is cut to two lines. The full text is on the case. The whole row opens that case, already in the review. The visitor does not need this list to decide the case they just sent.
 - Each page shows a short guide. Hide removes it for the rest of the browser session.
 - **Policy.** A link on the case opens the PDF on the cited page. In dev, the fixture serves a sample PDF.
 

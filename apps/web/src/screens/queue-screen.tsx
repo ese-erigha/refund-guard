@@ -1,8 +1,10 @@
 import { useEffect, useState } from 'react'
+import { CONSOLE_POLL_MS } from 'refund-guard-domain'
 
-import { filedLabel, reasonLabel } from '../catalog/labels.ts'
+import { orderItemLabel, reasonLabel } from '../catalog/labels.ts'
 import { formatMinor } from '../catalog/money.ts'
-import { AppLink } from '../routing/app-link.tsx'
+import { orderById } from '../catalog/orders.ts'
+import { navigate } from '../routing/navigate.ts'
 import type { WaitingRow } from '../services/api/dispute-types.ts'
 import { listWaitingDisputes } from '../services/api/disputes.service.ts'
 import { BackLink } from '../ui/back-link.tsx'
@@ -25,6 +27,7 @@ export function QueueScreen() {
 
   useEffect(() => {
     let stopped = false
+    let timer = 0
     async function load(): Promise<void> {
       const result = await listWaitingDisputes()
       if (stopped) return
@@ -35,10 +38,12 @@ export function QueueScreen() {
       }
       setRows(result.body.disputes)
       setPhase(QUEUE_PHASE.READY)
+      timer = window.setTimeout(() => void load(), CONSOLE_POLL_MS)
     }
     void load()
     return () => {
       stopped = true
+      window.clearTimeout(timer)
     }
   }, [])
 
@@ -79,18 +84,14 @@ function QueueList({ rows }: { rows: WaitingRow[] }) {
         </thead>
         <tbody className="divide-y divide-line">
           {rows.map((row) => (
-            <tr key={row.disputeId} className="hover:bg-sunken">
-              <td className="px-5 py-4">
-                <AppLink href={`/cases/${row.disputeId}`} className="text-ink">
-                  {row.itemLabel ?? row.disputeId}
-                </AppLink>
-              </td>
+            <tr key={row.disputeId} className="cursor-pointer hover:bg-sunken" onClick={() => navigate(`/cases/${row.disputeId}`)}>
+              <td className="px-5 py-4 text-ink">{orderName(row)}</td>
               <td className="max-w-xs px-5 py-4 text-ink" title={row.complaint ?? undefined}>
                 <span className="line-clamp-2">{complaintPreview(row.complaint)}</span>
               </td>
               <td className="px-5 py-4 font-mono text-ink">{amountLabel(row)}</td>
               <td className="px-5 py-4 text-ink">{row.policyReasons.map((reason) => reasonLabel(reason)).join(', ')}</td>
-              <td className="px-5 py-4 text-mute">{filedLabel(row.createdAt, now)}</td>
+              <td className="px-5 py-4 text-mute">{filedLabelSafe(row.createdAt, now)}</td>
             </tr>
           ))}
         </tbody>
@@ -101,14 +102,28 @@ function QueueList({ rows }: { rows: WaitingRow[] }) {
 
 const COMPLAINT_PREVIEW = 90
 
-function complaintPreview(text: string | null): string {
-  if (text === null) return ''
+function orderName(row: WaitingRow): string {
+  const order = row.orderId ? orderById(row.orderId) : null
+  if (order) return orderItemLabel(order)
+  if (row.itemLabel) return row.itemLabel
+  return 'Complaint'
+}
+
+function complaintPreview(text: string | null | undefined): string {
+  if (!text) return ''
   const compact = text.replace(/\s+/g, ' ').trim()
   if (compact.length <= COMPLAINT_PREVIEW) return compact
   return `${compact.slice(0, COMPLAINT_PREVIEW - 1)}…`
 }
 
 function amountLabel(row: WaitingRow): string {
-  if (row.amountMinor === null || row.currency === null) return ''
+  if (row.amountMinor === null || row.currency === null) return 'Not chosen yet'
   return formatMinor(row.amountMinor, row.currency)
+}
+
+function filedLabelSafe(createdAt: number, now: number): string {
+  const minutes = Math.max(0, Math.floor((now - createdAt) / 60_000))
+  if (minutes < 1) return 'Just now'
+  if (minutes === 1) return '1 minute ago'
+  return `${minutes} minutes ago`
 }

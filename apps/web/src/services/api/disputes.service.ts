@@ -43,6 +43,11 @@ export async function listWaitingDisputes(): Promise<ApiResult<DisputeList>> {
   return requestWithSandbox<DisputeList>(request)
 }
 
+export async function listDisputes(): Promise<ApiResult<DisputeList>> {
+  const request = { path: '/api/v1/disputes' }
+  return requestWithSandbox<DisputeList>(request)
+}
+
 export async function resumeDispute(disputeId: string, body: ResumeBody): Promise<ApiResult<DisputeDetail>> {
   const request = { path: `/api/v1/disputes/${disputeId}/resume`, method: 'POST', body }
   return requestWithSandbox<DisputeDetail>(request)

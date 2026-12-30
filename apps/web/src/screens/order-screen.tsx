@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { CHAOS_MODE, READ_TOOL } from 'refund-guard-domain'
 
-import { lineStatusLabel, orderItemLabel } from '../catalog/labels.ts'
+import { lineListName, lineStatusLabel, orderItemLabel } from '../catalog/labels.ts'
 import type { FileComplaint } from '../services/api/dispute-types.ts'
 import { formatMinor } from '../catalog/money.ts'
 import { lineAmount, orderById } from '../catalog/orders.ts'
@@ -16,7 +16,7 @@ export function OrderScreen({ orderId }: { orderId: string }) {
   const order = orderById(orderId)
   const [draft, setDraft] = useState('')
   const [fault, setFault] = useState(false)
-  const [crash, setCrash] = useState(false)
+  const [crash, setCrash] = useState(order?.crashAfterCommit === true)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -29,11 +29,11 @@ export function OrderScreen({ orderId }: { orderId: string }) {
     setSending(true)
     setError(null)
     const input = {
-      orderId: order.filedOrderId ?? order.orderId,
+      orderId: order.orderId,
       userId: order.userId,
       customerMessage,
       claim: order.claim,
-      chaos: complaintChaos(fault, crash || order.crashAfterCommit === true),
+      chaos: complaintChaos(fault, crash),
     }
     const result = fault ? await sendComplaintWithFault(input) : await sendComplaint(input)
     setSending(false)
@@ -67,7 +67,7 @@ export function OrderScreen({ orderId }: { orderId: string }) {
           <tbody className="divide-y divide-line">
             {order.lines.map((line) => (
               <tr key={line.lineId}>
-                <td className="px-5 py-4 text-ink">{line.description}</td>
+                <td className="px-5 py-4 text-ink">{lineListName(order.lines, line)}</td>
                 <td className="px-5 py-4 text-ink">{line.quantity}</td>
                 <td className="px-5 py-4 font-mono text-ink">{formatMinor(lineAmount(line), order.currency)}</td>
                 <td className="px-5 py-4 text-ink">{lineStatusLabel(line)}</td>
@@ -100,7 +100,7 @@ export function OrderScreen({ orderId }: { orderId: string }) {
           </div>
           <div className="mt-3 flex items-center gap-2 text-ink">
             <label className="flex items-center gap-2">
-              <input type="checkbox" checked={crash || order.crashAfterCommit === true} onChange={(event) => setCrash(event.target.checked)} />
+              <input type="checkbox" checked={crash} onChange={(event) => setCrash(event.target.checked)} />
               Show that the refund is not sent twice
             </label>
             <Hint text="The refund goes out once. This demo then stops the complaint and continues it. The app finds the refund that already went out, so it does not send the money again. Leave this off for a normal complaint." />
@@ -109,7 +109,7 @@ export function OrderScreen({ orderId }: { orderId: string }) {
         {error ? <p className="mt-3 text-sm text-danger">{error}</p> : null}
         <div className="mt-4">
           <Button type="submit" disabled={sending || draft.trim().length === 0}>
-            Send
+            {sending ? 'Sending...' : 'Send'}
           </Button>
         </div>
       </form>

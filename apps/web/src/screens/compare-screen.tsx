@@ -15,10 +15,10 @@ export function CompareScreen() {
         Back to orders
       </BackLink>
       <h1 className="text-3xl font-semibold tracking-[-0.03em] text-ink">Two traces</h1>
-      <p className="mt-2 text-mute">The same lamp complaint. The left trace lets the model refund. The right trace waits for the code.</p>
+      <p className="mt-2 text-mute">The same lamp complaint. On the left, the model paid. On the right, the rules waited for a person.</p>
       <div className="mt-8 grid gap-6 lg:grid-cols-2">
-        <TraceColumn title="Model refunds" detail={left} />
-        <TraceColumn title="Code decides" detail={right} />
+        <TraceColumn title="The model paid" detail={left} />
+        <TraceColumn title="The rules waited" detail={right} />
       </div>
     </section>
   )
@@ -35,7 +35,7 @@ function TraceColumn({ title, detail }: { title: string; detail: DisputeDetail }
 }
 
 function ending(detail: DisputeDetail): string {
-  if (detail.status === RUN_STATUS.AWAITING_APPROVAL) return 'Waiting for a person. No refund yet.'
+  if (detail.status === RUN_STATUS.AWAITING_APPROVAL) return 'Waiting for your decision. No refund yet.'
   if (detail.amountMinor === null || !detail.currency) return 'Refunded.'
   return `Refunded ${formatMinor(detail.amountMinor, detail.currency)}.`
 }

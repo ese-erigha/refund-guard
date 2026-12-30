@@ -14,7 +14,7 @@ import {
   STEP_KIND,
 } from 'refund-guard-domain'
 import { planLive, type ModelClient, type ModelReply } from './model-client.ts'
-import { performLaunch, performPost } from './run-actions.ts'
+import { continueRun, performLaunch, performPost } from './run-actions.ts'
 import { createRun, drive, planScripted, resume, type Plan, type RunRecord } from './run.ts'
 
 function world() {
@@ -210,14 +210,15 @@ describe('scripted runs', () => {
     const commerce = world()
     const saved: { run: RunRecord | null } = { run: null }
     const claim = { remedy: REMEDY.REFUND, items: [{ lineId: 'mug', claimType: CLAIM_TYPE.LOST }] }
-    const result = await performPost(
-      {
-        commerce,
-        load: async () => null,
-        save: async (run) => {
-          saved.run = run
-        },
+    const slot = {
+      commerce,
+      load: async () => saved.run,
+      save: async (run: RunRecord) => {
+        saved.run = run
       },
+    }
+    const result = await performPost(
+      slot,
       {
         tenantId: 'tenant-1',
         now: STALE_REFERENCE_NOW,
@@ -232,7 +233,36 @@ describe('scripted runs', () => {
       },
     )
     assert.equal(result.status, 202)
+    assert.equal(saved.run?.status, RUN_STATUS.PENDING)
+    await continueRun(slot, 'd-crash-post')
     assert.equal(saved.run?.outcome, OUTCOME.REFUNDED)
+  })
+
+  it('when a complaint is posted, then the saved run is still pending', async () => {
+    const commerce = world()
+    const saved: { run: RunRecord | null } = { run: null }
+    const result = await performPost(
+      {
+        commerce,
+        load: async () => saved.run,
+        save: async (run) => {
+          saved.run = run
+        },
+      },
+      {
+        tenantId: 'tenant-1',
+        now: STALE_REFERENCE_NOW,
+        body: {
+          disputeId: 'd-pending',
+          orderId: 'order-lost-mug',
+          userId: 'user-low',
+          customerMessage: 'The mug never came.',
+        },
+      },
+    )
+    assert.equal(result.status, 202)
+    assert.equal(saved.run?.status, RUN_STATUS.PENDING)
+    assert.equal(saved.run?.steps.length, 0)
   })
 
   it('when a paused lamp is approved, then one refund is stored', async () => {

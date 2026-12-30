@@ -108,6 +108,7 @@ export type RunRecord = {
   shipments: Record<string, ShipmentView>
   violationRepeat: string | null
   crashAfterCommit: boolean
+  chaos: { tool?: string; mode?: string; count?: number } | null
   hold: boolean
   now: number
   budgetSpent: boolean
@@ -136,6 +137,7 @@ export function createRun(input: {
   modelMode: ModelMode
   budgetSpent: boolean
   crashAfterCommit: boolean
+  chaos?: { tool?: string; mode?: string; count?: number } | null
 }): RunRecord {
   const mode = input.budgetSpent && input.modelMode === MODEL_MODE.LIVE ? MODEL_MODE.SCRIPTED : input.modelMode
   return {
@@ -166,6 +168,7 @@ export function createRun(input: {
     shipments: {},
     violationRepeat: null,
     crashAfterCommit: input.crashAfterCommit,
+    chaos: input.chaos ?? null,
     hold: false,
     now: input.now,
     budgetSpent: input.budgetSpent,
@@ -179,17 +182,21 @@ export async function drive(
   commerce: MemoryCommerce,
   plan: (run: RunRecord) => Plan | Promise<Plan> = (record) => planScripted(record),
   client?: BriefClient,
+  onProgress?: (run: RunRecord) => Promise<void>,
 ): Promise<RunRecord> {
   run.hold = false
   if (run.status === RUN_STATUS.PENDING) move(run, RUN_STATUS.RUNNING)
+  if (onProgress) await onProgress(run)
   while (run.status === RUN_STATUS.RUNNING && !run.hold) {
     const open = openStep(run)
     if (open) {
       await finishTool(run, commerce, open)
+      if (onProgress) await onProgress(run)
       continue
     }
     if (run.stepCount >= MAX_STEPS) {
       fail(run, FAILURE_REASON.MAX_STEPS_EXCEEDED)
+      if (onProgress) await onProgress(run)
       continue
     }
     const output = await plan(run)
@@ -197,18 +204,22 @@ export async function drive(
     noteModel(run, checked)
     if (checked.type === 'invalid') {
       rejectInvalid(run)
+      if (onProgress) await onProgress(run)
       continue
     }
     const guard = guardOutput(run, checked)
     if (guard) {
       noteViolation(run, guard)
+      if (onProgress) await onProgress(run)
       continue
     }
     if (checked.type === 'call_tool') startTool(run, checked)
     else if (checked.type === 'request_human') handoff(run, checked)
     else await decide(run, commerce, checked)
+    if (onProgress) await onProgress(run)
   }
   if (run.status === RUN_STATUS.AWAITING_APPROVAL && run.briefText === null) await writeReviewerBrief(run, client)
+  if (onProgress) await onProgress(run)
   return run
 }
 
@@ -477,6 +488,13 @@ async function finishRefund(run: RunRecord, commerce: MemoryCommerce, open: Step
   if (run.crashAfterCommit) {
     run.crashAfterCommit = false
     run.hold = true
+    addStep(run, {
+      kind: STEP_KIND.ERROR,
+      name: 'crash',
+      status: STEP_STATUS.FAILED,
+      errorMessage: 'The worker stopped after the refund.',
+      actor: 'system',
+    })
     return
   }
   closeStep(run, open, STEP_STATUS.SUCCEEDED, { ...result.data, replayed: result.replayed }, null, null)

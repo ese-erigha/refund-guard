@@ -1,5 +1,6 @@
 import { MemoryCommerce } from 'commerce'
 import {
+  continueRun,
   performLaunch,
   performPost,
   performRead,
@@ -37,8 +38,10 @@ export class MemoryRunDirectory implements RunDirectory {
     return performLaunch(this.slot(input.tenantId), input)
   }
 
-  post(input: { tenantId: string; body: DisputeBody; now: number; modelMode?: string; chaos?: import('./run-actions.ts').ChaosInput; budgetSpent?: boolean }): Promise<ActionResult> {
-    return performPost(this.slot(input.tenantId), input)
+  async post(input: { tenantId: string; body: DisputeBody; now: number; modelMode?: string; chaos?: import('./run-actions.ts').ChaosInput; budgetSpent?: boolean }): Promise<ActionResult> {
+    const accepted = await performPost(this.slot(input.tenantId), input)
+    if (accepted.status === 202 && input.body.disputeId) await continueRun(this.slot(input.tenantId), input.body.disputeId)
+    return accepted
   }
 
   read(tenantId: string, disputeId: string): Promise<ActionResult> {

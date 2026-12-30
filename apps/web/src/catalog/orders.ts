@@ -37,7 +37,6 @@ export type CatalogOrder = {
   accountCreatedAt: number
   returnsLast30Days: number
   claim?: OrderClaim
-  filedOrderId?: string
   crashAfterCommit?: boolean
 }
 
@@ -81,7 +80,6 @@ function order(input: {
   riskTier: RiskTier
   returnsLast30Days: number
   claim?: OrderClaim
-  filedOrderId?: string
   crashAfterCommit?: boolean
 }): CatalogOrder {
   return {
@@ -94,7 +92,6 @@ function order(input: {
     accountCreatedAt: PLACED_AT,
     returnsLast30Days: input.returnsLast30Days,
     claim: input.claim,
-    filedOrderId: input.filedOrderId,
     crashAfterCommit: input.crashAfterCommit,
   }
 }
@@ -238,9 +235,8 @@ export const ORDERS: CatalogOrder[] = [
         hasCarrierException: true,
       }),
     ],
-    filedOrderId: ORDER_ID.MUG,
     crashAfterCommit: true,
-    claim: { remedy: REMEDY.REFUND, items: [{ lineId: 'mug', claimType: CLAIM_TYPE.LOST }] },
+    claim: { remedy: REMEDY.REFUND, items: [{ lineId: 'bowl', claimType: CLAIM_TYPE.LOST }] },
   }),
   order({
     orderId: ORDER_ID.BUDGET,

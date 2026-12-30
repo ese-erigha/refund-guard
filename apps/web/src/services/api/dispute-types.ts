@@ -40,6 +40,7 @@ export type DisputeBrief = {
 
 export type DisputeSummary = {
   disputeId: string
+  customerMessage?: string | null
   status: RunStatus
   version: number
   outcome: Outcome | null
@@ -60,6 +61,7 @@ export type DisputeSummary = {
 
 export type DisputeStep = {
   seq: number
+  refSeq?: number | null
   kind: StepKind
   name: string | null
   status: StepStatus

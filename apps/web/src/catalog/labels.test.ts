@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
-import { lineStatusLabel, orderStatusLabel } from './labels.ts'
+import { lineListName, orderItemLabel, lineStatusLabel, orderStatusLabel } from './labels.ts'
 import { ORDER_ID, orderById } from './orders.ts'
 
 describe('order status', () => {
@@ -27,6 +27,13 @@ describe('order status', () => {
     const order = orderById(ORDER_ID.MUG)
     const line = order?.lines[0]
     assert.equal(line === undefined ? '' : lineStatusLabel(line), 'Lost')
+  })
+
+  it('when two cups share a name, then the order label names first and second', () => {
+    const order = orderById(ORDER_ID.CUPS)
+    assert.equal(order === null ? '' : orderItemLabel(order), 'First White cup, Second White cup')
+    const line = order?.lines[0]
+    assert.equal(order === null || line === undefined ? '' : lineListName(order.lines, line), 'First White cup')
   })
 
   it('when a delivered line is opened, then the status separates Delivered and the date', () => {

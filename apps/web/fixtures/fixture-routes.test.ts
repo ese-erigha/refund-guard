@@ -8,7 +8,6 @@ import {
   OPERATOR_DECISION,
   OUTCOME,
   POLICY_REASON,
-  POLICY_SENTENCE,
   READ_TOOL,
   RUN_STATUS,
   STEP_STATUS,
@@ -61,7 +60,7 @@ describe('fixture routes', () => {
     assert.equal(detail.steps[2]?.name, READ_TOOL.GET_USER_RISK_PROFILE)
     assert.equal(detail.steps[5]?.name, ACTION_TYPE.REFUND)
     const links = policyLinks(detail.policyReasons, [CLAIM_TYPE.LOST])
-    assert.equal(links[0]?.text, POLICY_SENTENCE.EVIDENCE_LOST)
+    assert.equal(links[0]?.text, 'A lost claim needs a lost box or a carrier exception.')
     assert.equal(detail.policyReasons[0], POLICY_REASON.EVIDENCE_AND_LOW_RISK)
   })
 

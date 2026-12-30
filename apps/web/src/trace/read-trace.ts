@@ -2,12 +2,15 @@ import {
   ACTION_TYPE,
   OrderResult,
   READ_TOOL,
+  SHIPMENT_STATUS,
   STEP_KIND,
   STEP_STATUS,
+  ShipmentResult,
   type ClaimType,
   type ShipmentStatus,
 } from 'refund-guard-domain'
 
+import { lineListName } from '../catalog/labels.ts'
 import type { DisputeStep } from '../services/api/dispute-types.ts'
 import { readPolicyItems } from './policy-step.ts'
 
@@ -26,10 +29,10 @@ export type MatchedItem = {
   damageReported: boolean
 }
 
-export function readCaseHeading(steps: DisputeStep[], disputeId: string): { title: string; complaint: string | null } {
+export function readCaseHeading(steps: DisputeStep[], customerMessage?: string | null): { title: string; complaint: string | null } {
   const lines = readOrderLines(steps)
-  const title = lines.length > 0 ? lines.map((line) => line.description).join(', ') : disputeId
-  const complaint = readComplaint(steps)
+  const title = lines.length > 0 ? lines.map((line) => lineListName(lines, line)).join(', ') : 'Complaint'
+  const complaint = customerMessage && customerMessage.length > 0 ? customerMessage : readComplaint(steps)
   return { title, complaint }
 }
 
@@ -60,6 +63,41 @@ export function readOrderLines(steps: DisputeStep[]): OrderLineView[] {
     }
     return view
   })
+}
+
+export function readLineRecords(steps: DisputeStep[]): { lineId: string; description: string; amountMinor: number; status: ShipmentStatus; deliveredAt: number | null; damageReported: boolean }[] {
+  const lines = readOrderLines(steps)
+  return lines.map((line) => {
+    const shipment = shipmentFor(steps, line.lineId)
+    return {
+      lineId: line.lineId,
+      description: line.description,
+      amountMinor: line.amountMinor,
+      status: shipment?.status ?? SHIPMENT_STATUS.DELIVERED,
+      deliveredAt: shipment?.deliveredAt ?? null,
+      damageReported: shipment?.damageReported ?? false,
+    }
+  })
+}
+
+function shipmentFor(steps: DisputeStep[], lineId: string): { status: ShipmentStatus; deliveredAt: number | null; damageReported: boolean } | null {
+  const order = steps.find(
+    (entry) => entry.kind === STEP_KIND.TOOL && entry.name === READ_TOOL.GET_ORDER && entry.status === STEP_STATUS.SUCCEEDED,
+  )
+  if (!order) return null
+  const parsed = OrderResult.safeParse(order.output)
+  if (!parsed.success) return null
+  const line = parsed.data.lines.find((entry) => entry.lineId === lineId)
+  if (!line) return null
+  const box = steps.find((entry) => {
+    if (entry.kind !== STEP_KIND.TOOL || entry.name !== READ_TOOL.GET_SHIPMENT_TRACKING || entry.status !== STEP_STATUS.SUCCEEDED) return false
+    const shipment = ShipmentResult.safeParse(entry.output)
+    return shipment.success && shipment.data.trackingId === line.trackingId
+  })
+  if (!box) return null
+  const shipment = ShipmentResult.safeParse(box.output)
+  if (!shipment.success) return null
+  return { status: shipment.data.status, deliveredAt: shipment.data.deliveredAt, damageReported: shipment.data.damageReported }
 }
 
 export function readMatchedItems(steps: DisputeStep[]): MatchedItem[] {

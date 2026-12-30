@@ -10,7 +10,7 @@ describe('screen source', () => {
     const source = readFileSync(join(root, 'shell/app-header.tsx'), 'utf8')
     assert.match(source, /RefundGuard/)
     assert.equal(source.includes('Cloudflare app'), false)
-    assert.equal(source.includes('Needs review'), false)
+    assert.equal(source.includes('Needs review'), true)
   })
 
   it('when the orders screen source is read, then a row opens the order and the internal id is hidden', () => {

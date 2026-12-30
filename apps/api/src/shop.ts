@@ -154,15 +154,24 @@ export class Shop {
     if (!this.index) return { status: 200, body: { disputes: [], nextCursor: null } }
     const capped = Math.min(Math.max(limit, 1), LIST_LIMIT.MAX)
     const rows = await listDisputes(this.index, sandbox.tenant.id, status, parseCursor(cursor), capped)
+    const disputes = await Promise.all(rows.map((row) => this.withCaseFacts(sandbox.tenant.id, row)))
     const last = rows.at(-1)
     const nextCursor = last ? `${last.updatedAt}|${last.disputeId}` : null
-    return { status: 200, body: { disputes: rows, nextCursor } }
+    return { status: 200, body: { disputes, nextCursor } }
+  }
+
+  private async withCaseFacts(tenantId: string, row: { disputeId: string }): Promise<unknown> {
+    const read = await this.runs.read(tenantId, row.disputeId)
+    if (read.status !== 200 || typeof read.body !== 'object' || read.body === null) return row
+    return { ...row, ...read.body, steps: undefined }
   }
 
   async getDispute(token: string, disputeId: string, now: number) {
     const sandbox = await this.readTenant(token, now)
     if (!sandbox.ok) return sandbox
-    return this.runs.read(sandbox.tenant.id, disputeId)
+    const result = await this.runs.read(sandbox.tenant.id, disputeId)
+    await this.runs.flush(sandbox.tenant.id, disputeId)
+    return result
   }
 
   async resumeDispute(token: string, disputeId: string, decision: string, expectedVersion: number, reason: string | undefined, lineIds: string[] | undefined, now: number) {

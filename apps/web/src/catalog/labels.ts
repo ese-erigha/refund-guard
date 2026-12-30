@@ -25,6 +25,38 @@ export function carrierRecordLabel(line: { boxStatus: ShipmentStatus; damageRepo
   return `${delivery}, damage note`
 }
 
+export function shippingNoteLabel(line: { boxStatus: ShipmentStatus; deliveredAt: number | null; damageReported: boolean }): string {
+  const delivery = lineStatusLabel({ boxStatus: line.boxStatus, deliveredAt: line.deliveredAt })
+  if (!line.damageReported) return delivery
+  return `${delivery}, damage note`
+}
+
+export function lineListName(lines: { lineId: string; description: string }[], line: { lineId: string; description: string }): string {
+  const same = lines.filter((entry) => entry.description === line.description)
+  if (same.length < 2) return line.description
+  const index = same.findIndex((entry) => entry.lineId === line.lineId)
+  return `${ordinalName(index)} ${line.description}`
+}
+
+export function lineSentenceName(lines: { lineId: string; description: string }[], line: { lineId: string; description: string }): string {
+  const same = lines.filter((entry) => entry.description === line.description)
+  if (same.length < 2) return line.description
+  const index = same.findIndex((entry) => entry.lineId === line.lineId)
+  return `the ${ordinalWord(index)} ${line.description}`
+}
+
+function ordinalName(index: number): string {
+  if (index === 0) return 'First'
+  if (index === 1) return 'Second'
+  return 'Third'
+}
+
+function ordinalWord(index: number): string {
+  if (index === 0) return 'first'
+  if (index === 1) return 'second'
+  return 'third'
+}
+
 function carrierStatusLabel(status: ShipmentStatus): string {
   if (status === SHIPMENT_STATUS.LOST) return 'Lost'
   if (status === SHIPMENT_STATUS.DELIVERED) return 'Delivered'
@@ -44,11 +76,11 @@ export function orderStatusLabel(item: CatalogOrder): string {
   const labels = item.lines.map((entry) => lineStatusLabel(entry))
   const unique = [...new Set(labels)]
   if (unique.length === 1) return unique[0] ?? DELIVERY_LABEL.DELIVERED
-  return item.lines.map((entry) => `${entry.description}: ${lineStatusLabel(entry)}`).join('\n')
+  return item.lines.map((entry) => `${lineListName(item.lines, entry)}: ${lineStatusLabel(entry)}`).join('\n')
 }
 
 export function orderItemLabel(item: CatalogOrder): string {
-  return item.lines.map((entry) => entry.description).join(', ')
+  return item.lines.map((entry) => lineListName(item.lines, entry)).join(', ')
 }
 
 export function claimLabel(claimType: ClaimType): string {
@@ -64,17 +96,17 @@ export function riskLabel(tier: RiskTier): string {
 }
 
 export function reasonLabel(reason: PolicyReason): string {
-  if (reason === POLICY_REASON.AMOUNT_OVER_LIMIT) return 'Over the limit'
-  if (reason === POLICY_REASON.HIGH_RISK_STALE_CLAIM) return 'Stale high risk'
-  if (reason === POLICY_REASON.HIGH_RISK) return 'High risk'
-  if (reason === POLICY_REASON.MEDIUM_RISK) return 'Medium risk'
-  if (reason === POLICY_REASON.NO_EVIDENCE) return 'No evidence'
-  if (reason === POLICY_REASON.EVIDENCE_AND_LOW_RISK) return 'Evidence and low risk'
-  if (reason === POLICY_REASON.AGENT_REQUESTED_HUMAN) return 'Asked for a person'
-  if (reason === POLICY_REASON.ORDER_USER_MISMATCH) return 'Wrong customer'
-  if (reason === POLICY_REASON.NOTHING_REFUNDABLE) return 'Nothing left to refund'
-  if (reason === POLICY_REASON.UNSUPPORTED_CURRENCY) return 'Unsupported currency'
-  return 'Policy not confirmed'
+  if (reason === POLICY_REASON.AMOUNT_OVER_LIMIT) return 'The amount is over $100.00'
+  if (reason === POLICY_REASON.HIGH_RISK_STALE_CLAIM) return 'The claim is late and the customer is high risk'
+  if (reason === POLICY_REASON.HIGH_RISK) return 'The customer is high risk'
+  if (reason === POLICY_REASON.MEDIUM_RISK) return 'The customer is medium risk'
+  if (reason === POLICY_REASON.NO_EVIDENCE) return 'The shipping note does not match the complaint'
+  if (reason === POLICY_REASON.EVIDENCE_AND_LOW_RISK) return 'The shipping note matches and the customer is low risk'
+  if (reason === POLICY_REASON.AGENT_REQUESTED_HUMAN) return 'The items need a person to choose'
+  if (reason === POLICY_REASON.ORDER_USER_MISMATCH) return 'The order does not belong to this customer'
+  if (reason === POLICY_REASON.NOTHING_REFUNDABLE) return 'Nothing is left to refund'
+  if (reason === POLICY_REASON.UNSUPPORTED_CURRENCY) return 'The order is not in US dollars'
+  return 'The policy could not be confirmed'
 }
 
 export function filedLabel(createdAt: number, now: number): string {

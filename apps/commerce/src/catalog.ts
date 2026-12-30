@@ -167,6 +167,34 @@ export function buildScenarios(): Scenario[] {
       claim: { handoffReason: 'Two cups fit the description.' },
     },
     {
+      id: 'crash',
+      title: 'Stone bowl',
+      orderId: 'order-crash',
+      userId: 'user-low',
+      currency: 'USD',
+      placedAt: PLACED,
+      lines: [line('bowl', 'Stone bowl', 4_200, 'box-bowl')],
+      shipments: [box('box-bowl', SHIPMENT_STATUS.LOST, null, false, SHIPMENT_EVENT.EXCEPTION)],
+      riskTier: RISK_TIER.LOW,
+      accountCreatedAt: PLACED,
+      returnsLast30Days: 0,
+      claim: { remedy: REMEDY.REFUND, items: [{ lineId: 'bowl', claimType: CLAIM_TYPE.LOST }] },
+    },
+    {
+      id: 'budget',
+      title: 'Side plate',
+      orderId: 'order-budget',
+      userId: 'user-low',
+      currency: 'USD',
+      placedAt: PLACED,
+      lines: [line('plate', 'Side plate', 2_400, 'box-plate')],
+      shipments: [box('box-plate', SHIPMENT_STATUS.DELIVERED, DELIVERED, true, SHIPMENT_EVENT.DAMAGE)],
+      riskTier: RISK_TIER.LOW,
+      accountCreatedAt: PLACED,
+      returnsLast30Days: 0,
+      claim: { remedy: REMEDY.REFUND, items: [{ lineId: 'plate', claimType: CLAIM_TYPE.DAMAGED }] },
+    },
+    {
       id: 'malformed',
       title: 'Malformed currency',
       orderId: 'order-malformed',
@@ -181,7 +209,7 @@ export function buildScenarios(): Scenario[] {
       claim: { remedy: REMEDY.REFUND, items: [{ lineId: 'hat', claimType: CLAIM_TYPE.LOST }] },
     },
   ]
-  const fillers = Array.from({ length: 12 }, (_, index) => {
+  const fillers = Array.from({ length: 10 }, (_, index) => {
     const n = index + 1
     const trackingId = `box-filler-${n}`
     return {

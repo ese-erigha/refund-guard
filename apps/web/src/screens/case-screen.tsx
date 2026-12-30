@@ -5,10 +5,9 @@ import { DecisionPanel } from '../approval/decision-panel.tsx'
 import { formatMinor } from '../catalog/money.ts'
 import { BudgetBanner } from '../demo/budget-banner.tsx'
 import type { DisputeDetail } from '../services/api/dispute-types.ts'
-import { BriefNote } from '../trace/brief-note.tsx'
-import { MatchedList } from '../trace/matched-list.tsx'
+import { lineListName, shippingNoteLabel } from '../catalog/labels.ts'
 import { PolicyLinks } from '../trace/policy-links.tsx'
-import { readCaseHeading, readMatchedItems } from '../trace/read-trace.ts'
+import { readCaseHeading, readLineRecords, readMatchedItems } from '../trace/read-trace.ts'
 import { StepList } from '../trace/step-list.tsx'
 import { BackLink } from '../ui/back-link.tsx'
 import { EmptyState } from '../ui/empty-state.tsx'
@@ -47,23 +46,39 @@ export function CaseBody({
   const review = showsDecision(detail.status) && !readOnly
   const working = detail.status === RUN_STATUS.PENDING || detail.status === RUN_STATUS.RUNNING
   const claimTypes = readMatchedItems(detail.steps).map((item) => item.claimType)
-  const heading = readCaseHeading(detail.steps, detail.disputeId)
+  const heading = readCaseHeading(detail.steps, detail.customerMessage)
   return (
     <article>
       <PageGuide page="case-note" text={CASE_GUIDE} />
       {detail.budgetFallback ? <BudgetBanner /> : null}
       <CaseTitle title={heading.title} detail={detail} showBadge={!review} />
+      {working ? <WorkingNote /> : null}
       {resultLine(detail)}
       <ComplaintText text={heading.complaint} />
-      <MatchedList detail={detail} />
-      <PolicyLinks reasons={detail.policyReasons} claimTypes={claimTypes} />
-      {readOnly && showsDecision(detail.status) ? <p className="mt-6 text-ink">Waiting for a person.</p> : null}
+      {working ? <StepSection steps={detail.steps} loading={working} /> : null}
       {review ? <ReviewBlock detail={detail} onDecided={onDecided} /> : null}
-      <section className="mt-8">
-        <h2 className="text-sm font-medium text-mute">What the system did</h2>
-        <StepList steps={detail.steps} loading={working} />
-      </section>
+      {readOnly && showsDecision(detail.status) ? <p className="mt-6 text-ink">Waiting for your decision.</p> : null}
+      {review || working ? null : <PolicyLinks reasons={detail.policyReasons} claimTypes={claimTypes} />}
+      {working ? null : <StepSection steps={detail.steps} loading={false} />}
     </article>
+  )
+}
+
+function WorkingNote() {
+  return (
+    <p className="mt-6 flex items-center gap-3 text-ink">
+      <span className="spinner" aria-hidden="true" />
+      Working on this complaint.
+    </p>
+  )
+}
+
+function StepSection({ steps, loading }: { steps: DisputeDetail['steps']; loading: boolean }) {
+  return (
+    <section className="mt-8">
+      <h2 className="text-sm font-medium text-mute">What the system did</h2>
+      <StepList steps={steps} loading={loading} />
+    </section>
   )
 }
 
@@ -91,9 +106,23 @@ function ReviewBlock({ detail, onDecided }: { detail: DisputeDetail; onDecided: 
     <section className="mt-8 rounded-2xl bg-warning-tint px-5 py-5">
       <h2 className="text-lg text-ink">Review</h2>
       <p className="mt-1 text-sm text-ink">{REVIEWER_LINE}</p>
-      {detail.brief ? <BriefNote brief={detail.brief} /> : null}
+      <ReviewSummary detail={detail} />
       <DecisionPanel key={detail.disputeId} detail={detail} onDecided={onDecided} />
     </section>
+  )
+}
+
+function ReviewSummary({ detail }: { detail: DisputeDetail }) {
+  const records = readLineRecords(detail.steps)
+  return (
+    <div className="mt-4 text-sm text-ink">
+      {records.map((line) => (
+        <p key={line.lineId} className="mt-1">
+          {lineListName(records, line)}: {shippingNoteLabel({ boxStatus: line.status, deliveredAt: line.deliveredAt, damageReported: line.damageReported })}
+        </p>
+      ))}
+      {detail.handoff ? <p className="mt-3">{handoffLine(records)}</p> : null}
+    </div>
   )
 }
 
@@ -109,7 +138,13 @@ function endingText(detail: DisputeDetail): string {
     if (amount === null || !currency) return 'Refunded.'
     return `Refunded ${formatMinor(amount, currency)}.`
   }
-  if (detail.outcome === OUTCOME.DENIED) return 'Denied.'
-  if (detail.outcome === OUTCOME.REJECTED_BY_OPERATOR) return 'Rejected.'
-  return 'Failed.'
+  if (detail.outcome === OUTCOME.DENIED) return 'Denied. No refund was sent.'
+  if (detail.outcome === OUTCOME.REJECTED_BY_OPERATOR) return 'Rejected. No refund was sent.'
+  return 'The case stopped. No refund was sent.'
+}
+
+function handoffLine(records: { description: string }[]): string {
+  const shared = records.some((line) => records.filter((entry) => entry.description === line.description).length > 1)
+  if (shared && records.length > 1) return 'Two items match. Pick the item to refund, or reject.'
+  return 'The complaint and the shipping notes need a check. Pick the items, or reject.'
 }

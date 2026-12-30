@@ -72,8 +72,6 @@ export type LaunchInput = {
 export async function performPost(
   slot: RunSlot,
   input: { tenantId: string; body: DisputeBody; now: number; modelMode?: string; chaos?: ChaosInput; budgetSpent?: boolean },
-  plan?: (run: RunRecord) => Plan | Promise<Plan>,
-  client?: BriefClient,
 ): Promise<ActionResult> {
   ensureSeed(slot.commerce, input.tenantId)
   if (!input.body.disputeId) {
@@ -93,11 +91,27 @@ export async function performPost(
     modelMode: input.modelMode === MODEL_MODE.LIVE ? MODEL_MODE.LIVE : MODEL_MODE.SCRIPTED,
     budgetSpent: input.budgetSpent === true,
     crashAfterCommit: input.chaos?.crashAfterCommit ?? false,
+    chaos: input.chaos ?? null,
   })
-  await drive(run, slot.commerce, plan, client)
-  if (run.hold && run.status === RUN_STATUS.RUNNING) await drive(run, slot.commerce, plan, client)
   await slot.save(run)
   return { status: 202, body: { disputeId: input.body.disputeId, status: RUN_STATUS.PENDING, version: 1 } }
+}
+
+export async function continueRun(
+  slot: RunSlot,
+  disputeId: string,
+  plan?: (run: RunRecord) => Plan | Promise<Plan>,
+  client?: BriefClient,
+): Promise<void> {
+  const run = await slot.load(disputeId)
+  if (!run) return
+  if (run.status !== RUN_STATUS.PENDING && run.status !== RUN_STATUS.RUNNING) return
+  ensureSeed(slot.commerce, run.tenantId)
+  applyChaos(slot.commerce, run.tenantId, run.chaos ?? undefined)
+  const save = (next: RunRecord) => slot.save(next)
+  await drive(run, slot.commerce, plan, client, save)
+  if (run.hold && run.status === RUN_STATUS.RUNNING) await drive(run, slot.commerce, plan, client, save)
+  await slot.save(run)
 }
 
 export async function performRead(slot: RunSlot, disputeId: string): Promise<ActionResult> {

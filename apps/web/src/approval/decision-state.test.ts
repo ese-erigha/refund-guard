@@ -41,7 +41,7 @@ describe('decision state', () => {
   it('when the budget flag is described, then the banner sentence is the required text', () => {
     assert.equal(
       BUDGET_BANNER,
-      'Live model budget reached for today. This run uses the scripted planner. The engine, policy, and ledger are the same.',
+      'The live model budget for today is spent. This case uses the saved script. The refund rules are the same.',
     )
   })
 })
