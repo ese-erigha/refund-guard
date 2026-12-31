@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "eval": "node --experimental-strip-types run-eval.ts",
+    "aa": "node --experimental-strip-types run-aa.ts",
     "test": "node --experimental-strip-types --test score.test.ts set.test.ts",
     "lint": "oxlint",
     "typecheck": "tsc -p tsconfig.json --noEmit --pretty false",

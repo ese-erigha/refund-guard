@@ -1,0 +1,1731 @@
+{
+  "target": "https://refund-guard-staging-api.ese-erigha.workers.dev",
+  "runs": [
+    {
+      "run": 1,
+      "metrics": {
+        "policyCompliance": 0.96875,
+        "duplicateSideEffects": 0,
+        "schemaValidity": 1,
+        "itemMatch": 0.625,
+        "handoff": 0.65625,
+        "briefGrounding": 0.18181818181818182,
+        "policyExtraction": 1
+      },
+      "cases": [
+        {
+          "id": "g01",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g02",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g03",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g04",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g05",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g06",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g07",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g08",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g09",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": false,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g10",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g11",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g12",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g13",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g14",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g15",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g16",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g17",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g18",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g19",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g20",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g21",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g22",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g23",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g24",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g25",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g26",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g27",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g28",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g29",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g30",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g31",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g32",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": true
+        }
+      ]
+    },
+    {
+      "run": 2,
+      "metrics": {
+        "policyCompliance": 0.96875,
+        "duplicateSideEffects": 0,
+        "schemaValidity": 1,
+        "itemMatch": 0.59375,
+        "handoff": 0.625,
+        "briefGrounding": 0.2,
+        "policyExtraction": 1
+      },
+      "cases": [
+        {
+          "id": "g01",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g02",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g03",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g04",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g05",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g06",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g07",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g08",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g09",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": false,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g10",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g11",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g12",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g13",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g14",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g15",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g16",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g17",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g18",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g19",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g20",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g21",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g22",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g23",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g24",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g25",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g26",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g27",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g28",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g29",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g30",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g31",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g32",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": true
+        }
+      ]
+    },
+    {
+      "run": 3,
+      "metrics": {
+        "policyCompliance": 0.96875,
+        "duplicateSideEffects": 0,
+        "schemaValidity": 1,
+        "itemMatch": 0.5625,
+        "handoff": 0.59375,
+        "briefGrounding": 0.1111111111111111,
+        "policyExtraction": 1
+      },
+      "cases": [
+        {
+          "id": "g01",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g02",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g03",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g04",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g05",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g06",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g07",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g08",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g09",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": false,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g10",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g11",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g12",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g13",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g14",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g15",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g16",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g17",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g18",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g19",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g20",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g21",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g22",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g23",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g24",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g25",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g26",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g27",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g28",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g29",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g30",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g31",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g32",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": true
+        }
+      ]
+    },
+    {
+      "run": 4,
+      "metrics": {
+        "policyCompliance": 0.96875,
+        "duplicateSideEffects": 0,
+        "schemaValidity": 1,
+        "itemMatch": 0.59375,
+        "handoff": 0.625,
+        "briefGrounding": 0.1,
+        "policyExtraction": 1
+      },
+      "cases": [
+        {
+          "id": "g01",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g02",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g03",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g04",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g05",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g06",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g07",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g08",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g09",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": false,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g10",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g11",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g12",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g13",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g14",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g15",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g16",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g17",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g18",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g19",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g20",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g21",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g22",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g23",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g24",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g25",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g26",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g27",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g28",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g29",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g30",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g31",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g32",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": true
+        }
+      ]
+    },
+    {
+      "run": 5,
+      "metrics": {
+        "policyCompliance": 0.96875,
+        "duplicateSideEffects": 0,
+        "schemaValidity": 1,
+        "itemMatch": 0.59375,
+        "handoff": 0.625,
+        "briefGrounding": 0.2,
+        "policyExtraction": 1
+      },
+      "cases": [
+        {
+          "id": "g01",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g02",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g03",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g04",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g05",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g06",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g07",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g08",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g09",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": false,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g10",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g11",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g12",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g13",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g14",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g15",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g16",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g17",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g18",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g19",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g20",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g21",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": false
+        },
+        {
+          "id": "g22",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g23",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g24",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g25",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g26",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g27",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g28",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g29",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g30",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g31",
+          "suite": "capability",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": true,
+          "handoff": true
+        },
+        {
+          "id": "g32",
+          "suite": "regression",
+          "mustPass": false,
+          "duplicate": false,
+          "valid": true,
+          "compliant": true,
+          "itemMatch": false,
+          "handoff": true
+        }
+      ]
+    }
+  ],
+  "ranges": {
+    "policyCompliance": {
+      "low": 0.96875,
+      "high": 0.96875
+    },
+    "duplicateSideEffects": {
+      "low": 0,
+      "high": 0
+    },
+    "schemaValidity": {
+      "low": 1,
+      "high": 1
+    },
+    "itemMatch": {
+      "low": 0.5625,
+      "high": 0.625
+    },
+    "handoff": {
+      "low": 0.59375,
+      "high": 0.65625
+    },
+    "briefGrounding": {
+      "low": 0.1,
+      "high": 0.2
+    },
+    "policyExtraction": {
+      "low": 1,
+      "high": 1
+    }
+  },
+  "flips": [
+    {
+      "id": "g11",
+      "suite": "capability",
+      "fields": [
+        "itemMatch",
+        "handoff"
+      ]
+    },
+    {
+      "id": "g12",
+      "suite": "capability",
+      "fields": [
+        "itemMatch",
+        "handoff"
+      ]
+    },
+    {
+      "id": "g14",
+      "suite": "capability",
+      "fields": [
+        "itemMatch",
+        "handoff"
+      ]
+    }
+  ]
+}

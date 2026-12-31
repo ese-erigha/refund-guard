@@ -44,7 +44,7 @@ Done when every dispute has exactly one suite tag, and the eval prints every met
 
 ### Stage 3. Measure noise with A/A
 
-Status: open
+Status: done
 
 Add an A/A command. Score the same disputes on staging 5 times. Change no code between runs. Record the low score, the high score, and each case that flips.
 

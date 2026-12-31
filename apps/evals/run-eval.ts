@@ -64,6 +64,8 @@ async function main(): Promise<void> {
   const metrics = summarize(scored, 1)
   applyGate(metrics, cases, saved)
   printSuiteMetrics(rows, cases, scoredById)
+  const capturePath = process.env.AA_CAPTURE_FILE
+  if (capturePath) writeFileSync(capturePath, `${JSON.stringify({ metrics, cases }, null, 2)}\n`)
 }
 
 function readSuite(row: Golden): EvalSuite {
@@ -128,6 +130,7 @@ function applyGate(metrics: Metrics, cases: CaseResult[], saved: CaseResult[] | 
     writeFileSync(new URL('./baseline.json', import.meta.url), `${JSON.stringify(metrics, null, 2)}\n`)
     return
   }
+  if (process.env.AA_CAPTURE_FILE) return
   const baseline = JSON.parse(readFileSync(new URL('./baseline.json', import.meta.url), 'utf8')) as Metrics
   const metricsCode = evaluationExitCode(metrics, baseline)
   const casesCode = caseExitCode(cases, saved)
