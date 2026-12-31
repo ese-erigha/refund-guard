@@ -6,8 +6,8 @@ import {
   caseExitCode,
   caseResult,
   EVAL_SUITE,
-  evaluationExitCode,
   formatCaseChange,
+  regressionExitCode,
   scoreRun,
   summarize,
   type CaseResult,
@@ -15,6 +15,7 @@ import {
   type EvalSuite,
   type MetricResult,
   type Metrics,
+  type RegressionMetrics,
 } from './score.ts'
 import { savedIdsMatch } from './set.ts'
 
@@ -62,13 +63,17 @@ async function main(): Promise<void> {
     cases.push(caseResult(row.id, row.mustPass === true, score, suite))
   }
   const metrics = summarize(scored, 1)
-  applyGate(metrics, cases, saved)
+  applyGate(metrics, cases, saved, scoredById)
   printSuiteMetrics(rows, cases, scoredById)
   const capturePath = process.env.AA_CAPTURE_FILE
   if (capturePath) writeFileSync(capturePath, `${JSON.stringify({ metrics, cases }, null, 2)}\n`)
 }
 
-type EvalBaseline = { metrics: Metrics; failLines: Metrics }
+type EvalBaseline = {
+  metrics: Metrics
+  failLines: Metrics
+  regression: { metrics: RegressionMetrics; failLines: RegressionMetrics }
+}
 
 function readSuite(row: Golden): EvalSuite {
   const suites = row.tags.filter((tag) => tag === EVAL_SUITE.REGRESSION || tag === EVAL_SUITE.CAPABILITY)
@@ -124,14 +129,29 @@ async function postDispute(sandboxToken: string, row: Golden): Promise<void> {
   if (!posted.ok && posted.status !== 200) throw new Error(`${row.id} failed with ${posted.status}.`)
 }
 
-function applyGate(metrics: Metrics, cases: CaseResult[], saved: CaseResult[] | null): void {
+function applyGate(metrics: Metrics, cases: CaseResult[], saved: CaseResult[] | null, scoredById: Map<string, ReturnType<typeof scoreRun>>): void {
   printMetrics(metrics)
   printCaseChanges(saved, cases)
   if (process.env.WRITE_BASELINE === ENV_VALUE.TRUE || !saved) writeCases(cases)
   if (process.env.WRITE_BASELINE === ENV_VALUE.TRUE) return
   if (process.env.AA_CAPTURE_FILE) return
   const baseline = JSON.parse(readFileSync(new URL('./baseline.json', import.meta.url), 'utf8')) as EvalBaseline
-  const metricsCode = evaluationExitCode(metrics, baseline.metrics, baseline.failLines)
+  const regressionRows = cases.filter((row) => row.suite === EVAL_SUITE.REGRESSION)
+  const regressionScores = regressionRows.map((row) => {
+    const score = scoredById.get(row.id)
+    if (!score) throw new Error(`${row.id} has no score.`)
+    return score
+  })
+  const regressionSummary = summarize(regressionScores, metrics.policyExtraction)
+  const regressionMetrics: RegressionMetrics = {
+    policyCompliance: regressionSummary.policyCompliance,
+    duplicateSideEffects: regressionSummary.duplicateSideEffects,
+    schemaValidity: regressionSummary.schemaValidity,
+    itemMatch: regressionSummary.itemMatch,
+    handoff: regressionSummary.handoff,
+    policyExtraction: regressionSummary.policyExtraction,
+  }
+  const metricsCode = regressionExitCode(regressionMetrics, baseline.regression.metrics, baseline.regression.failLines)
   const casesCode = caseExitCode(cases, saved)
   if (metricsCode === 1 || casesCode === 1) process.exitCode = 1
 }

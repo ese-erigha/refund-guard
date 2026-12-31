@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs'
-import type { CaseResult, Metrics } from './score.ts'
+import type { CaseResult, Metrics, RegressionMetrics } from './score.ts'
 
 type AARun = { run: number; metrics: Metrics; cases: CaseResult[] }
 type AAReport = { runs: AARun[]; ranges: Record<keyof Metrics, { low: number; high: number }> }
@@ -24,7 +24,38 @@ const failLines = Object.fromEntries(metricNames.map((name) => [name, report.ran
 failLines.duplicateSideEffects = 0
 failLines.policyExtraction = 1
 
-writeFileSync(new URL('./baseline.json', import.meta.url), `${JSON.stringify({ metrics: median, failLines }, null, 2)}\n`)
+const regressionRuns = report.runs.map((run) => ({ run, metrics: summarizeRegression(run.cases) }))
+const regressionMetricNames = Object.keys(regressionRuns[0].metrics) as (keyof RegressionMetrics)[]
+const regressionMedian = Object.fromEntries(regressionMetricNames.map((name) => {
+  const values = regressionRuns.map((entry) => entry.metrics[name]).sort((a, b) => a - b)
+  return [name, values[Math.floor(values.length / 2)]]
+})) as RegressionMetrics
+const regressionFailLines = Object.fromEntries(regressionMetricNames.map((name) => {
+  const values = regressionRuns.map((entry) => entry.metrics[name])
+  return [name, Math.min(...values)]
+})) as RegressionMetrics
+regressionFailLines.duplicateSideEffects = 0
+regressionFailLines.policyExtraction = 1
+
+writeFileSync(new URL('./baseline.json', import.meta.url), `${JSON.stringify({
+  metrics: median,
+  failLines,
+  regression: { metrics: regressionMedian, failLines: regressionFailLines },
+}, null, 2)}\n`)
 writeFileSync(new URL('./baseline-cases.jsonl', import.meta.url), `${representative.cases.map((row) => JSON.stringify(row)).join('\n')}\n`)
 console.log(`Wrote median baseline using A/A run ${representative.run}.`)
 console.log(`fail lines ${JSON.stringify(failLines)}`)
+console.log(`regression fail lines ${JSON.stringify(regressionFailLines)}`)
+
+function summarizeRegression(cases: CaseResult[]): RegressionMetrics {
+  const rows = cases.filter((row) => row.suite === 'regression')
+  const count = rows.length || 1
+  return {
+    policyCompliance: rows.filter((row) => row.compliant).length / count,
+    duplicateSideEffects: rows.filter((row) => row.duplicate).length,
+    schemaValidity: rows.filter((row) => row.valid).length / count,
+    itemMatch: rows.filter((row) => row.itemMatch).length / count,
+    handoff: rows.filter((row) => row.handoff).length / count,
+    policyExtraction: 1,
+  }
+}

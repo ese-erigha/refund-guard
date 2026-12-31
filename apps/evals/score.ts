@@ -39,6 +39,8 @@ export type Metrics = {
   policyExtraction: number
 }
 
+export type RegressionMetrics = Pick<Metrics, 'policyCompliance' | 'duplicateSideEffects' | 'schemaValidity' | 'itemMatch' | 'handoff' | 'policyExtraction'>
+
 export const EVAL_SUITE = {
   REGRESSION: 'regression',
   CAPABILITY: 'capability',
@@ -93,6 +95,16 @@ function proposedItems(steps: NonNullable<MetricResult['steps']>): ClaimItem[] |
 export function evaluationExitCode(metrics: Metrics, baseline: Metrics, failLines?: Metrics): number {
   if (metrics.duplicateSideEffects > baseline.duplicateSideEffects) return 1
   if (scoreDropped(metrics, baseline, failLines)) return 1
+  return 0
+}
+
+export function regressionExitCode(metrics: RegressionMetrics, baseline: RegressionMetrics, failLines: RegressionMetrics): number {
+  if (metrics.duplicateSideEffects > baseline.duplicateSideEffects) return 1
+  if (metrics.policyCompliance < failLines.policyCompliance) return 1
+  if (metrics.schemaValidity < failLines.schemaValidity) return 1
+  if (metrics.handoff < failLines.handoff) return 1
+  if (metrics.itemMatch < failLines.itemMatch) return 1
+  if (metrics.policyExtraction < failLines.policyExtraction) return 1
   return 0
 }
 
@@ -198,7 +210,8 @@ function collectChanges(changes: CaseChange[], before: CaseResult, row: CaseResu
 }
 
 function caseBroke(row: CaseResult, before: CaseResult | undefined): boolean {
-  if (row.suite !== EVAL_SUITE.REGRESSION || !row.mustPass || !before) return false
+  if (row.suite !== EVAL_SUITE.REGRESSION || !before) return false
+  if (row.mustPass && !modelPassed(row)) return true
   return modelPassed(before) && !modelPassed(row)
 }
 

@@ -62,11 +62,11 @@ Done when `baseline.json` stores the per-metric median and measured low fail lin
 
 ### Stage 5. Gate the pull request
 
-Status: open
+Status: done
 
-Fail a pull request when a must-pass case fails. Fail when a regression case that passed on the baseline now fails. Fail when a gated average drops past its fail line. Keep capability flips in the report.
+Fail a pull request when a must-pass case fails. Fail when a regression case that passed on the baseline now fails. Gate averages for the regression suite against its measured A/A fail lines. Keep capability metrics and flips in the report, but do not fail a pull request for them.
 
-Mark a regression case must-pass only after it passed on every A/A run.
+Mark a regression case must-pass only after it passed on every A/A run. The five A/A runs mark `g01`, `g02`, `g04`, `g05`, `g22`, `g23`, `g26`, and `g29` as must-pass.
 
 Done when the eval job uses that gate, and the pull request comment lists each flip.
 
