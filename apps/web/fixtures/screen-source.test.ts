@@ -36,4 +36,10 @@ describe('screen source', () => {
     assert.match(source, /navigate\(`\/cases\/\$\{latest\.disputeId\}`\)/)
     assert.match(source, /navigate\(`\/cases\/\$\{result\.body\.disputeId\}`\)/)
   })
+
+  it('when the case screen source is read, then a waiting case shows the reviewer brief', () => {
+    const source = readFileSync(join(root, 'screens/case-screen.tsx'), 'utf8')
+    assert.equal(source.includes('BriefNote'), true)
+    assert.equal(source.includes('detail.brief'), true)
+  })
 })

@@ -6,6 +6,7 @@ import { formatMinor } from '../catalog/money.ts'
 import { BudgetBanner } from '../demo/budget-banner.tsx'
 import type { DisputeDetail } from '../services/api/dispute-types.ts'
 import { claimLabel, lineListName, shippingNoteLabel } from '../catalog/labels.ts'
+import { BriefNote } from '../trace/brief-note.tsx'
 import { PolicyLinks } from '../trace/policy-links.tsx'
 import { readCaseHeading, readLineRecords, readMatchedItems } from '../trace/read-trace.ts'
 import { StepList } from '../trace/step-list.tsx'
@@ -58,7 +59,7 @@ export function CaseBody({
       <ComplaintText text={heading.complaint} />
       {working ? <StepSection steps={detail.steps} loading={working} /> : null}
       {review ? <ReviewBlock detail={detail} onDecided={onDecided} /> : null}
-      {readOnly && showsDecision(detail.status) ? <p className="mt-6 text-ink">Waiting for your decision.</p> : null}
+      {readOnly && showsDecision(detail.status) ? <WaitingReview detail={detail} /> : null}
       {review || working ? null : <PolicyLinks reasons={detail.policyReasons} claimTypes={claimTypes} />}
       {working ? null : <StepSection steps={detail.steps} loading={false} />}
     </article>
@@ -130,7 +131,17 @@ function ReviewBlock({ detail, onDecided }: { detail: DisputeDetail; onDecided: 
       <h2 className="text-lg text-ink">Review</h2>
       <p className="mt-1 text-sm text-ink">{REVIEWER_LINE}</p>
       <ReviewSummary detail={detail} />
+      {detail.brief ? <BriefNote brief={detail.brief} /> : null}
       <DecisionPanel key={detail.disputeId} detail={detail} onDecided={onDecided} />
+    </section>
+  )
+}
+
+function WaitingReview({ detail }: { detail: DisputeDetail }) {
+  return (
+    <section className="mt-8">
+      <p className="text-ink">Waiting for your decision.</p>
+      {detail.brief ? <BriefNote brief={detail.brief} /> : null}
     </section>
   )
 }
