@@ -257,9 +257,10 @@ export async function drive(
     if (output.type === MODEL_ANSWER.CALL_TOOL) startTool(run, output)
     else if (output.type === MODEL_ANSWER.REQUEST_HUMAN) handoff(run, output)
     else await decide(run, commerce, output)
+    if (needsBrief(run)) await writeReviewerBrief(run, client)
     if (onProgress) await onProgress(run)
   }
-  if (run.status === RUN_STATUS.AWAITING_APPROVAL && run.briefText === null) await writeReviewerBrief(run, client)
+  if (needsBrief(run)) await writeReviewerBrief(run, client)
   if (onProgress) await onProgress(run)
   return run
 }
@@ -979,7 +980,7 @@ function briefMessages(run: RunRecord): { role: string; content: string }[] {
     {
       role: MESSAGE_ROLE.SYSTEM,
       content:
-        'Write the reviewer brief. Reply with one JSON object and no other text. Use {"sentences":[{"text":"...","sourceSeqs":[1]}],"recommendation":"approve","recommendationReason":{"text":"...","sourceSeqs":[1]}}. recommendation is approve, reject, or unsure. Cite only seq values from the data. Copy each dollar amount from a cited step. When you write the $100.00 limit, cite the policy step. When two lines share a description and the complaint does not name one line, the plan already handed off. Do not invent a line.',
+        'Write the reviewer brief. Reply with one JSON object and no other text. Use {"sentences":[{"text":"...","sourceSeqs":[1]}],"recommendation":"approve","recommendationReason":{"text":"...","sourceSeqs":[1]}}. recommendation is approve, reject, or unsure. Cite only a seq that appears in the data. A started step, a model step, and a transition are not sources. Copy each dollar amount from a cited step. When you write a dollar amount, cite a step that holds that amount. When you write the $100.00 limit, cite the policy step. When two lines share a description and the complaint does not name one line, the plan already handed off. Do not invent a line.',
     },
     { role: MESSAGE_ROLE.USER, content: JSON.stringify(briefSources(run.steps)) },
   ]
@@ -990,14 +991,49 @@ function storeTemplate(run: RunRecord, reason: string | null): void {
   storeBrief(run, templateBrief(lines), reason)
 }
 
+function needsBrief(run: RunRecord): boolean {
+  return run.status === RUN_STATUS.AWAITING_APPROVAL && run.briefText === null
+}
+
 function templateLines(run: RunRecord): string[] {
-  const items =
-    run.order?.lines.map((line) => {
-      const status = run.shipments[line.trackingId]?.status ?? 'unknown'
-      return `${line.description} (${formatMoney(line.unitPriceMinor)}), box ${status}`
-    }) ?? []
+  const items = run.order?.lines.map((line) => itemBriefLine(run, line)) ?? []
   const total = run.order ? formatMoney(run.order.totalMinor) : formatMoney(0)
-  return [...items, `Total ${total}.`, `Risk ${run.riskTier ?? 'unknown'}.`, run.policyReasons.join(', ')]
+  const reasons = run.policyReasons.map((reason) => reasonBriefLine(reason))
+  return [...items, `The order total is ${total}.`, riskBriefLine(run.riskTier), ...reasons]
+}
+
+function itemBriefLine(run: RunRecord, line: OrderView['lines'][number]): string {
+  const status = run.shipments[line.trackingId]?.status
+  return `${line.description}, ${formatMoney(line.unitPriceMinor)}, box ${boxBriefWord(status)}.`
+}
+
+function boxBriefWord(status: string | undefined): string {
+  if (status === SHIPMENT_STATUS.LOST) return 'lost'
+  if (status === SHIPMENT_STATUS.DELIVERED) return 'delivered'
+  if (status === SHIPMENT_STATUS.IN_TRANSIT) return 'in transit'
+  if (status === SHIPMENT_STATUS.RETURNED) return 'returned'
+  return 'unknown'
+}
+
+function riskBriefLine(riskTier: string | null): string {
+  if (riskTier === RISK_TIER.LOW) return 'The customer is low risk.'
+  if (riskTier === RISK_TIER.MEDIUM) return 'The customer is medium risk.'
+  if (riskTier === RISK_TIER.HIGH) return 'The customer is high risk.'
+  return 'The customer risk is unknown.'
+}
+
+function reasonBriefLine(reason: string): string {
+  if (reason === POLICY_REASON.AMOUNT_OVER_LIMIT) return 'The amount is over the limit.'
+  if (reason === POLICY_REASON.AGENT_REQUESTED_HUMAN) return 'The comment needs a person.'
+  if (reason === POLICY_REASON.HIGH_RISK) return 'The customer is high risk.'
+  if (reason === POLICY_REASON.MEDIUM_RISK) return 'The customer is medium risk.'
+  if (reason === POLICY_REASON.NO_EVIDENCE) return 'The shipping note does not back the claim.'
+  if (reason === POLICY_REASON.HIGH_RISK_STALE_CLAIM) return 'The claim is late and the customer is high risk.'
+  if (reason === POLICY_REASON.UNSUPPORTED_CURRENCY) return 'The currency is not supported.'
+  if (reason === POLICY_REASON.POLICY_UNCONFIRMED) return 'The policy is not confirmed.'
+  if (reason === POLICY_REASON.ORDER_USER_MISMATCH) return 'The order does not belong to this customer.'
+  if (reason === POLICY_REASON.NOTHING_REFUNDABLE) return 'Nothing is left to refund.'
+  return 'A person must decide.'
 }
 
 function storeBrief(run: RunRecord, brief: ReviewerBrief, reason: string | null): void {

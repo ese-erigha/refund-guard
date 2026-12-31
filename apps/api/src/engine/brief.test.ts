@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import { POLICY_CLAUSE_ID, POLICY_SENTENCE, RECOMMENDATION, STEP_KIND, STEP_STATUS } from 'refund-guard-domain'
-import { groundingFailure, type BriefSource } from './brief.ts'
+import { groundingFailure, templateBrief, type BriefSource } from './brief.ts'
 
 const limitClause = { id: POLICY_CLAUSE_ID.LIMIT, page: 1, text: POLICY_SENTENCE.LIMIT }
 
@@ -51,5 +51,12 @@ describe('reviewer brief', () => {
     const priced = source(6, STEP_KIND.POLICY, { autoApproveMaxMinor: 10_000, clauses: [] })
     const failure = groundingFailure([priced], brief('The limit is $100.00.', [6]))
     assert.equal(failure, 'The dollar limit does not cite the limit clause.')
+  })
+
+  it('when the template brief is built, then it uses the given lines and no machine label', () => {
+    const brief = templateBrief(['The amount is over the limit.'])
+    assert.equal(brief.grounded, false)
+    assert.equal(brief.sentences[0]?.text, 'The amount is over the limit.')
+    assert.equal(brief.sentences.some((sentence) => sentence.text === 'Plain summary.'), false)
   })
 })

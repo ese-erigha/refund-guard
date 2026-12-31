@@ -223,7 +223,30 @@ describe('scripted runs', () => {
     assert.equal(run.pendingAction?.amountMinor, 45_000)
     assert.ok(run.pendingAction?.idempotencyKey)
     assert.equal(run.brief?.grounded, false)
-    assert.equal(run.briefText?.includes('Plain summary'), true)
+    assert.equal(run.briefText?.includes('AMOUNT_OVER_LIMIT'), false)
+    assert.equal(run.briefText?.includes('The amount is over the limit.'), true)
+  })
+
+  it('when a waiting run is saved, then the brief is already stored', async () => {
+    const commerce = world()
+    const runInput = {
+      tenantId: 'tenant-1',
+      body: bodyFor(commerce, 'lamp', 'd-lamp-brief'),
+      now: STALE_REFERENCE_NOW,
+      modelMode: MODEL_MODE.SCRIPTED,
+      budgetSpent: false,
+      crashAfterCommit: false,
+    }
+    const run = createRun(runInput)
+    const saved: RunRecord[] = []
+    const save = async (next: RunRecord) => {
+      const copy = structuredClone(next)
+      saved.push(copy)
+    }
+    await drive(run, commerce, planScripted, undefined, save)
+    const awaiting = saved.filter((entry) => entry.status === RUN_STATUS.AWAITING_APPROVAL)
+    assert.equal(awaiting.length > 0, true)
+    assert.equal(awaiting.every((entry) => entry.brief !== null), true)
   })
 
   it('when the claim is stale and high risk, then the run denies it', async () => {
@@ -509,7 +532,8 @@ describe('scripted runs', () => {
     assert.equal(run.handoff?.candidateLineIds.length, 2)
     assert.equal(run.steps.some((step) => step.name === STEP_NAME.EVALUATE), false)
     assert.equal(run.brief?.grounded, false)
-    assert.equal(run.briefText?.includes('Plain summary'), true)
+    assert.equal(run.briefText?.includes('AGENT_REQUESTED_HUMAN'), false)
+    assert.equal(run.briefText?.includes('The comment needs a person.'), true)
   })
 
   it('when two reads time out and the third works, then the trace shows three attempts', async () => {

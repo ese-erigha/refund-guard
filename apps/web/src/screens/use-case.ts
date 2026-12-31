@@ -17,6 +17,11 @@ export type CaseState =
   | { phase: typeof CASE_PHASE.ERROR; message: string }
   | { phase: typeof CASE_PHASE.READY; detail: DisputeDetail }
 
+export function needsCasePoll(status: string, brief: DisputeDetail['brief']): boolean {
+  if (status === RUN_STATUS.PENDING || status === RUN_STATUS.RUNNING) return true
+  return status === RUN_STATUS.AWAITING_APPROVAL && brief === null
+}
+
 export function useCase(disputeId: string): CaseState & { applyDetail: (detail: DisputeDetail) => void } {
   const loading: CaseState = { phase: CASE_PHASE.LOADING }
   const [state, setState] = useState<CaseState>(loading)
@@ -43,8 +48,7 @@ export function useCase(disputeId: string): CaseState & { applyDetail: (detail: 
       }
       const ready: CaseState = { phase: CASE_PHASE.READY, detail: result.body }
       setState(ready)
-      const status = result.body.status
-      if (status === RUN_STATUS.PENDING || status === RUN_STATUS.RUNNING) {
+      if (needsCasePoll(result.body.status, result.body.brief)) {
         timer.current = window.setTimeout(() => void load(), CONSOLE_POLL_MS)
       }
     }

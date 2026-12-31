@@ -42,4 +42,10 @@ describe('screen source', () => {
     assert.equal(source.includes('BriefNote'), true)
     assert.equal(source.includes('detail.brief'), true)
   })
+
+  it('when the case poll source is read, then a waiting case without a brief keeps polling', () => {
+    const source = readFileSync(join(root, 'screens/use-case.ts'), 'utf8')
+    assert.equal(source.includes('needsCasePoll'), true)
+    assert.equal(source.includes('brief === null'), true)
+  })
 })

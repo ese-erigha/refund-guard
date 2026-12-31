@@ -59,7 +59,7 @@ export function groundingFailure(steps: BriefSource[], brief: Omit<ReviewerBrief
 
 export function templateBrief(lines: string[]): ReviewerBrief {
   const sourceSeqs = [1]
-  const sentences = [{ text: 'Plain summary.', sourceSeqs }, ...lines.map((text) => ({ text, sourceSeqs }))]
+  const sentences = lines.map((text) => ({ text, sourceSeqs }))
   return {
     grounded: false,
     sentences,
