@@ -121,7 +121,8 @@ function ReviewSummary({ detail }: { detail: DisputeDetail }) {
           {lineListName(records, line)}: {line.shipmentRead ? shippingNoteLabel({ boxStatus: line.status, deliveredAt: line.deliveredAt, damageReported: line.damageReported }) : 'Shipping note not read'}
         </p>
       ))}
-      {detail.handoff ? <p className="mt-3">{handoffLine(records)}</p> : null}
+      {detail.handoff ? <p className="mt-3">{detail.handoff.reason}</p> : null}
+      {detail.handoff ? <p className="mt-1">{handoffLine(records)}</p> : null}
     </div>
   )
 }

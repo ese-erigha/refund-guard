@@ -124,7 +124,7 @@ function refundCaption(step: DisputeStep, steps: DisputeStep[]): string {
 
 function modelCaption(step: DisputeStep, steps: DisputeStep[]): string {
   if (!isRecord(step.output)) return 'The case stopped: the reply could not be read.'
-  if (step.output.type === MODEL_ANSWER.REQUEST_HUMAN) return waitingCaption(steps)
+  if (step.output.type === MODEL_ANSWER.REQUEST_HUMAN) return waitingCaption(steps, step)
   if (step.output.type === MODEL_ANSWER.PROPOSE) return matchedCaption(step, steps)
   return 'The case stopped: the reply could not be read.'
 }
@@ -150,7 +150,9 @@ function matchedPart(
   return `${name}, ${claim}, ${amount}`
 }
 
-function waitingCaption(steps: DisputeStep[]): string {
+function waitingCaption(steps: DisputeStep[], step?: DisputeStep): string {
+  const reason = handoffReason(step)
+  if (reason) return `Waiting for your decision: ${reason}`
   const lines = readOrderLines(steps)
   const shared = lines.some((line) => lines.filter((entry) => entry.description === line.description).length > 1)
   if (shared && lines.length > 1) {
@@ -158,6 +160,13 @@ function waitingCaption(steps: DisputeStep[]): string {
   }
   if (lines.length === 1) return 'Waiting for your decision. Approve or reject.'
   return 'Waiting for your decision: the complaint and the shipping notes need a check. Pick the items, or reject.'
+}
+
+function handoffReason(step: DisputeStep | undefined): string | null {
+  if (!step || !isRecord(step.output) || typeof step.output.reason !== 'string') return null
+  const reason = step.output.reason.trim()
+  if (reason.length === 0) return null
+  return reason
 }
 
 function policyCaptions(step: DisputeStep, steps: DisputeStep[]): string[] {

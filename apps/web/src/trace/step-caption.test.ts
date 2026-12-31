@@ -48,14 +48,14 @@ describe('trace captions', () => {
       outputTokens: null,
     }
     const lines = traceRows([...steps, handoff]).flatMap((row) => row.lines)
-    assert.equal(lines.at(-1), 'Waiting for your decision. Approve or reject.')
+    assert.equal(lines.at(-1), 'Waiting for your decision: Check.')
   })
 
   it('when two cups match, then the shipping lines use first and second', () => {
     const lines = captions(ORDER_ID.CUPS, 'One cup is cracked.')
     assert.equal(lines[1], 'Read the shipping note for the first White cup: Delivered | Nov 15, 2023, damage note.')
     assert.equal(lines[2], 'Read the shipping note for the second White cup: Delivered | Nov 15, 2023, damage note.')
-    assert.equal(lines.at(-1), 'Waiting for your decision: two items match the complaint. Pick the item to refund, or reject.')
+    assert.equal(lines.at(-1), 'Waiting for your decision: Two items match.')
   })
 
   it('when the coat is denied, then the policy line names the denial', () => {

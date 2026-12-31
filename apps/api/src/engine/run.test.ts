@@ -174,6 +174,46 @@ describe('scripted runs', () => {
     })
   })
 
+  it('when the complaint is gibberish and the model proposes a lost mug, then the run waits for a person', async () => {
+    const commerce = world()
+    const plan = (run: RunRecord): Plan => {
+      if (!run.order) return { type: 'call_tool', tool: READ_TOOL.GET_ORDER, args: { orderId: run.input.orderId } }
+      if (!run.shipments['box-mug']) return { type: 'call_tool', tool: READ_TOOL.GET_SHIPMENT_TRACKING, args: { trackingId: 'box-mug' } }
+      if (!run.riskTier) return { type: 'call_tool', tool: READ_TOOL.GET_USER_RISK_PROFILE, args: { userId: 'user-low' } }
+      return { type: 'propose_resolution', remedy: REMEDY.REFUND, items: [{ lineId: 'mug', claimType: CLAIM_TYPE.LOST }], rationale: 'The box is lost.' }
+    }
+    const run = createRun({
+      tenantId: 'tenant-1',
+      body: {
+        disputeId: 'd-gibberish',
+        orderId: 'order-lost-mug',
+        userId: 'user-low',
+        customerMessage: 'asdfghjk qwerty12345 !@#$%',
+      },
+      now: STALE_REFERENCE_NOW,
+      modelMode: MODEL_MODE.SCRIPTED,
+      budgetSpent: false,
+      crashAfterCommit: false,
+    })
+    await drive(run, commerce, plan)
+    assert.equal(run.status, RUN_STATUS.AWAITING_APPROVAL)
+    assert.equal(run.outcome, null)
+    assert.equal(run.policyReasons.includes(POLICY_REASON.AGENT_REQUESTED_HUMAN), true)
+    assert.equal(run.handoff?.reason.includes('does not name a problem'), true)
+  })
+
+  it('when a handoff reason names a tracking id, then the reason uses the item name', () => {
+    const commerce = world()
+    const plan = (run: RunRecord): Plan => {
+      if (!run.order) return { type: 'call_tool', tool: READ_TOOL.GET_ORDER, args: { orderId: run.input.orderId } }
+      return { type: 'request_human', reason: 'The complaint is unclear. The box box-mug shows lost.', candidateLineIds: ['mug'] }
+    }
+    return launch(commerce, 'lost-mug', 'd-reason', { plan }).then((run) => {
+      assert.equal(run.handoff?.reason.includes('box-mug'), false)
+      assert.equal(run.handoff?.reason.includes('Blue ceramic mug'), true)
+    })
+  })
+
   it('when a handoff names a line that is not on the order, then the run waits for a person', () => {
     const commerce = world()
     const plan = (run: RunRecord): Plan => {

@@ -32,7 +32,6 @@ export function OrderScreen({ orderId }: { orderId: string }) {
       orderId: order.orderId,
       userId: order.userId,
       customerMessage,
-      claim: order.claim,
       chaos: complaintChaos(fault, crash),
     }
     const result = fault ? await sendComplaintWithFault(input) : await sendComplaint(input)

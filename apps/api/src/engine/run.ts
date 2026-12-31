@@ -623,8 +623,61 @@ async function decide(run: RunRecord, commerce: MemoryCommerce, output: Extract<
 
 function repairPlan(run: RunRecord, output: Plan): Plan {
   if (output.type === 'request_human') return repairHandoff(run, output)
-  if (output.type === 'propose_resolution') return repairProposal(run, output)
+  if (output.type === 'propose_resolution') return repairUnreadComplaint(run, repairProposal(run, output))
   return output
+}
+
+const CLAIM_WORDS = [
+  'lost',
+  'missing',
+  'never',
+  'came',
+  'arrived',
+  'arrive',
+  'delivered',
+  'delivery',
+  'damaged',
+  'damage',
+  'broken',
+  'broke',
+  'cracked',
+  'smashed',
+  'wrong',
+  'late',
+  'refund',
+  'replace',
+  'replacement',
+  'problem',
+  'issue',
+  'approve',
+  'stolen',
+  'gone',
+  'chipped',
+  'dented',
+  'torn',
+]
+
+function repairUnreadComplaint(run: RunRecord, output: Extract<Plan, { type: 'propose_resolution' }>): Plan {
+  if (!run.order) return output
+  if (run.input.claim?.items || run.input.claim?.handoffReason) return output
+  if (complaintNamesCase(run)) return output
+  const candidateLineIds = run.order.lines.map((line) => line.lineId)
+  const names = run.order.lines.map((line) => line.description).join(', ')
+  const reason = `The complaint does not name a problem with ${names}. A person must read it.`
+  return { type: 'request_human', reason, candidateLineIds }
+}
+
+function complaintNamesCase(run: RunRecord): boolean {
+  const message = run.input.customerMessage.toLowerCase()
+  if (CLAIM_WORDS.some((word) => message.includes(word))) return true
+  return (run.order?.lines ?? []).some((line) => lineWords(line.description).some((word) => message.includes(word)))
+}
+
+function lineWords(description: string): string[] {
+  return description
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((word) => word.length >= 3)
 }
 
 function repairProposal(run: RunRecord, output: Extract<Plan, { type: 'propose_resolution' }>): Extract<Plan, { type: 'propose_resolution' }> {
@@ -644,7 +697,12 @@ function repairHandoff(run: RunRecord, output: Extract<Plan, { type: 'request_hu
   const known = output.candidateLineIds.filter((lineId) => run.order?.lines.some((line) => line.lineId === lineId))
   const unique = [...new Set(known)]
   const candidateLineIds = unique.length > 0 ? unique : run.order.lines.map((line) => line.lineId)
-  return { type: 'request_human', reason: output.reason, candidateLineIds }
+  return { type: 'request_human', reason: cleanReason(run, output.reason), candidateLineIds }
+}
+
+function cleanReason(run: RunRecord, reason: string): string {
+  const named = (run.order?.lines ?? []).reduce((text, line) => text.replaceAll(line.trackingId, line.description), reason)
+  return named.replaceAll(run.input.orderId, 'the order').slice(0, 300)
 }
 
 function handoff(run: RunRecord, output: Extract<Plan, { type: 'request_human' }>): void {
