@@ -5,12 +5,14 @@ import {
   caseChanges,
   caseExitCode,
   caseResult,
+  EVAL_SUITE,
   evaluationExitCode,
   formatCaseChange,
   scoreRun,
   summarize,
   type CaseResult,
   type Expected,
+  type EvalSuite,
   type MetricResult,
   type Metrics,
 } from './score.ts'
@@ -18,6 +20,7 @@ import { savedIdsMatch } from './set.ts'
 
 type Golden = {
   id: string
+  tags: string[]
   input: {
     disputeId: string
     orderId: string
@@ -27,6 +30,7 @@ type Golden = {
   }
   expected: Expected
   mustPass?: boolean
+  chaos?: { crashAfterCommit?: boolean }
 }
 
 const base = process.env.EVAL_BASE_URL ?? 'https://refund-guard-staging-api.ese-erigha.workers.dev'
@@ -44,18 +48,43 @@ async function main(): Promise<void> {
   const saved = readSavedCases()
   assertSavedIds(rows, saved)
   const scored = []
+  const scoredById = new Map<string, ReturnType<typeof scoreRun>>()
   const cases: CaseResult[] = []
   for (const row of rows) {
+    const suite = readSuite(row)
     const sandboxToken = await createSandbox()
     await postDispute(sandboxToken, row)
     const actual = await readDispute(sandboxToken, row.input.disputeId)
     const expected = { ...row.expected, items: row.input.claim?.items }
     const score = scoreRun(actual, expected)
     scored.push(score)
-    cases.push(caseResult(row.id, row.mustPass === true, score))
+    scoredById.set(row.id, score)
+    cases.push(caseResult(row.id, row.mustPass === true, score, suite))
   }
   const metrics = summarize(scored, 1)
   applyGate(metrics, cases, saved)
+  printSuiteMetrics(rows, cases, scoredById)
+}
+
+function readSuite(row: Golden): EvalSuite {
+  const suites = row.tags.filter((tag) => tag === EVAL_SUITE.REGRESSION || tag === EVAL_SUITE.CAPABILITY)
+  if (suites.length !== 1) throw new Error(`${row.id} must have exactly one evaluation suite tag.`)
+  return suites[0] as EvalSuite
+}
+
+function printSuiteMetrics(rows: Golden[], cases: CaseResult[], scoredById: Map<string, ReturnType<typeof scoreRun>>): void {
+  for (const suite of [EVAL_SUITE.REGRESSION, EVAL_SUITE.CAPABILITY]) {
+    const ids = new Set(cases.filter((row) => row.suite === suite).map((row) => row.id))
+    const suiteRows = rows.filter((row) => ids.has(row.id))
+    const suiteScores = suiteRows.map((row) => {
+      const score = scoredById.get(row.id)
+      if (!score) throw new Error(`${row.id} has no score.`)
+      return score
+    })
+    const metrics = summarize(suiteScores, 1)
+    console.log(`${suite}.cases ${suiteRows.length}`)
+    printNamedMetrics(suite, metrics)
+  }
 }
 
 function readGolden(): Golden[] {
@@ -80,6 +109,7 @@ async function postDispute(sandboxToken: string, row: Golden): Promise<void> {
     customerMessage: row.input.customerMessage,
     claim: row.input.claim,
     modelMode: MODEL_MODE.LIVE,
+    chaos: row.chaos,
   }
   const body = mode === MODEL_MODE.LIVE ? liveBody : row.input
   const posted = await request('/api/v1/disputes', {
@@ -146,13 +176,18 @@ function isMissingFile(error: unknown): boolean {
 }
 
 function printMetrics(metrics: Metrics): void {
-  console.log(`policyCompliance ${metrics.policyCompliance}`)
-  console.log(`duplicateSideEffects ${metrics.duplicateSideEffects}`)
-  console.log(`schemaValidity ${metrics.schemaValidity}`)
-  console.log(`itemMatch ${metrics.itemMatch}`)
-  console.log(`handoff ${metrics.handoff}`)
-  console.log(`briefGrounding ${metrics.briefGrounding}`)
-  console.log(`policyExtraction ${metrics.policyExtraction}`)
+  printNamedMetrics('', metrics)
+}
+
+function printNamedMetrics(prefix: string, metrics: Metrics): void {
+  const name = (metric: string): string => prefix ? `${prefix}.${metric}` : metric
+  console.log(`${name('policyCompliance')} ${metrics.policyCompliance}`)
+  console.log(`${name('duplicateSideEffects')} ${metrics.duplicateSideEffects}`)
+  console.log(`${name('schemaValidity')} ${metrics.schemaValidity}`)
+  console.log(`${name('itemMatch')} ${metrics.itemMatch}`)
+  console.log(`${name('handoff')} ${metrics.handoff}`)
+  console.log(`${name('briefGrounding')} ${metrics.briefGrounding}`)
+  console.log(`${name('policyExtraction')} ${metrics.policyExtraction}`)
 }
 
 async function readDispute(sandboxToken: string, disputeId: string): Promise<MetricResult> {

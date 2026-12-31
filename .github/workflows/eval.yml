@@ -187,7 +187,7 @@ jobs:
             echo "The score report is missing."
             exit 0
           fi
-          metrics=$(grep -E '^(policyCompliance|duplicateSideEffects|schemaValidity|itemMatch|handoff|briefGrounding|policyExtraction|changed|saved disputes missing)' "$report" || true)
+          metrics=$(grep -E '^(policyCompliance|duplicateSideEffects|schemaValidity|itemMatch|handoff|briefGrounding|policyExtraction|regression\.|capability\.|changed|saved disputes missing)' "$report" || true)
           if [ -z "$metrics" ]; then
             echo "The score report has no metrics."
             exit 0

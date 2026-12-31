@@ -39,6 +39,13 @@ export type Metrics = {
   policyExtraction: number
 }
 
+export const EVAL_SUITE = {
+  REGRESSION: 'regression',
+  CAPABILITY: 'capability',
+} as const
+
+export type EvalSuite = (typeof EVAL_SUITE)[keyof typeof EVAL_SUITE]
+
 const SCORE_DROP = 0.02
 
 export function scoreRun(actual: MetricResult, expected: Expected): Score {
@@ -104,6 +111,7 @@ function below(actual: number, expected: number): boolean {
 
 export type CaseResult = {
   id: string
+  suite: EvalSuite
   mustPass: boolean
   duplicate: boolean
   valid: boolean
@@ -141,9 +149,10 @@ export type CaseChange = {
   direction: (typeof CHANGE_DIRECTION)[keyof typeof CHANGE_DIRECTION]
 }
 
-export function caseResult(id: string, mustPass: boolean, score: Score): CaseResult {
+export function caseResult(id: string, mustPass: boolean, score: Score, suite: EvalSuite = EVAL_SUITE.REGRESSION): CaseResult {
   const result: CaseResult = {
     id,
+    suite,
     mustPass,
     duplicate: score.duplicate,
     valid: score.valid,
@@ -191,7 +200,7 @@ function collectChanges(changes: CaseChange[], before: CaseResult, row: CaseResu
 }
 
 function caseBroke(row: CaseResult, before: CaseResult | undefined): boolean {
-  if (!row.mustPass || !before) return false
+  if (row.suite !== EVAL_SUITE.REGRESSION || !row.mustPass || !before) return false
   return modelPassed(before) && !modelPassed(row)
 }
 

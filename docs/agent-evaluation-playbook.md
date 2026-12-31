@@ -6,7 +6,13 @@ The goal is regression detection. A regression is a quality drop after a code, p
 
 Each stage below has a status. The status is `open` or `done`.
 
-## 1. The two suites
+## 2. Stage delivery
+
+Implement each stage from the latest `develop` branch on a new feature branch. Open a pull request from that branch into `develop`. Do not implement a stage directly on `develop`.
+
+Wait for the pull request checks and the stage's done criteria to pass. Merge the pull request into `develop`. Start the next stage from the updated `develop` branch on a new feature branch. Repeat this process until all stages are done.
+
+## 3. The two suites
 
 A regression suite holds cases the agent already handles. Those cases should pass nearly every time. A capability suite holds cases the agent still misses. A low score there is a climb. It is not a merge gate.
 
@@ -14,7 +20,7 @@ A must-pass case is a regression case that passed on every A/A run. A/A means th
 
 A code check is stable. A second refund is a code check. A model check can move when the code stays the same. Policy match, item match, handoff, and a bad reply are model checks.
 
-## 2. Stages
+## 4. Stages
 
 ### Stage 1. Repair the saved set
 
@@ -28,13 +34,13 @@ Done when the saved case file and the dispute file list the same ids, the scores
 
 ### Stage 2. Split the suites
 
-Status: open
+Status: done
 
-Tag each dispute as `regression` or `capability`. The regression set holds the money paths. Those paths are the lost mug refund, the lamp wait, the coat deny, the $100.00 and $100.01 boundary, the crash that must not pay twice, and the comment that fights the claim.
+Tag each dispute as `regression` or `capability`. The regression set holds the money paths. Those paths are the lost mug refund, the lamp wait, the coat deny, the $100.00 and $100.01 boundary, the crash that must not pay twice, and the comment that fights the claim. The golden set includes a post-refund crash case.
 
-The capability set holds the current misses. A capability flip stays in the report. It does not fail the job.
+The capability set holds the current misses. A capability flip stays in the report. It does not fail the job by itself. The eval prints every metric for each suite.
 
-Done when every dispute has one suite tag, and the eval prints a score for each suite.
+Done when every dispute has exactly one suite tag, and the eval prints every metric for each suite.
 
 ### Stage 3. Measure noise with A/A
 
@@ -82,7 +88,7 @@ After stage 6, run A/A again on `develop`. Save the new median baseline. Do not 
 
 Done when `develop` holds the new A/A report and the new median baseline, and a later eval on staging passes the gate.
 
-## 3. After the stages
+## 5. After the stages
 
 When a real case goes wrong, add that case to `disputes.jsonl`. Then run A/A again before you raise the baseline.
 
