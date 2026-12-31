@@ -51,8 +51,9 @@ async function main(): Promise<void> {
   const scored = []
   const scoredById = new Map<string, ReturnType<typeof scoreRun>>()
   const cases: CaseResult[] = []
-  for (const row of rows) {
+  for (const [index, row] of rows.entries()) {
     const suite = readSuite(row)
+    console.error(`eval ${index + 1}/${rows.length} ${row.id} ${suite} started`)
     const sandboxToken = await createSandbox()
     await postDispute(sandboxToken, row)
     const actual = await readDispute(sandboxToken, row.input.disputeId)
@@ -61,6 +62,7 @@ async function main(): Promise<void> {
     scored.push(score)
     scoredById.set(row.id, score)
     cases.push(caseResult(row.id, row.mustPass === true, score, suite))
+    console.error(`eval ${index + 1}/${rows.length} ${row.id} ${suite} completed`)
   }
   const metrics = summarize(scored, 1)
   applyGate(metrics, cases, saved, scoredById)
