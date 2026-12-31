@@ -172,6 +172,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm turbo run build --filter=evals...
       - name: Score the golden set
         env:
           EVAL_TOKEN: ${{ secrets.EVAL_TOKEN }}
