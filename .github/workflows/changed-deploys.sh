@@ -16,7 +16,7 @@ fi
 while IFS= read -r file; do
   [ -z "$file" ] && continue
   case "$file" in
-    apps/web/*|packages/domain/*|pnpm-lock.yaml|pnpm-workspace.yaml|package.json|turbo.json|.github/workflows/deploy-web.yml|.github/workflows/changed-deploys.sh)
+    apps/web/*|apps/evals/baseline.json|packages/domain/*|pnpm-lock.yaml|pnpm-workspace.yaml|package.json|turbo.json|.github/workflows/deploy-web.yml|.github/workflows/changed-deploys.sh)
       web=true
       ;;
   esac

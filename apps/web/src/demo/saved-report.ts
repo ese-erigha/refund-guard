@@ -8,6 +8,15 @@ export type SavedReport = {
   handoff: number
   briefGrounding: number
   policyExtraction: number
+  suites: {
+    regression: SavedSuite
+    capability: SavedSuite
+  }
+}
+
+type SavedSuite = {
+  cases: number
+  metrics: Pick<SavedReport, 'policyCompliance' | 'duplicateSideEffects' | 'schemaValidity' | 'itemMatch' | 'handoff' | 'policyExtraction'>
 }
 
 export const SAVED_REPORT: SavedReport = {
@@ -18,4 +27,5 @@ export const SAVED_REPORT: SavedReport = {
   handoff: baseline.metrics.handoff,
   briefGrounding: baseline.metrics.briefGrounding,
   policyExtraction: baseline.metrics.policyExtraction,
+  suites: baseline.suites,
 }

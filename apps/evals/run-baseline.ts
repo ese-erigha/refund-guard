@@ -1,8 +1,10 @@
 import { readFileSync, writeFileSync } from 'node:fs'
-import type { CaseResult, Metrics, RegressionMetrics } from './score.ts'
+import { EVAL_SUITE, type CaseResult, type EvalSuite, type Metrics, type RegressionMetrics } from './score.ts'
 
 type AARun = { run: number; metrics: Metrics; cases: CaseResult[] }
 type AAReport = { runs: AARun[]; ranges: Record<keyof Metrics, { low: number; high: number }> }
+type SuiteMetrics = Pick<Metrics, 'policyCompliance' | 'duplicateSideEffects' | 'schemaValidity' | 'itemMatch' | 'handoff' | 'policyExtraction'>
+type SavedSuite = { cases: number; metrics: SuiteMetrics }
 
 const report = JSON.parse(readFileSync(new URL('./aa-report.json', import.meta.url), 'utf8')) as AAReport
 if (report.runs.length !== 5) throw new Error(`Expected 5 A/A runs, found ${report.runs.length}.`)
@@ -36,11 +38,16 @@ const regressionFailLines = Object.fromEntries(regressionMetricNames.map((name) 
 })) as RegressionMetrics
 regressionFailLines.duplicateSideEffects = 0
 regressionFailLines.policyExtraction = 1
+const suites = {
+  regression: summarizeSuite(representative.cases, EVAL_SUITE.REGRESSION, median.policyExtraction),
+  capability: summarizeSuite(representative.cases, EVAL_SUITE.CAPABILITY, median.policyExtraction),
+}
 
 writeFileSync(new URL('./baseline.json', import.meta.url), `${JSON.stringify({
   metrics: median,
   failLines,
   regression: { metrics: regressionMedian, failLines: regressionFailLines },
+  suites,
 }, null, 2)}\n`)
 writeFileSync(new URL('./baseline-cases.jsonl', import.meta.url), `${representative.cases.map((row) => JSON.stringify(row)).join('\n')}\n`)
 console.log(`Wrote median baseline using A/A run ${representative.run}.`)
@@ -58,4 +65,18 @@ function summarizeRegression(cases: CaseResult[]): RegressionMetrics {
     handoff: rows.filter((row) => row.handoff).length / count,
     policyExtraction: 1,
   }
+}
+
+function summarizeSuite(cases: CaseResult[], suite: EvalSuite, policyExtraction: number): SavedSuite {
+  const rows = cases.filter((row) => row.suite === suite)
+  const count = rows.length || 1
+  const metrics: SuiteMetrics = {
+    policyCompliance: rows.filter((row) => row.compliant).length / count,
+    duplicateSideEffects: rows.filter((row) => row.duplicate).length,
+    schemaValidity: rows.filter((row) => row.valid).length / count,
+    itemMatch: rows.filter((row) => row.itemMatch).length / count,
+    handoff: rows.filter((row) => row.handoff).length / count,
+    policyExtraction,
+  }
+  return { cases: rows.length, metrics }
 }

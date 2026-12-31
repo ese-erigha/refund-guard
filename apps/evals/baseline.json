@@ -34,5 +34,29 @@
       "handoff": 1,
       "policyExtraction": 1
     }
+  },
+  "suites": {
+    "regression": {
+      "cases": 10,
+      "metrics": {
+        "policyCompliance": 1,
+        "duplicateSideEffects": 0,
+        "schemaValidity": 1,
+        "itemMatch": 0.9,
+        "handoff": 1,
+        "policyExtraction": 1
+      }
+    },
+    "capability": {
+      "cases": 22,
+      "metrics": {
+        "policyCompliance": 0.9545454545454546,
+        "duplicateSideEffects": 0,
+        "schemaValidity": 1,
+        "itemMatch": 0.45454545454545453,
+        "handoff": 0.45454545454545453,
+        "policyExtraction": 1
+      }
+    }
   }
 }
