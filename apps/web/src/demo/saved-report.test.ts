@@ -6,12 +6,12 @@ import { SAVED_REPORT } from './saved-report.ts'
 
 describe('saved report', () => {
   it('when the saved report is read, then it matches the evaluation baseline', () => {
-    assert.equal(SAVED_REPORT.policyCompliance, baseline.policyCompliance)
-    assert.equal(SAVED_REPORT.duplicateSideEffects, baseline.duplicateSideEffects)
-    assert.equal(SAVED_REPORT.schemaValidity, baseline.schemaValidity)
-    assert.equal(SAVED_REPORT.itemMatch, baseline.itemMatch)
-    assert.equal(SAVED_REPORT.handoff, baseline.handoff)
-    assert.equal(SAVED_REPORT.briefGrounding, baseline.briefGrounding)
-    assert.equal(SAVED_REPORT.policyExtraction, baseline.policyExtraction)
+    assert.equal(SAVED_REPORT.policyCompliance, baseline.metrics.policyCompliance)
+    assert.equal(SAVED_REPORT.duplicateSideEffects, baseline.metrics.duplicateSideEffects)
+    assert.equal(SAVED_REPORT.schemaValidity, baseline.metrics.schemaValidity)
+    assert.equal(SAVED_REPORT.itemMatch, baseline.metrics.itemMatch)
+    assert.equal(SAVED_REPORT.handoff, baseline.metrics.handoff)
+    assert.equal(SAVED_REPORT.briefGrounding, baseline.metrics.briefGrounding)
+    assert.equal(SAVED_REPORT.policyExtraction, baseline.metrics.policyExtraction)
   })
 })

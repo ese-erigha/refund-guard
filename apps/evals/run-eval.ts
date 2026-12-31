@@ -68,6 +68,8 @@ async function main(): Promise<void> {
   if (capturePath) writeFileSync(capturePath, `${JSON.stringify({ metrics, cases }, null, 2)}\n`)
 }
 
+type EvalBaseline = { metrics: Metrics; failLines: Metrics }
+
 function readSuite(row: Golden): EvalSuite {
   const suites = row.tags.filter((tag) => tag === EVAL_SUITE.REGRESSION || tag === EVAL_SUITE.CAPABILITY)
   if (suites.length !== 1) throw new Error(`${row.id} must have exactly one evaluation suite tag.`)
@@ -126,13 +128,10 @@ function applyGate(metrics: Metrics, cases: CaseResult[], saved: CaseResult[] | 
   printMetrics(metrics)
   printCaseChanges(saved, cases)
   if (process.env.WRITE_BASELINE === ENV_VALUE.TRUE || !saved) writeCases(cases)
-  if (process.env.WRITE_BASELINE === ENV_VALUE.TRUE) {
-    writeFileSync(new URL('./baseline.json', import.meta.url), `${JSON.stringify(metrics, null, 2)}\n`)
-    return
-  }
+  if (process.env.WRITE_BASELINE === ENV_VALUE.TRUE) return
   if (process.env.AA_CAPTURE_FILE) return
-  const baseline = JSON.parse(readFileSync(new URL('./baseline.json', import.meta.url), 'utf8')) as Metrics
-  const metricsCode = evaluationExitCode(metrics, baseline)
+  const baseline = JSON.parse(readFileSync(new URL('./baseline.json', import.meta.url), 'utf8')) as EvalBaseline
+  const metricsCode = evaluationExitCode(metrics, baseline.metrics, baseline.failLines)
   const casesCode = caseExitCode(cases, saved)
   if (metricsCode === 1 || casesCode === 1) process.exitCode = 1
 }

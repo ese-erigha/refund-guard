@@ -11,12 +11,14 @@ Each dispute runs in its own sandbox. The saved case file lists the same ids as 
 A code check is stable. The job fails on a code break.
 
 - A dispute sends two refunds.
-- A score falls more than 0.02 below `baseline.json`.
+- A score falls below its measured fail line in `baseline.json`.
 - A must-pass dispute passed in the saved file and now fails.
 
 A model check can move when the code stays the same. The model checks are the policy match, the item match, the handoff match, and a bad reply. A handoff means the system stops and a person must choose the items. A bad reply means the model output does not match the expected shape.
 
-A model flip does not fail the job by itself. The pull request comment lists each dispute that changed. The saved file `baseline.json` holds the lowest score from the API runs of this code. A later run fails only when a score falls more than 0.02 below that low score.
+A model flip does not fail the job by itself. The pull request comment lists each dispute that changed. `baseline.json` holds the median score from five A/A runs and the low score measured for each metric. A later run fails when a score falls below that A/A low. Duplicate refunds must stay at zero, and policy extraction must stay at one.
+
+Run `pnpm --filter evals aa` to record five sequential live staging runs, then run `pnpm --filter evals baseline` to write the median baseline and the per-case rows from the run closest to the median score vector.
 
 ## One line per dispute
 

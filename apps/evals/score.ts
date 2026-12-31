@@ -90,23 +90,21 @@ function proposedItems(steps: NonNullable<MetricResult['steps']>): ClaimItem[] |
   return null
 }
 
-export function evaluationExitCode(metrics: Metrics, baseline: Metrics): number {
+export function evaluationExitCode(metrics: Metrics, baseline: Metrics, failLines?: Metrics): number {
   if (metrics.duplicateSideEffects > baseline.duplicateSideEffects) return 1
-  if (scoreDropped(metrics, baseline)) return 1
+  if (scoreDropped(metrics, baseline, failLines)) return 1
   return 0
 }
 
-function scoreDropped(metrics: Metrics, baseline: Metrics): boolean {
-  if (below(metrics.policyCompliance, baseline.policyCompliance)) return true
-  if (below(metrics.schemaValidity, baseline.schemaValidity)) return true
-  if (below(metrics.handoff, baseline.handoff)) return true
-  if (below(metrics.itemMatch, baseline.itemMatch)) return true
-  if (below(metrics.briefGrounding, baseline.briefGrounding)) return true
-  return below(metrics.policyExtraction, baseline.policyExtraction)
-}
-
-function below(actual: number, expected: number): boolean {
-  return actual + SCORE_DROP < expected
+function scoreDropped(metrics: Metrics, baseline: Metrics, failLines?: Metrics): boolean {
+  const floor = failLines ?? baseline
+  const isBelow = (actual: number, expected: number): boolean => failLines ? actual < expected : actual + SCORE_DROP < expected
+  if (isBelow(metrics.policyCompliance, floor.policyCompliance)) return true
+  if (isBelow(metrics.schemaValidity, floor.schemaValidity)) return true
+  if (isBelow(metrics.handoff, floor.handoff)) return true
+  if (isBelow(metrics.itemMatch, floor.itemMatch)) return true
+  if (isBelow(metrics.briefGrounding, floor.briefGrounding)) return true
+  return isBelow(metrics.policyExtraction, floor.policyExtraction)
 }
 
 export type CaseResult = {

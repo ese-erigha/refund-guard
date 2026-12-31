@@ -161,6 +161,6 @@ This file lists each feature, its phase, and the checks that prove it. Each chec
   - Check: `pnpm --filter evals eval` prints every metric in [prd.md](prd.md), section 8, and follows the gate in [tech-spec.md](tech-spec.md), section 13.1.
   - Check: the evaluation sandbox uses the live model even when the demo budget is spent.
 - **F-31: CI gate and nightly evaluation.** A pull request deploys a preview and sends the 32 disputes to that API. The nightly job sends the same 32 disputes to staging.
-  - Check: a score that drops by more than 0.02 below `baseline.json` fails the job.
+  - Check: a score below its measured A/A fail line in `baseline.json` fails the job.
   - Check: a rise in the duplicate refund count fails the job.
   - Check: `AGENT_MODEL_ID` is `anthropic/claude-haiku-5.5`. The evaluation report records how that model scored.
