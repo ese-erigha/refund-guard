@@ -9,12 +9,10 @@ export type Route =
   | { name: 'trace'; traceId: string }
   | { name: 'compare' }
   | { name: 'evals' }
-  | { name: 'queue' }
   | { name: 'missing' }
 
 export function parseRoute(pathname: string): Route {
   if (pathname === '/') return { name: 'orders' }
-  if (pathname === '/queue') return { name: 'queue' }
   if (pathname === '/compare') return { name: 'compare' }
   if (pathname === '/evals') return { name: 'evals' }
   const trace = TRACE_PATH.exec(pathname)

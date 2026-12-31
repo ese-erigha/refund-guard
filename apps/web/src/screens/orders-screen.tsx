@@ -52,7 +52,7 @@ export function OrdersScreen() {
 }
 
 function OrderRow({ order, cases }: { order: CatalogOrder; cases: WaitingRow[] }) {
-  const href = `/orders/${order.orderId}`
+  const href = orderHref(order, cases)
   return (
     <tr className="cursor-pointer hover:bg-sunken" onClick={() => navigate(href)}>
       <td className="px-5 py-4">
@@ -77,6 +77,12 @@ function orderCaseLabel(order: CatalogOrder, cases: WaitingRow[]): string {
   if (latest.outcome === OUTCOME.REJECTED_BY_OPERATOR) return 'Rejected'
   if (latest.outcome === OUTCOME.DENIED) return 'Denied'
   return orderStatusLabel(order)
+}
+
+function orderHref(order: CatalogOrder, cases: WaitingRow[]): string {
+  const latest = latestCase(order.orderId, cases)
+  if (!latest) return `/orders/${order.orderId}`
+  return `/cases/${latest.disputeId}`
 }
 
 function latestCase(orderId: string, cases: WaitingRow[]): WaitingRow | null {

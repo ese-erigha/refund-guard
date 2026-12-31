@@ -1018,7 +1018,7 @@ The CI token has Workers Scripts Edit, D1 Edit, Queues Edit, and Account Setting
 ## 15. Operations
 
 - **A run looks stuck.** Read the trace on the dispute screen. The sweeper already calls `kick()` every 5 minutes. A run that stays `RUNNING` with failed ledger checks in the logs is waiting on the commerce service. Do not close it by hand.
-- **The queue screen is behind.** Look for projector errors in the logs. With no errors, raise `maxConcurrency` on the events consumer, then deploy.
+- **The orders list is behind.** Look for projector errors in the logs. With no errors, raise `maxConcurrency` on the events consumer, then deploy.
 - **Dead-letter messages.** Read them in the dashboard. Fix the cause. The next state change of that dispute brings its index row up to date. A terminal run has no next change, so its queue row stays stale until the sandbox expires. The dispute screen still shows the true state.
 - **Model provider outage.** AI Gateway moves to the fallback model. When both fail, runs fail with `RETRIES_EXHAUSTED` before any side effect.
 - **A script gets error 1010.** Browser Integrity Check on `workers.dev` blocked its user agent. The request never reached the Worker, so Worker logs show nothing. Send a descriptive `User-Agent`, such as `refund-guard-smoke/1.0`.

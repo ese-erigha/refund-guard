@@ -8,12 +8,7 @@ export function AppHeader() {
         <AppLink href="/" className="text-[17px] font-semibold tracking-[-0.02em] text-ink">
           RefundGuard
         </AppLink>
-        <div className="flex items-center gap-5">
-          <AppLink href="/queue" className="text-sm text-ink">
-            Needs review
-          </AppLink>
-          <ResetButton />
-        </div>
+        <ResetButton />
       </div>
     </header>
   )

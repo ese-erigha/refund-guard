@@ -15,4 +15,8 @@ describe('route', () => {
   it('when the path is the scores page, then the route is evals', () => {
     assert.deepEqual(parseRoute('/evals'), { name: 'evals' })
   })
+
+  it('when the path is the old review list, then the route is missing', () => {
+    assert.deepEqual(parseRoute('/queue'), { name: 'missing' })
+  })
 })

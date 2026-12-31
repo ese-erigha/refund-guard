@@ -1,4 +1,4 @@
-import { CHAOS_MODE, MODEL_MODE, READ_TOOL, RUN_STATUS } from 'refund-guard-domain'
+import { CHAOS_MODE, MODEL_MODE, READ_TOOL } from 'refund-guard-domain'
 
 import type { ApiResult } from './http-client.ts'
 import { requestWithSandbox } from './sandboxes.service.ts'
@@ -36,11 +36,6 @@ function complaintBody(input: ComplaintInput): FileComplaint {
 export async function getDispute(disputeId: string): Promise<ApiResult<DisputeDetail>> {
   const request = { path: `/api/v1/disputes/${disputeId}` }
   return requestWithSandbox<DisputeDetail>(request)
-}
-
-export async function listWaitingDisputes(): Promise<ApiResult<DisputeList>> {
-  const request = { path: `/api/v1/disputes?status=${RUN_STATUS.AWAITING_APPROVAL}` }
-  return requestWithSandbox<DisputeList>(request)
 }
 
 export async function listDisputes(): Promise<ApiResult<DisputeList>> {

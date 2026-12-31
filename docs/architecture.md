@@ -38,7 +38,7 @@ These rules hold in every component.
       │ HTTPS
       ▼
 ┌──────── refund-guard-staging-web (Worker) ────────┐
-│  static assets: scenarios, queue, dispute screens  │
+│  static assets: order, dispute screens  │
 └────────────────────────────────────────────────────┘
       │ fetch from the web origin, CORS
       │ Authorization: Bearer <sandbox token>
@@ -105,7 +105,7 @@ The object name is `{tenantId}:{disputeId}`. The same dispute always reaches the
 
 - D1 database `refund-guard-staging-db`.
 - `tenant` holds each sandbox and its expiry.
-- `dispute_index` is a projection of each run. The queue consumer writes it. The queue screen and the stuck-run sweeper read it.
+- `dispute_index` is a projection of each run. The queue consumer writes it. The orders screen and the stuck-run sweeper read it.
 - The source of truth for one run is its `DisputeRun` object. `dispute_index` can lag by seconds.
 
 ### 4.6 Events queue
@@ -159,10 +159,10 @@ Every state event carries the run `version`. The version increases by one on eac
 
 The outbox table is required. The events queue is a choice.
 
-- **Chosen: outbox → queue → projector → D1.** The projector writes up to 100 rows in one D1 batch. A slow D1 delays the queue screen. It does not delay any run, because no alarm waits on D1.
+- **Chosen: outbox → queue → projector → D1.** The projector writes up to 100 rows in one D1 batch. A slow D1 delays the orders list. It does not delay any run, because no alarm waits on D1.
 - **Direct writes: outbox → D1.** The object writes its own version-guarded upsert and keeps the outbox row until the write succeeds. This removes the queue and the projector. D1 then takes one single write per state change, one query at a time. A slow D1 holds up alarm handlers.
 
-Revisit this choice only when the queue screen falls behind at real traffic and consumer tuning does not fix it.
+Revisit this choice only when the orders list falls behind at real traffic and consumer tuning does not fix it.
 
 ## 6. Run execution model
 
@@ -280,7 +280,7 @@ A mutating call that exhausts its retries does not fail the run at once.
 - The reviewer brief (section 6.4) sits at the top of a paused dispute.
 - A paused run has no timeout. It waits for a decision. When the sandbox expires, the run purges itself like any other run.
 - An approval records a `decision` step. In the same transaction, it records the pending action as a started tool step. The next alarm executes that step.
-- The visitor files the complaint and reviews it in one web app. After submit they stay on the dispute screen. A paused run reveals the review on that screen. The queue is the way back to a paused run, and it reads `dispute_index`. A paused run appears there within seconds. No notification is sent.
+- The visitor files the complaint and reviews it in one web app. After submit they stay on the dispute screen. A paused run reveals the review on that screen. The orders list is the way back to a paused run, and it reads `dispute_index`. A paused run appears there within seconds. No notification is sent.
 
 ## 11. Model integration
 
@@ -344,7 +344,7 @@ One environment, `staging`, hosts the public demo. The repo starts from the temp
 
 ### 17.2 Run storage: object SQLite plus a D1 projection
 
-- **Chosen.** Writes for one run stay inside its object. D1 receives small batched rows for the queue screen.
+- **Chosen.** Writes for one run stay inside its object. D1 receives small batched rows for the orders list.
 - **D1 only.** One database would take every step write from every run. The single writer becomes the ceiling.
 
 ### 17.3 Mutating tools outside the model
@@ -364,7 +364,7 @@ One environment, `staging`, hosts the public demo. The repo starts from the temp
 
 ### 17.6 No notifications
 
-- **Chosen.** The queue screen shows paused disputes. Each pause still writes an event to the events queue through the outbox.
+- **Chosen.** The orders list shows paused disputes. Each pause still writes an event to the events queue through the outbox.
 - **Webhooks.** A merchant system would need them. Version 1 has no merchant systems.
 
 ### 17.7 Policy document, read once

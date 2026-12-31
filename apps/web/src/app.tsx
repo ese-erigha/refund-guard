@@ -5,7 +5,6 @@ import { CompareScreen } from './screens/compare-screen.tsx'
 import { EvalScreen } from './screens/eval-screen.tsx'
 import { OrderScreen } from './screens/order-screen.tsx'
 import { OrdersScreen } from './screens/orders-screen.tsx'
-import { QueueScreen } from './screens/queue-screen.tsx'
 import { TraceScreen } from './screens/trace-screen.tsx'
 import { AppShell } from './shell/app-shell.tsx'
 import { BackLink } from './ui/back-link.tsx'
@@ -22,7 +21,6 @@ export function App() {
       {route.name === 'trace' ? <TraceScreen traceId={route.traceId} /> : null}
       {route.name === 'compare' ? <CompareScreen /> : null}
       {route.name === 'evals' ? <EvalScreen /> : null}
-      {route.name === 'queue' ? <QueueScreen /> : null}
       {route.name === 'missing' ? <MissingScreen /> : null}
     </AppShell>
   )

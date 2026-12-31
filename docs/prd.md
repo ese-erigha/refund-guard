@@ -147,7 +147,7 @@ A run never reports `FAILED` while the result of a refund or a replacement is un
 One web app serves the demo. The visitor files the complaint and reviews it. There is no second site for approval. The web app is separate from the API. It has no storefront screens.
 
 - **Orders.** The order history. Each row shows the items, the placed date, the total, and the status. The columns are Item, Placed, Total, and Status. A delivered box shows Delivered, a vertical bar, and the date. A lost box shows Lost. When the boxes differ, each item keeps its own status. A damage report stays on the shipping note. The list does not mark the order damaged. The visitor writes that in the complaint. The whole row opens the order. The internal order id is not shown. A **Start over** button creates a fresh sandbox. Your old cases are gone.
-- **Needs review.** The disputes in this sandbox that still need a person. A filter can show other statuses. Each row shows the dispute id, the amount, the risk tier, the policy reasons, and the time in the queue. Opening a row returns to that dispute, already on the review. The visitor does not need the queue to decide the case they just filed.
+- **Orders after a complaint.** When an order already has a case, opening that row opens the case. A waiting case is already on the review.
 - **Dispute.** One dispute on one screen. Submit leaves the visitor here. The screen has two stages.
   - **Working**, while the status is `PENDING` or `RUNNING`. The trace grows. Approve and Reject stay hidden.
   - **Your decision**, when the status becomes `AWAITING_APPROVAL`. The same screen asks you to approve or reject the complaint. The brief and the decision controls appear after the complaint and the shipping note.

@@ -74,7 +74,7 @@ Try the $450 order. The assistant gathers the same kind of facts, but the policy
 
 The note says what the customer said, what the records show, and a recommendation. Each sentence points at the record or the policy page it came from. If a sentence mentions something those records do not show, the app replaces the note with a plain summary.
 
-The case page shows Back to orders at the top. Needs review in the header opens the list of cases that still need a person. The needs review page shows Back to orders at the top. Opening a row returns you to that case, already on the review. You do not need that list to approve the case in front of you.
+The case page shows Back to orders at the top. If you leave a waiting case, open that order again. The row opens the case, already on the review.
 
 You choose:
 
