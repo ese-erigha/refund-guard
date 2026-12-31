@@ -1,6 +1,5 @@
 import { useState } from 'react'
 
-import { navigate } from '../routing/navigate.ts'
 import { resetSandbox } from '../services/api/sandboxes.service.ts'
 import { BUTTON_VARIANT, Button } from '../ui/button.tsx'
 
@@ -20,7 +19,7 @@ export function ResetButton() {
       setError(result.error.message)
       return
     }
-    navigate('/')
+    window.location.assign('/')
   }
 
   return (

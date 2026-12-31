@@ -21,6 +21,11 @@ describe('screen source', () => {
     assert.equal(source.includes('order.orderId}</p>'), false)
   })
 
+  it('when start over finishes, then the page reloads the new visit', () => {
+    const source = readFileSync(join(root, 'shell/reset-button.tsx'), 'utf8')
+    assert.match(source, /window\.location\.assign\('\/'\)/)
+  })
+
   it('when the order screen source is read, then it has no claim-type control', () => {
     const source = readFileSync(join(root, 'screens/order-screen.tsx'), 'utf8')
     assert.equal(source.includes('<select'), false)
