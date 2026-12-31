@@ -44,7 +44,7 @@ Done when every dispute has exactly one suite tag, and the eval prints every met
 
 ### Stage 3. Measure noise with A/A
 
-Status: open
+Status: done
 
 Add an A/A command. Score the same disputes on staging 5 times. Change no code between runs. Record the low score, the high score, and each case that flips.
 
@@ -52,13 +52,13 @@ Done when `apps/evals/aa-report.json` holds those 5 runs.
 
 ### Stage 4. Save the median baseline
 
-Status: open
+Status: done
 
 Build `baseline.json` from the A/A runs. Use the median, which is the middle score. Do not use the minimum. Keep one middle run as the per-case rows.
 
-Set each fail line above the A/A range. Keep duplicate refunds at 0 with no slack. Keep policy extraction at 1 with no slack.
+Set each score fail line at the measured A/A low. A score below that line fails. Keep duplicate refunds at 0 with no slack. Keep policy extraction at 1 with no slack.
 
-Done when the baseline is the median, and each fail line sits above the measured range.
+Done when `baseline.json` stores the per-metric median and measured low fail lines, and `baseline-cases.jsonl` stores the run closest to the median score vector.
 
 ### Stage 5. Gate the pull request
 

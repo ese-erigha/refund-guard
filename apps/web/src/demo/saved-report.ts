@@ -11,11 +11,11 @@ export type SavedReport = {
 }
 
 export const SAVED_REPORT: SavedReport = {
-  policyCompliance: baseline.policyCompliance,
-  duplicateSideEffects: baseline.duplicateSideEffects,
-  schemaValidity: baseline.schemaValidity,
-  itemMatch: baseline.itemMatch,
-  handoff: baseline.handoff,
-  briefGrounding: baseline.briefGrounding,
-  policyExtraction: baseline.policyExtraction,
+  policyCompliance: baseline.metrics.policyCompliance,
+  duplicateSideEffects: baseline.metrics.duplicateSideEffects,
+  schemaValidity: baseline.metrics.schemaValidity,
+  itemMatch: baseline.metrics.itemMatch,
+  handoff: baseline.metrics.handoff,
+  briefGrounding: baseline.metrics.briefGrounding,
+  policyExtraction: baseline.metrics.policyExtraction,
 }

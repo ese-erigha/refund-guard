@@ -1,9 +1,20 @@
 {
-  "policyCompliance": 0.96875,
-  "duplicateSideEffects": 0,
-  "schemaValidity": 1,
-  "itemMatch": 0.59375,
-  "handoff": 0.625,
-  "briefGrounding": 0.3,
-  "policyExtraction": 1
+  "metrics": {
+    "policyCompliance": 0.96875,
+    "duplicateSideEffects": 0,
+    "schemaValidity": 1,
+    "itemMatch": 0.59375,
+    "handoff": 0.625,
+    "briefGrounding": 0.2,
+    "policyExtraction": 1
+  },
+  "failLines": {
+    "policyCompliance": 0.96875,
+    "duplicateSideEffects": 0,
+    "schemaValidity": 0.96875,
+    "itemMatch": 0.5625,
+    "handoff": 0.59375,
+    "briefGrounding": 0.09090909090909091,
+    "policyExtraction": 1
+  }
 }

@@ -14,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       write_baseline:
-        description: "Write baseline.json from this run and open a pull request"
+        description: "Write baseline.json from five live A/A runs and open a pull request"
         required: true
         type: boolean
         default: false
@@ -207,7 +207,11 @@ jobs:
         if: inputs.write_baseline
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EVAL_TOKEN: ${{ secrets.EVAL_TOKEN }}
+          EVAL_MODE: live
         run: |
+          pnpm --filter evals aa
+          pnpm --filter evals baseline
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B eval-baseline
