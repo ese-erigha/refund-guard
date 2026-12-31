@@ -84,9 +84,11 @@ Done when a live staging run scores 1 on policy compliance for the regression su
 
 ### Stage 7. Refresh the baseline on develop
 
-Status: open
+Status: done
 
 After stage 6, run A/A again on `develop`. Save the new median baseline. Do not save a pull request run as the baseline.
+
+Five live staging runs on `develop` produced the report and median baseline. A later staging evaluation passed the gate. Regression policy compliance scored 1 and duplicate refunds scored 0.
 
 Done when `develop` holds the new A/A report and the new median baseline, and a later eval on staging passes the gate.
 
