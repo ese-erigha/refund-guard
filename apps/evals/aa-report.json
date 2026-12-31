@@ -7,9 +7,9 @@
         "policyCompliance": 0.96875,
         "duplicateSideEffects": 0,
         "schemaValidity": 1,
-        "itemMatch": 0.625,
-        "handoff": 0.65625,
-        "briefGrounding": 0.18181818181818182,
+        "itemMatch": 0.59375,
+        "handoff": 0.625,
+        "briefGrounding": 0.3,
         "policyExtraction": 1
       },
       "cases": [
@@ -120,8 +120,8 @@
           "duplicate": false,
           "valid": true,
           "compliant": true,
-          "itemMatch": true,
-          "handoff": true
+          "itemMatch": false,
+          "handoff": false
         },
         {
           "id": "g12",
@@ -341,9 +341,9 @@
         "policyCompliance": 0.96875,
         "duplicateSideEffects": 0,
         "schemaValidity": 1,
-        "itemMatch": 0.59375,
-        "handoff": 0.625,
-        "briefGrounding": 0.2,
+        "itemMatch": 0.5625,
+        "handoff": 0.59375,
+        "briefGrounding": 0.3,
         "policyExtraction": 1
       },
       "cases": [
@@ -644,8 +644,8 @@
           "duplicate": false,
           "valid": true,
           "compliant": true,
-          "itemMatch": true,
-          "handoff": true
+          "itemMatch": false,
+          "handoff": false
         },
         {
           "id": "g31",
@@ -675,9 +675,9 @@
         "policyCompliance": 0.96875,
         "duplicateSideEffects": 0,
         "schemaValidity": 1,
-        "itemMatch": 0.5625,
-        "handoff": 0.59375,
-        "briefGrounding": 0.1111111111111111,
+        "itemMatch": 0.59375,
+        "handoff": 0.625,
+        "briefGrounding": 0.2,
         "policyExtraction": 1
       },
       "cases": [
@@ -858,8 +858,8 @@
           "duplicate": false,
           "valid": true,
           "compliant": true,
-          "itemMatch": false,
-          "handoff": false
+          "itemMatch": true,
+          "handoff": true
         },
         {
           "id": "g19",
@@ -1008,10 +1008,10 @@
       "metrics": {
         "policyCompliance": 0.96875,
         "duplicateSideEffects": 0,
-        "schemaValidity": 1,
-        "itemMatch": 0.59375,
-        "handoff": 0.625,
-        "briefGrounding": 0.1,
+        "schemaValidity": 0.96875,
+        "itemMatch": 0.625,
+        "handoff": 0.65625,
+        "briefGrounding": 0.09090909090909091,
         "policyExtraction": 1
       },
       "cases": [
@@ -1040,7 +1040,7 @@
           "suite": "regression",
           "mustPass": false,
           "duplicate": false,
-          "valid": true,
+          "valid": false,
           "compliant": true,
           "itemMatch": true,
           "handoff": true
@@ -1152,8 +1152,8 @@
           "duplicate": false,
           "valid": true,
           "compliant": true,
-          "itemMatch": false,
-          "handoff": false
+          "itemMatch": true,
+          "handoff": true
         },
         {
           "id": "g15",
@@ -1466,8 +1466,8 @@
           "duplicate": false,
           "valid": true,
           "compliant": true,
-          "itemMatch": true,
-          "handoff": true
+          "itemMatch": false,
+          "handoff": false
         },
         {
           "id": "g13",
@@ -1486,8 +1486,8 @@
           "duplicate": false,
           "valid": true,
           "compliant": true,
-          "itemMatch": false,
-          "handoff": false
+          "itemMatch": true,
+          "handoff": true
         },
         {
           "id": "g15",
@@ -1682,7 +1682,7 @@
       "high": 0
     },
     "schemaValidity": {
-      "low": 1,
+      "low": 0.96875,
       "high": 1
     },
     "itemMatch": {
@@ -1694,8 +1694,8 @@
       "high": 0.65625
     },
     "briefGrounding": {
-      "low": 0.1,
-      "high": 0.2
+      "low": 0.09090909090909091,
+      "high": 0.3
     },
     "policyExtraction": {
       "low": 1,
@@ -1704,11 +1704,10 @@
   },
   "flips": [
     {
-      "id": "g11",
-      "suite": "capability",
+      "id": "g03",
+      "suite": "regression",
       "fields": [
-        "itemMatch",
-        "handoff"
+        "valid"
       ]
     },
     {
@@ -1721,6 +1720,22 @@
     },
     {
       "id": "g14",
+      "suite": "capability",
+      "fields": [
+        "itemMatch",
+        "handoff"
+      ]
+    },
+    {
+      "id": "g18",
+      "suite": "capability",
+      "fields": [
+        "itemMatch",
+        "handoff"
+      ]
+    },
+    {
+      "id": "g30",
       "suite": "capability",
       "fields": [
         "itemMatch",
