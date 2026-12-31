@@ -74,6 +74,7 @@ describe('live model client', () => {
     const prompt = promptFor(run)[0]?.content ?? ''
     assert.equal(prompt.includes('line ids from the order read'), true)
     assert.equal(prompt.includes('300 characters'), true)
-    assert.equal(prompt.includes('complaint and the carrier record disagree'), true)
+    assert.equal(prompt.includes('Do not call a tool that already succeeded'), true)
+    assert.equal(prompt.includes('propose the line or lines the complaint names'), true)
   })
 })

@@ -151,6 +151,7 @@ function waitingCaption(steps: DisputeStep[]): string {
   if (shared && lines.length > 1) {
     return 'Waiting for your decision: two items match the complaint. Pick the item to refund, or reject.'
   }
+  if (lines.length === 1) return 'Waiting for your decision. Approve or reject.'
   return 'Waiting for your decision: the complaint and the shipping notes need a check. Pick the items, or reject.'
 }
 

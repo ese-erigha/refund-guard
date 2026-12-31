@@ -118,12 +118,27 @@ describe('scripted runs', () => {
     })
   })
 
-  it('when the planner never proposes, then the run fails after eight model steps', () => {
+  it('when the planner never proposes, then the run fails after a repeated bad order id', () => {
     const commerce = world()
-    const plan = (): Plan => ({ type: 'call_tool', tool: READ_TOOL.GET_ORDER, args: { orderId: 'order-lost-mug' } })
+    const plan = (run: RunRecord): Plan => {
+      if (!run.order) return { type: 'call_tool', tool: READ_TOOL.GET_ORDER, args: { orderId: 'order-lost-mug' } }
+      if (!run.shipments['box-mug']) return { type: 'call_tool', tool: READ_TOOL.GET_SHIPMENT_TRACKING, args: { trackingId: 'box-mug' } }
+      if (!run.riskTier) return { type: 'call_tool', tool: READ_TOOL.GET_USER_RISK_PROFILE, args: { userId: 'user-low' } }
+      return { type: 'call_tool', tool: READ_TOOL.GET_ORDER, args: { orderId: 'other-order' } }
+    }
     return launch(commerce, 'lost-mug', 'd-loop', { plan }).then((run) => {
-      assert.equal(run.failureReason, FAILURE_REASON.MAX_STEPS_EXCEEDED)
-      assert.equal(run.stepCount, 8)
+      assert.equal(run.failureReason, FAILURE_REASON.CONTRACT_VIOLATION)
+    })
+  })
+
+  it('when the planner reads the order again, then the second read is refused', () => {
+    const commerce = world()
+    const plan = (run: RunRecord): Plan => {
+      if (!run.order) return { type: 'call_tool', tool: READ_TOOL.GET_ORDER, args: { orderId: 'order-lost-mug' } }
+      return { type: 'call_tool', tool: READ_TOOL.GET_ORDER, args: { orderId: 'order-lost-mug' } }
+    }
+    return launch(commerce, 'lost-mug', 'd-reread', { plan }).then((run) => {
+      assert.equal(run.steps.some((step) => step.errorMessage === 'The order was already read.'), true)
     })
   })
 

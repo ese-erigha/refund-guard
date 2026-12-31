@@ -68,7 +68,7 @@ export function DecisionPanel({ detail, onDecided }: { detail: DisputeDetail; on
                   />
                   <span>{lineListName(lines, line)}</span>
                 </span>
-                <span className="text-mute">{shippingNoteLabel({ boxStatus: line.status, deliveredAt: line.deliveredAt, damageReported: line.damageReported })}</span>
+                <span className="text-mute">{line.shipmentRead ? shippingNoteLabel({ boxStatus: line.status, deliveredAt: line.deliveredAt, damageReported: line.damageReported }) : 'Shipping note not read'}</span>
                 <span className="font-mono">{formatMinor(line.amountMinor, currency)}</span>
               </label>
             </li>

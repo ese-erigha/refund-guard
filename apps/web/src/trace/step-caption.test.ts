@@ -27,6 +27,30 @@ describe('trace captions', () => {
     assert.equal(lines.at(-1), 'Waiting for your decision: the amount is $450.00, which is over the $100.00 limit. Approve or reject.')
   })
 
+  it('when one item waits after a handoff, then the line asks to approve or reject', () => {
+    const order = orderById(ORDER_ID.MUG)
+    assert.ok(order)
+    const script = buildScript({ order, disputeId: 'd-one', customerMessage: 'The mug never came.', fault: false })
+    const steps = script.steps.filter((step) => step.kind !== 'policy' && step.name !== 'refund')
+    const handoff: DisputeStep = {
+      seq: 20,
+      kind: STEP_KIND.MODEL,
+      name: MODEL_ANSWER.REQUEST_HUMAN,
+      status: STEP_STATUS.SUCCEEDED,
+      attempt: 1,
+      idempotencyKey: null,
+      input: null,
+      output: { type: MODEL_ANSWER.REQUEST_HUMAN, reason: 'Check.', candidateLineIds: ['mug'] },
+      errorCode: null,
+      errorMessage: null,
+      latencyMs: null,
+      inputTokens: null,
+      outputTokens: null,
+    }
+    const lines = traceRows([...steps, handoff]).flatMap((row) => row.lines)
+    assert.equal(lines.at(-1), 'Waiting for your decision. Approve or reject.')
+  })
+
   it('when two cups match, then the shipping lines use first and second', () => {
     const lines = captions(ORDER_ID.CUPS, 'One cup is cracked.')
     assert.equal(lines[1], 'Read the shipping note for the first White cup: Delivered | Nov 15, 2023, damage note.')

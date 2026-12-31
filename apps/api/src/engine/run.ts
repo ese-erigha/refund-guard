@@ -307,8 +307,17 @@ function guardOutput(run: RunRecord, output: Plan): string | null {
   if (output.type === 'call_tool' && output.tool === READ_TOOL.GET_ORDER && output.args.orderId !== run.input.orderId) {
     return 'The order id does not match the dispute.'
   }
+  if (output.type === 'call_tool' && output.tool === READ_TOOL.GET_ORDER && succeeded(run, READ_TOOL.GET_ORDER)) {
+    return 'The order was already read.'
+  }
+  if (output.type === 'call_tool' && output.tool === READ_TOOL.GET_SHIPMENT_TRACKING && succeeded(run, READ_TOOL.GET_SHIPMENT_TRACKING, output.args.trackingId)) {
+    return 'The box was already read.'
+  }
   if (output.type === 'call_tool' && output.tool === READ_TOOL.GET_USER_RISK_PROFILE && output.args.userId !== run.input.userId) {
     return 'The user id does not match the dispute.'
+  }
+  if (output.type === 'call_tool' && output.tool === READ_TOOL.GET_USER_RISK_PROFILE && succeeded(run, READ_TOOL.GET_USER_RISK_PROFILE)) {
+    return 'The customer was already read.'
   }
   if (output.type === 'propose_resolution') {
     if (!run.order) return 'The order was not read.'

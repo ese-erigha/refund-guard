@@ -118,7 +118,7 @@ function ReviewSummary({ detail }: { detail: DisputeDetail }) {
     <div className="mt-4 text-sm text-ink">
       {records.map((line) => (
         <p key={line.lineId} className="mt-1">
-          {lineListName(records, line)}: {shippingNoteLabel({ boxStatus: line.status, deliveredAt: line.deliveredAt, damageReported: line.damageReported })}
+          {lineListName(records, line)}: {line.shipmentRead ? shippingNoteLabel({ boxStatus: line.status, deliveredAt: line.deliveredAt, damageReported: line.damageReported }) : 'Shipping note not read'}
         </p>
       ))}
       {detail.handoff ? <p className="mt-3">{handoffLine(records)}</p> : null}
@@ -146,5 +146,6 @@ function endingText(detail: DisputeDetail): string {
 function handoffLine(records: { description: string }[]): string {
   const shared = records.some((line) => records.filter((entry) => entry.description === line.description).length > 1)
   if (shared && records.length > 1) return 'Two items match. Pick the item to refund, or reject.'
+  if (records.length === 1) return 'Approve or reject this complaint.'
   return 'The complaint and the shipping notes need a check. Pick the items, or reject.'
 }

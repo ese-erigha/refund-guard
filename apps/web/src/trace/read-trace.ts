@@ -65,7 +65,7 @@ export function readOrderLines(steps: DisputeStep[]): OrderLineView[] {
   })
 }
 
-export function readLineRecords(steps: DisputeStep[]): { lineId: string; description: string; amountMinor: number; status: ShipmentStatus; deliveredAt: number | null; damageReported: boolean }[] {
+export function readLineRecords(steps: DisputeStep[]): { lineId: string; description: string; amountMinor: number; status: ShipmentStatus; deliveredAt: number | null; damageReported: boolean; shipmentRead: boolean }[] {
   const lines = readOrderLines(steps)
   return lines.map((line) => {
     const shipment = shipmentFor(steps, line.lineId)
@@ -76,6 +76,7 @@ export function readLineRecords(steps: DisputeStep[]): { lineId: string; descrip
       status: shipment?.status ?? SHIPMENT_STATUS.DELIVERED,
       deliveredAt: shipment?.deliveredAt ?? null,
       damageReported: shipment?.damageReported ?? false,
+      shipmentRead: shipment !== null,
     }
   })
 }

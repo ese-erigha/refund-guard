@@ -1,4 +1,4 @@
-import { ERROR_CODE } from 'refund-guard-domain'
+import { ERROR_CODE, POLICY_PROSE, renderPolicyPdf } from 'refund-guard-domain'
 import { Hono } from 'hono'
 import { MODEL_MODE } from 'refund-guard-domain'
 import { LIST_LIMIT } from './engine/project-dispute.ts'
@@ -25,6 +25,10 @@ export function createApp(webOrigin: string, shop?: Shop): Hono {
   })
 
   app.get('/health', (c) => c.json({ ok: true }))
+  app.get('/api/v1/policy/document', () => {
+    const bytes = renderPolicyPdf(POLICY_PROSE)
+    return new Response(bytes, { headers: { 'content-type': 'application/pdf' } })
+  })
 
   if (shop) mountShop(app, shop)
 

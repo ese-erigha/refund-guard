@@ -747,6 +747,7 @@ Every route except `POST /api/v1/sandboxes` and `GET /health` needs `Authorizati
 
 - `POST /api/v1/sandboxes`. Body: `{ "turnstileToken" }`, or the header `X-Eval-Token` for the evaluation job. `201` with `{ "sandboxToken", "expiresAt" }`. The call seeds the 20 scenarios.
 - `POST /api/v1/sandboxes/reset`. `201` with a new `sandboxToken` for a new sandbox.
+- `GET /api/v1/policy/document`. The demo policy PDF. No token.
 
 ### 7.2 Scenario routes
 

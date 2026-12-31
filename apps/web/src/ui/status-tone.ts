@@ -18,5 +18,6 @@ export function statusTone(status: RunStatus, outcome: Outcome | null): { label:
   if (outcome === OUTCOME.REFUNDED || outcome === OUTCOME.REPLACED) {
     return { label: 'Refunded', tone: STATUS_TONE.REFUNDED }
   }
+  if (outcome === OUTCOME.REJECTED_BY_OPERATOR) return { label: 'Rejected', tone: STATUS_TONE.DANGER }
   return { label: 'Denied', tone: STATUS_TONE.DANGER }
 }
