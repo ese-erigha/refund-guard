@@ -2,6 +2,7 @@ import {
   ACTION_TYPE,
   CLAIM_READ,
   CLAIM_TYPE,
+  COMMENT_CHECK,
   DEMO_AUTO_APPROVE_MAX_MINOR,
   FAILURE_REASON,
   OPERATOR_DECISION,
@@ -133,19 +134,21 @@ function modelCaption(step: DisputeStep, steps: DisputeStep[]): string {
   if (step.output.type === MODEL_ANSWER.PROPOSE_RESOLUTION) return matchedCaption(step, steps)
   if (step.output.type === CLAIM_READ.CLAIM) return claimCaption(step, steps)
   if (step.output.type === CLAIM_READ.NO_CLAIM) return 'The complaint does not name a claim.'
+  if (step.output.type === COMMENT_CHECK.MATCH) return 'The comment matches the claim.'
+  if (step.output.type === COMMENT_CHECK.CONFLICT) return 'The comment does not match the claim.'
   return 'The case stopped: the reply could not be read.'
 }
 
 function claimCaption(step: DisputeStep, steps: DisputeStep[]): string {
-  if (!isRecord(step.output) || !Array.isArray(step.output.items)) return 'Read the complaint.'
+  if (!isRecord(step.output) || !Array.isArray(step.output.items)) return 'Stored the claim.'
   const lines = readOrderLines(steps)
   const parts = step.output.items.flatMap((item) => {
     if (!isRecord(item) || typeof item.lineId !== 'string' || typeof item.claimType !== 'string') return []
     const matched = { lineId: item.lineId, claimType: item.claimType }
     return [matchedPart(matched, lines, steps)]
   })
-  if (parts.length === 0) return 'Read the complaint.'
-  return `Read the complaint: ${parts.join('. ')}.`
+  if (parts.length === 0) return 'Stored the claim.'
+  return `Stored the claim: ${parts.join('. ')}.`
 }
 
 function matchedCaption(step: DisputeStep, steps: DisputeStep[]): string {
