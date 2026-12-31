@@ -100,13 +100,15 @@ jobs:
           EVAL_TOKEN: ${{ secrets.EVAL_TOKEN }}
           SESSION_SIGNING_KEY: ${{ secrets.SESSION_SIGNING_KEY }}
           TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
+          MCP_TOKEN: ${{ secrets.MCP_TOKEN }}
+          MCP_PUBLIC_TOKEN: ${{ secrets.MCP_PUBLIC_TOKEN }}
         run: |
           worker_name="refund-guard-pr-${{ github.event.pull_request.number }}-api"
           if [ "${#worker_name}" -gt 63 ]; then
             echo "The preview name is longer than 63 characters."
             exit 1
           fi
-          for secret_name in OPENROUTER_API_KEY AI_GATEWAY_TOKEN EVAL_TOKEN SESSION_SIGNING_KEY TURNSTILE_SECRET_KEY; do
+          for secret_name in OPENROUTER_API_KEY AI_GATEWAY_TOKEN EVAL_TOKEN SESSION_SIGNING_KEY TURNSTILE_SECRET_KEY MCP_TOKEN MCP_PUBLIC_TOKEN; do
             secret_value=$(printenv "$secret_name" || true)
             if [ -z "$secret_value" ]; then
               echo "The GitHub secret ${secret_name} is missing."
@@ -131,7 +133,9 @@ jobs:
             --arg eval "$EVAL_TOKEN" \
             --arg signing "$SESSION_SIGNING_KEY" \
             --arg turnstile "$TURNSTILE_SECRET_KEY" \
-            '{OPENROUTER_API_KEY:$openrouter, AI_GATEWAY_TOKEN:$gateway, EVAL_TOKEN:$eval, SESSION_SIGNING_KEY:$signing, TURNSTILE_SECRET_KEY:$turnstile}' \
+            --arg mcp "$MCP_TOKEN" \
+            --arg mcp_public "$MCP_PUBLIC_TOKEN" \
+            '{OPENROUTER_API_KEY:$openrouter, AI_GATEWAY_TOKEN:$gateway, EVAL_TOKEN:$eval, SESSION_SIGNING_KEY:$signing, TURNSTILE_SECRET_KEY:$turnstile, MCP_TOKEN:$mcp, MCP_PUBLIC_TOKEN:$mcp_public}' \
             > "$RUNNER_TEMP/api-secrets.json"
           pnpm exec cf deploy --force --message "${{ github.sha }}" --secrets-file "$RUNNER_TEMP/api-secrets.json"
           rm -f "$RUNNER_TEMP/api-secrets.json"
@@ -168,6 +172,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm turbo run build --filter=evals...
       - name: Score the golden set
         env:
           EVAL_TOKEN: ${{ secrets.EVAL_TOKEN }}
@@ -187,7 +192,7 @@ jobs:
             echo "The score report is missing."
             exit 0
           fi
-          metrics=$(grep -E '^(policyCompliance|duplicateSideEffects|schemaValidity|itemMatch|handoff|briefGrounding|policyExtraction|changed|saved disputes missing)' "$report" || true)
+          metrics=$(grep -E '^(policyCompliance|duplicateSideEffects|schemaValidity|itemMatch|handoff|briefGrounding|policyExtraction|regression\.|capability\.|changed|saved disputes missing)' "$report" || true)
           if [ -z "$metrics" ]; then
             echo "The score report has no metrics."
             exit 0

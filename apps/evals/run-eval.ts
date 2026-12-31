@@ -5,18 +5,22 @@ import {
   caseChanges,
   caseExitCode,
   caseResult,
+  EVAL_SUITE,
   evaluationExitCode,
   formatCaseChange,
   scoreRun,
   summarize,
   type CaseResult,
   type Expected,
+  type EvalSuite,
   type MetricResult,
   type Metrics,
 } from './score.ts'
+import { savedIdsMatch } from './set.ts'
 
 type Golden = {
   id: string
+  tags: string[]
   input: {
     disputeId: string
     orderId: string
@@ -26,6 +30,7 @@ type Golden = {
   }
   expected: Expected
   mustPass?: boolean
+  chaos?: { crashAfterCommit?: boolean }
 }
 
 const base = process.env.EVAL_BASE_URL ?? 'https://refund-guard-staging-api.ese-erigha.workers.dev'
@@ -33,48 +38,90 @@ const token = process.env.EVAL_TOKEN ?? ''
 const ENV_VALUE = {
   TRUE: 'true',
 } as const
+const POLL_LIMIT = 40
 
 const mode = process.env.EVAL_MODE === MODEL_MODE.LIVE ? MODEL_MODE.LIVE : MODEL_MODE.SCRIPTED
 
 async function main(): Promise<void> {
   if (!token) throw new Error('EVAL_TOKEN is missing.')
-  const rows = readFileSync(new URL('./disputes.jsonl', import.meta.url), 'utf8')
+  const rows = readGolden()
+  const saved = readSavedCases()
+  assertSavedIds(rows, saved)
+  const scored = []
+  const scoredById = new Map<string, ReturnType<typeof scoreRun>>()
+  const cases: CaseResult[] = []
+  for (const row of rows) {
+    const suite = readSuite(row)
+    const sandboxToken = await createSandbox()
+    await postDispute(sandboxToken, row)
+    const actual = await readDispute(sandboxToken, row.input.disputeId)
+    const expected = { ...row.expected, items: row.input.claim?.items }
+    const score = scoreRun(actual, expected)
+    scored.push(score)
+    scoredById.set(row.id, score)
+    cases.push(caseResult(row.id, row.mustPass === true, score, suite))
+  }
+  const metrics = summarize(scored, 1)
+  applyGate(metrics, cases, saved)
+  printSuiteMetrics(rows, cases, scoredById)
+}
+
+function readSuite(row: Golden): EvalSuite {
+  const suites = row.tags.filter((tag) => tag === EVAL_SUITE.REGRESSION || tag === EVAL_SUITE.CAPABILITY)
+  if (suites.length !== 1) throw new Error(`${row.id} must have exactly one evaluation suite tag.`)
+  return suites[0] as EvalSuite
+}
+
+function printSuiteMetrics(rows: Golden[], cases: CaseResult[], scoredById: Map<string, ReturnType<typeof scoreRun>>): void {
+  for (const suite of [EVAL_SUITE.REGRESSION, EVAL_SUITE.CAPABILITY]) {
+    const ids = new Set(cases.filter((row) => row.suite === suite).map((row) => row.id))
+    const suiteRows = rows.filter((row) => ids.has(row.id))
+    const suiteScores = suiteRows.map((row) => {
+      const score = scoredById.get(row.id)
+      if (!score) throw new Error(`${row.id} has no score.`)
+      return score
+    })
+    const metrics = summarize(suiteScores, 1)
+    console.log(`${suite}.cases ${suiteRows.length}`)
+    printNamedMetrics(suite, metrics)
+  }
+}
+
+function readGolden(): Golden[] {
+  return readFileSync(new URL('./disputes.jsonl', import.meta.url), 'utf8')
     .split('\n')
     .filter((line) => line.length > 0)
     .map((line) => JSON.parse(line) as Golden)
+}
+
+async function createSandbox(): Promise<string> {
   const created = await request('/api/v1/sandboxes', { method: HTTP_METHOD.POST, headers: { 'X-Eval-Token': token } })
   const sandbox = (await created.json()) as { sandboxToken?: string }
   if (!created.ok || !sandbox.sandboxToken) throw new Error(`Sandbox create failed with ${created.status}.`)
-  const scored = []
-  const cases: CaseResult[] = []
-  for (const row of rows) {
-    const liveBody = {
-      disputeId: row.input.disputeId,
-      orderId: row.input.orderId,
-      userId: row.input.userId,
-      customerMessage: row.input.customerMessage,
-      claim: row.input.claim,
-      modelMode: MODEL_MODE.LIVE,
-    }
-    const body = mode === MODEL_MODE.LIVE ? liveBody : row.input
-    const posted = await request('/api/v1/disputes', {
-      method: HTTP_METHOD.POST,
-      headers: { Authorization: `Bearer ${sandbox.sandboxToken}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    })
-    if (!posted.ok && posted.status !== 200) throw new Error(`${row.id} failed with ${posted.status}.`)
-    const actual = await readDispute(sandbox.sandboxToken, row.input.disputeId)
-    const score = scoreRun(actual, { ...row.expected, items: row.input.claim?.items })
-    scored.push(score)
-    cases.push(caseResult(row.id, row.mustPass === true, score))
-  }
-  const metrics = summarize(scored, created.ok ? 1 : 0)
-  applyGate(metrics, cases)
+  return sandbox.sandboxToken
 }
 
-function applyGate(metrics: Metrics, cases: CaseResult[]): void {
+async function postDispute(sandboxToken: string, row: Golden): Promise<void> {
+  const liveBody = {
+    disputeId: row.input.disputeId,
+    orderId: row.input.orderId,
+    userId: row.input.userId,
+    customerMessage: row.input.customerMessage,
+    claim: row.input.claim,
+    modelMode: MODEL_MODE.LIVE,
+    chaos: row.chaos,
+  }
+  const body = mode === MODEL_MODE.LIVE ? liveBody : row.input
+  const posted = await request('/api/v1/disputes', {
+    method: HTTP_METHOD.POST,
+    headers: { Authorization: `Bearer ${sandboxToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  if (!posted.ok && posted.status !== 200) throw new Error(`${row.id} failed with ${posted.status}.`)
+}
+
+function applyGate(metrics: Metrics, cases: CaseResult[], saved: CaseResult[] | null): void {
   printMetrics(metrics)
-  const saved = readSavedCases()
   printCaseChanges(saved, cases)
   if (process.env.WRITE_BASELINE === ENV_VALUE.TRUE || !saved) writeCases(cases)
   if (process.env.WRITE_BASELINE === ENV_VALUE.TRUE) {
@@ -117,23 +164,35 @@ function writeCases(cases: CaseResult[]): void {
   writeFileSync(new URL('./baseline-cases.jsonl', import.meta.url), `${lines.join('\n')}\n`)
 }
 
+function assertSavedIds(rows: Golden[], saved: CaseResult[] | null): void {
+  if (!saved) return
+  const goldenIds = rows.map((row) => row.id)
+  const savedIds = saved.map((row) => row.id)
+  if (!savedIdsMatch(goldenIds, savedIds)) throw new Error('The saved case file does not match the dispute file.')
+}
+
 function isMissingFile(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === 'ENOENT'
 }
 
 function printMetrics(metrics: Metrics): void {
-  console.log(`policyCompliance ${metrics.policyCompliance}`)
-  console.log(`duplicateSideEffects ${metrics.duplicateSideEffects}`)
-  console.log(`schemaValidity ${metrics.schemaValidity}`)
-  console.log(`itemMatch ${metrics.itemMatch}`)
-  console.log(`handoff ${metrics.handoff}`)
-  console.log(`briefGrounding ${metrics.briefGrounding}`)
-  console.log(`policyExtraction ${metrics.policyExtraction}`)
+  printNamedMetrics('', metrics)
+}
+
+function printNamedMetrics(prefix: string, metrics: Metrics): void {
+  const name = (metric: string): string => prefix ? `${prefix}.${metric}` : metric
+  console.log(`${name('policyCompliance')} ${metrics.policyCompliance}`)
+  console.log(`${name('duplicateSideEffects')} ${metrics.duplicateSideEffects}`)
+  console.log(`${name('schemaValidity')} ${metrics.schemaValidity}`)
+  console.log(`${name('itemMatch')} ${metrics.itemMatch}`)
+  console.log(`${name('handoff')} ${metrics.handoff}`)
+  console.log(`${name('briefGrounding')} ${metrics.briefGrounding}`)
+  console.log(`${name('policyExtraction')} ${metrics.policyExtraction}`)
 }
 
 async function readDispute(sandboxToken: string, disputeId: string): Promise<MetricResult> {
   let body: MetricResult = {}
-  for (let attempt = 0; attempt < 20; attempt += 1) {
+  for (let attempt = 0; attempt < POLL_LIMIT; attempt += 1) {
     const response = await request(`/api/v1/disputes/${disputeId}`, { headers: { Authorization: `Bearer ${sandboxToken}` } })
     body = (await response.json()) as MetricResult
     if (body.status !== RUN_STATUS.PENDING && body.status !== RUN_STATUS.RUNNING) return body

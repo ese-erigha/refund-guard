@@ -2,6 +2,10 @@
 
 The 32 disputes run against the API before a merge. Code checks stay apart from model checks. One average does not decide the job by itself.
 
+The longer order is in [agent-evaluation-playbook.md](agent-evaluation-playbook.md).
+
+Each dispute runs in its own sandbox. The saved case file lists the same ids as `disputes.jsonl`. The scores page reads `baseline.json`.
+
 ## The two checks
 
 A code check is stable. The job fails on a code break.
@@ -16,7 +20,9 @@ A model flip does not fail the job by itself. The pull request comment lists eac
 
 ## One line per dispute
 
-`apps/evals/baseline-cases.jsonl` holds one line per dispute. Each line records pass or fail for the code checks and the model checks.
+`apps/evals/disputes.jsonl` tags each dispute as `regression` or `capability`. The report prints every metric for both suites. Capability changes stay visible and do not fail the job by themselves.
+
+`apps/evals/baseline-cases.jsonl` holds one line per dispute. Each line records its suite and pass or fail for the code checks and the model checks.
 
 The comment prints one line for each change.
 

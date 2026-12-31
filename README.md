@@ -298,7 +298,7 @@ The evaluation process has three parts.
 - The baseline is `apps/evals/baseline.json`. It stores the seven averages. `apps/evals/baseline-cases.jsonl` stores one row per dispute.
 - A pull request deploys a copy of the API and sends the 32 disputes to that copy. The job fails when a score drops by more than 0.02 below the saved report. The saved report is the lowest score from the API runs of this code.
 
-The longer method is in [docs/evaluation.md](docs/evaluation.md).
+The longer method is in [docs/evaluation.md](docs/evaluation.md) and [docs/agent-evaluation-playbook.md](docs/agent-evaluation-playbook.md).
 
 The dispute file is here:
 
@@ -306,12 +306,12 @@ The dispute file is here:
 
 Read the newest saved run first.
 
-- Policy compliance is 0.2. The decision matched the expected rule on 20 percent of the disputes.
+- Policy compliance is 0.96875. The decision matched the expected rule on 31 of 32 disputes.
 - Duplicate side effects is 0. No dispute sent two refunds.
-- Schema validity is 0.6. The reply had the right shape on 60 percent of the disputes.
-- Item match is 0.0667. The proposed lines matched the claim on that share.
-- Handoff is 0.8. Unclear complaints went to a person on 80 percent of the disputes.
-- Brief grounding is 0.75. The review note matched the records on 75 percent of the waiting cases.
+- Schema validity is 1. The reply had the right shape on every dispute.
+- Item match is 0.59375. The proposed lines matched the claim on that share.
+- Handoff is 0.625. Unclear complaints went to a person on that share.
+- Brief grounding is 0.3. The review note matched the records on 30 percent of the waiting cases.
 - Policy extraction is 1. The policy PDF was read correctly.
 
 The scores page shows the last saved API run. It does not update from a pull request check.
