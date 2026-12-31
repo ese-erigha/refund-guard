@@ -40,7 +40,12 @@ function isVisible(step: DisputeStep, steps: DisputeStep[]): boolean {
   if (isCallTool(step)) return false
   if (isHandoffPolicy(step)) return false
   if (step.kind === STEP_KIND.TOOL && step.status === STEP_STATUS.STARTED) return !hasClose(step, steps)
+  if (step.kind === STEP_KIND.ERROR && step.name !== 'crash' && recovered(step, steps)) return false
   return true
+}
+
+function recovered(step: DisputeStep, steps: DisputeStep[]): boolean {
+  return steps.some((entry) => entry.seq > step.seq && entry.status === STEP_STATUS.SUCCEEDED && entry.kind !== STEP_KIND.TRANSITION)
 }
 
 function rowFor(step: DisputeStep, steps: DisputeStep[]): TraceRow {
@@ -258,8 +263,24 @@ function refundAmount(step: DisputeStep, steps: DisputeStep[]): string | null {
 
 function policyAmount(step: DisputeStep, steps: DisputeStep[]): string | null {
   const items = policyItems(step)
-  if (items.length === 0) return policyAmountFromSteps(steps)
-  const total = items.reduce((sum, item) => sum + item, 0)
+  if (items.length > 0) {
+    const total = items.reduce((sum, item) => sum + item, 0)
+    return formatMinor(total, orderCurrency(steps))
+  }
+  return proposedAmount(steps) ?? policyAmountFromSteps(steps)
+}
+
+function proposedAmount(steps: DisputeStep[]): string | null {
+  const proposal = [...steps].reverse().find((step) => step.kind === STEP_KIND.MODEL && isRecord(step.output) && step.output.type === MODEL_ANSWER.PROPOSE)
+  const parsed = proposal ? ProposeResolution.safeParse(proposal.output) : null
+  if (!parsed || !parsed.success) return null
+  const lines = readOrderLines(steps)
+  const amounts = parsed.data.items.flatMap((item) => {
+    const line = lines.find((entry) => entry.lineId === item.lineId)
+    return line ? [line.amountMinor] : []
+  })
+  if (amounts.length === 0) return null
+  const total = amounts.reduce((sum, item) => sum + item, 0)
   return formatMinor(total, orderCurrency(steps))
 }
 

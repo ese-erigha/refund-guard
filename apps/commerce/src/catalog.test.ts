@@ -9,6 +9,7 @@ describe('scenario catalog', () => {
     assert.equal(scenarios.length, 20)
     const boxes = scenarios.flatMap((scenario) => scenario.lines.map((line) => line.trackingId))
     assert.equal(boxes.every((id) => id.length > 0), true)
+    assert.equal(new Set(boxes).size, boxes.length)
     const tooMany = scenarios.some((scenario) => new Set(scenario.lines.map((line) => line.trackingId)).size > 3)
     assert.equal(tooMany, false)
     const commerce = new MemoryCommerce()

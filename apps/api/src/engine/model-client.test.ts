@@ -73,8 +73,34 @@ describe('live model client', () => {
     })
     const prompt = promptFor(run)[0]?.content ?? ''
     assert.equal(prompt.includes('line ids from the order read'), true)
+    assert.equal(promptFor(run)[1]?.content.includes('A box id is not a line id'), true)
     assert.equal(prompt.includes('300 characters'), true)
     assert.equal(prompt.includes('Do not call a tool that already succeeded'), true)
     assert.equal(prompt.includes('propose the line or lines the complaint names'), true)
+  })
+
+  it('when a two-box run has finished its reads, then the prompt still names the order lines', async () => {
+    const commerce = new MemoryCommerce()
+    commerce.seedSandbox('tenant-1')
+    const scenario = commerce.scenario('tenant-1', 'two-box')
+    if (!scenario) throw new Error('missing scenario')
+    const run = createRun({
+      tenantId: 'tenant-1',
+      body: {
+        disputeId: 'd-history',
+        orderId: scenario.orderId,
+        userId: scenario.userId,
+        customerMessage: scenario.title,
+        claim: scenario.claim,
+      },
+      now: STALE_REFERENCE_NOW,
+      modelMode: MODEL_MODE.SCRIPTED,
+      budgetSpent: false,
+      crashAfterCommit: false,
+    })
+    await drive(run, commerce)
+    const prompt = promptFor(run)[1]?.content ?? ''
+    assert.equal(prompt.includes('line mug'), true)
+    assert.equal(prompt.includes('line lamp'), true)
   })
 })

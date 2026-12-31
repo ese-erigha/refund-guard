@@ -35,7 +35,7 @@ export type GatewayConfig = {
 export function promptFor(run: RunRecord): { role: string; content: string }[] {
   const history = run.steps
     .filter((step) => step.kind !== 'transition')
-    .slice(-8)
+    .filter((step) => !(step.kind === 'tool' && step.status === STEP_STATUS.STARTED))
     .map(historyLine)
     .join('\n')
   const data = {
@@ -44,6 +44,7 @@ export function promptFor(run: RunRecord): { role: string; content: string }[] {
     userId: run.input.userId,
     customerMessage: run.input.customerMessage,
   }
+  const lines = run.order?.lines.map((line) => `line ${line.lineId}: ${line.description}, box ${line.trackingId}`).join('; ') ?? ''
   return [
     {
       role: 'system',
@@ -52,17 +53,18 @@ export function promptFor(run: RunRecord): { role: string; content: string }[] {
     },
     {
       role: 'user',
-      content: `DATA\n${JSON.stringify(data)}\nEND\nSTEPS\n${history}\nRead the order, each box, and the customer before you propose a resolution.`,
+      content: `DATA\n${JSON.stringify(data)}\nEND\n${lines ? `LINES\n${lines}\n` : ''}STEPS\n${history}\nRead the order, each box, and the customer before you propose a resolution. Use a line id from LINES. A box id is not a line id.`,
     },
   ]
 }
 
 function historyLine(step: RunRecord['steps'][number]): string {
   const base = `${step.seq} ${step.name ?? step.kind} ${step.status}`
+  if (step.errorMessage) return `${base} ${step.errorMessage}`
   if (step.status !== STEP_STATUS.SUCCEEDED || !step.output || typeof step.output !== 'object') return base
   const output = step.output as { lines?: { lineId?: string; description?: string; trackingId?: string }[]; status?: string; trackingId?: string }
   if (step.name === READ_TOOL.GET_ORDER && output.lines) {
-    const lines = output.lines.map((line) => `${line.lineId ?? ''} ${line.description ?? ''} box ${line.trackingId ?? ''}`).join('; ')
+    const lines = output.lines.map((line) => `line ${line.lineId ?? ''}: ${line.description ?? ''}, box ${line.trackingId ?? ''}`).join('; ')
     return `${base} ${lines}`
   }
   if (step.name === READ_TOOL.GET_SHIPMENT_TRACKING) return `${base} ${output.trackingId ?? ''} ${output.status ?? ''}`

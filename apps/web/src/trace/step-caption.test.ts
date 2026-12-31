@@ -74,6 +74,58 @@ describe('trace captions', () => {
     assert.equal(lines.includes('Checked the refund already sent: $42.00. No second payment.'), true)
   })
 
+  it('when a recovered guard error sits before a handoff, then the error line stays hidden', () => {
+    const order = orderById(ORDER_ID.MUG)
+    assert.ok(order)
+    const script = buildScript({ order, disputeId: 'd-hide', customerMessage: 'The mug never came.', fault: false })
+    const error: DisputeStep = {
+      seq: 19,
+      kind: STEP_KIND.ERROR,
+      name: 'guard',
+      status: STEP_STATUS.FAILED,
+      attempt: 1,
+      idempotencyKey: null,
+      input: null,
+      output: null,
+      errorCode: 'CONTRACT_VIOLATION',
+      errorMessage: 'The order was already read.',
+      latencyMs: null,
+      inputTokens: null,
+      outputTokens: null,
+    }
+    const handoff: DisputeStep = {
+      seq: 20,
+      kind: STEP_KIND.MODEL,
+      name: MODEL_ANSWER.REQUEST_HUMAN,
+      status: STEP_STATUS.SUCCEEDED,
+      attempt: 1,
+      idempotencyKey: null,
+      input: null,
+      output: { type: MODEL_ANSWER.REQUEST_HUMAN, reason: 'Check.', candidateLineIds: ['mug'] },
+      errorCode: null,
+      errorMessage: null,
+      latencyMs: null,
+      inputTokens: null,
+      outputTokens: null,
+    }
+    const lines = traceRows([...script.steps.filter((step) => step.kind !== 'policy' && step.name !== 'refund'), error, handoff]).flatMap((row) => row.lines)
+    assert.equal(lines.some((line) => line.includes('already read')), false)
+  })
+
+  it('when the policy step has no item amounts, then the approve line uses the proposed price', () => {
+    const order = orderById(ORDER_ID.MUG)
+    assert.ok(order)
+    const script = buildScript({ order, disputeId: 'd-amount', customerMessage: 'The mug never came.', fault: false })
+    const steps = script.steps.map((step) => {
+      if (step.kind !== STEP_KIND.POLICY || !step.output || typeof step.output !== 'object') return step
+      const output = { ...(step.output as Record<string, unknown>) }
+      delete output.items
+      return { ...step, output }
+    })
+    const lines = traceRows(steps).flatMap((row) => row.lines)
+    assert.equal(lines.includes('Checked the policy: refund allowed. The claim is $42.00, the customer is low risk, and the shipping note matches.'), true)
+  })
+
   it('when a lookup starts and then finishes, then only the finished line stays', () => {
     const order = orderById(ORDER_ID.MUG)
     assert.ok(order)

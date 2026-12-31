@@ -200,7 +200,7 @@ export async function drive(
       continue
     }
     const output = await plan(run)
-    const checked = output.type === 'request_human' ? repairHandoff(run, output) : output
+    const checked = repairPlan(run, output)
     noteModel(run, checked)
     if (checked.type === 'invalid') {
       rejectInvalid(run)
@@ -619,6 +619,24 @@ async function decide(run: RunRecord, commerce: MemoryCommerce, output: Extract<
   }
   startStoredAction(run, action)
   await finishTool(run, commerce, openStep(run) as StepRecord)
+}
+
+function repairPlan(run: RunRecord, output: Plan): Plan {
+  if (output.type === 'request_human') return repairHandoff(run, output)
+  if (output.type === 'propose_resolution') return repairProposal(run, output)
+  return output
+}
+
+function repairProposal(run: RunRecord, output: Extract<Plan, { type: 'propose_resolution' }>): Extract<Plan, { type: 'propose_resolution' }> {
+  if (!run.order) return output
+  const items = output.items.map((item) => {
+    if (run.order?.lines.some((line) => line.lineId === item.lineId)) return item
+    const matches = run.order?.lines.filter((line) => line.trackingId === item.lineId) ?? []
+    const match = matches[0]
+    if (matches.length !== 1 || !match) return item
+    return { ...item, lineId: match.lineId }
+  })
+  return { ...output, items }
 }
 
 function repairHandoff(run: RunRecord, output: Extract<Plan, { type: 'request_human' }>): Extract<Plan, { type: 'request_human' }> {

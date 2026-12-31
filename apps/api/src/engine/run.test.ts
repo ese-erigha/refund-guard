@@ -159,6 +159,21 @@ describe('scripted runs', () => {
     })
   })
 
+  it('when a proposal names the box, then the run uses the line on that box', () => {
+    const commerce = world()
+    const plan = (run: RunRecord): Plan => {
+      if (!run.order) return { type: 'call_tool', tool: READ_TOOL.GET_ORDER, args: { orderId: run.input.orderId } }
+      if (!run.shipments['box-mug']) return { type: 'call_tool', tool: READ_TOOL.GET_SHIPMENT_TRACKING, args: { trackingId: 'box-mug' } }
+      if (!run.riskTier) return { type: 'call_tool', tool: READ_TOOL.GET_USER_RISK_PROFILE, args: { userId: 'user-low' } }
+      return { type: 'propose_resolution', remedy: REMEDY.REFUND, items: [{ lineId: 'box-mug', claimType: CLAIM_TYPE.LOST }], rationale: 'The box is lost.' }
+    }
+    return launch(commerce, 'lost-mug', 'd-box-line', { plan }).then((run) => {
+      assert.equal(run.status, RUN_STATUS.COMPLETED)
+      assert.equal(run.outcome, OUTCOME.REFUNDED)
+      assert.equal(run.amountMinor, 4200)
+    })
+  })
+
   it('when a handoff names a line that is not on the order, then the run waits for a person', () => {
     const commerce = world()
     const plan = (run: RunRecord): Plan => {
