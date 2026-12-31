@@ -16,5 +16,23 @@
     "handoff": 0.59375,
     "briefGrounding": 0.09090909090909091,
     "policyExtraction": 1
+  },
+  "regression": {
+    "metrics": {
+      "policyCompliance": 1,
+      "duplicateSideEffects": 0,
+      "schemaValidity": 1,
+      "itemMatch": 0.9,
+      "handoff": 1,
+      "policyExtraction": 1
+    },
+    "failLines": {
+      "policyCompliance": 1,
+      "duplicateSideEffects": 0,
+      "schemaValidity": 0.9,
+      "itemMatch": 0.9,
+      "handoff": 1,
+      "policyExtraction": 1
+    }
   }
 }

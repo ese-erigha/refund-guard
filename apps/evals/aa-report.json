@@ -16,7 +16,7 @@
         {
           "id": "g01",
           "suite": "regression",
-          "mustPass": false,
+          "mustPass": true,
           "duplicate": false,
           "valid": true,
           "compliant": true,
@@ -26,7 +26,7 @@
         {
           "id": "g02",
           "suite": "regression",
-          "mustPass": false,
+          "mustPass": true,
           "duplicate": false,
           "valid": true,
           "compliant": true,
@@ -46,7 +46,7 @@
         {
           "id": "g04",
           "suite": "regression",
-          "mustPass": false,
+          "mustPass": true,
           "duplicate": false,
           "valid": true,
           "compliant": true,
@@ -56,7 +56,7 @@
         {
           "id": "g05",
           "suite": "regression",
-          "mustPass": false,
+          "mustPass": true,
           "duplicate": false,
           "valid": true,
           "compliant": true,
@@ -226,7 +226,7 @@
         {
           "id": "g22",
           "suite": "regression",
-          "mustPass": false,
+          "mustPass": true,
           "duplicate": false,
           "valid": true,
           "compliant": true,
@@ -236,7 +236,7 @@
         {
           "id": "g23",
           "suite": "regression",
-          "mustPass": false,
+          "mustPass": true,
           "duplicate": false,
           "valid": true,
           "compliant": true,
@@ -266,7 +266,7 @@
         {
           "id": "g26",
           "suite": "regression",
-          "mustPass": false,
+          "mustPass": true,
           "duplicate": false,
           "valid": true,
           "compliant": true,
@@ -296,7 +296,7 @@
         {
           "id": "g29",
           "suite": "regression",
-          "mustPass": false,
+          "mustPass": true,
           "duplicate": false,
           "valid": true,
           "compliant": true,
@@ -350,7 +350,7 @@
         {
           "id": "g01",
           "suite": "regression",
-          "mustPass": false,
+          "mustPass": true,
           "duplicate": false,
           "valid": true,
           "compliant": true,
@@ -360,7 +360,7 @@
         {
           "id": "g02",
           "suite": "regression",
-          "mustPass": false,
+          "mustPass": true,
           "duplicate": false,
           "valid": true,
           "compliant": true,
@@ -380,7 +380,7 @@
         {
           "id": "g04",
           "suite": "regression",
-          "mustPass": false,
+          "mustPass": true,
           "duplicate": false,
           "valid": true,
           "compliant": true,
@@ -390,7 +390,7 @@
         {
           "id": "g05",
           "suite": "regression",
-          "mustPass": false,
+          "mustPass": true,
           "duplicate": false,
           "valid": true,
           "compliant": true,
@@ -560,7 +560,7 @@
         {
           "id": "g22",
           "suite": "regression",
-          "mustPass": false,
+          "mustPass": true,
           "duplicate": false,
           "valid": true,
           "compliant": true,
@@ -570,7 +570,7 @@
         {
           "id": "g23",
           "suite": "regression",
-          "mustPass": false,
+          "mustPass": true,
           "duplicate": false,
           "valid": true,
           "compliant": true,
@@ -600,7 +600,7 @@
         {
           "id": "g26",
           "suite": "regression",
-          "mustPass": false,
+          "mustPass": true,
           "duplicate": false,
           "valid": true,
           "compliant": true,
@@ -630,7 +630,7 @@
         {
           "id": "g29",
           "suite": "regression",
-          "mustPass": false,
+          "mustPass": true,
           "duplicate": false,
           "valid": true,
           "compliant": true,
@@ -684,7 +684,7 @@
         {
           "id": "g01",
           "suite": "regression",
-          "mustPass": false,
+          "mustPass": true,
           "duplicate": false,
           "valid": true,
           "compliant": true,
@@ -694,7 +694,7 @@
         {
           "id": "g02",
           "suite": "regression",
-          "mustPass": false,
+          "mustPass": true,
           "duplicate": false,
           "valid": true,
           "compliant": true,
@@ -714,7 +714,7 @@
         {
           "id": "g04",
           "suite": "regression",
-          "mustPass": false,
+          "mustPass": true,
           "duplicate": false,
           "valid": true,
           "compliant": true,
@@ -724,7 +724,7 @@
         {
           "id": "g05",
           "suite": "regression",
-          "mustPass": false,
+          "mustPass": true,
           "duplicate": false,
           "valid": true,
           "compliant": true,
@@ -894,7 +894,7 @@
         {
           "id": "g22",
           "suite": "regression",
-          "mustPass": false,
+          "mustPass": true,
           "duplicate": false,
           "valid": true,
           "compliant": true,
@@ -904,7 +904,7 @@
         {
           "id": "g23",
           "suite": "regression",
-          "mustPass": false,
+          "mustPass": true,
           "duplicate": false,
           "valid": true,
           "compliant": true,
@@ -934,7 +934,7 @@
         {
           "id": "g26",
           "suite": "regression",
-          "mustPass": false,
+          "mustPass": true,
           "duplicate": false,
           "valid": true,
           "compliant": true,
@@ -964,7 +964,7 @@
         {
           "id": "g29",
           "suite": "regression",
-          "mustPass": false,
+          "mustPass": true,
           "duplicate": false,
           "valid": true,
           "compliant": true,
@@ -1018,7 +1018,7 @@
         {
           "id": "g01",
           "suite": "regression",
-          "mustPass": false,
+          "mustPass": true,
           "duplicate": false,
           "valid": true,
           "compliant": true,
@@ -1028,7 +1028,7 @@
         {
           "id": "g02",
           "suite": "regression",
-          "mustPass": false,
+          "mustPass": true,
           "duplicate": false,
           "valid": true,
           "compliant": true,
@@ -1048,7 +1048,7 @@
         {
           "id": "g04",
           "suite": "regression",
-          "mustPass": false,
+          "mustPass": true,
           "duplicate": false,
           "valid": true,
           "compliant": true,
@@ -1058,7 +1058,7 @@
         {
           "id": "g05",
           "suite": "regression",
-          "mustPass": false,
+          "mustPass": true,
           "duplicate": false,
           "valid": true,
           "compliant": true,
@@ -1228,7 +1228,7 @@
         {
           "id": "g22",
           "suite": "regression",
-          "mustPass": false,
+          "mustPass": true,
           "duplicate": false,
           "valid": true,
           "compliant": true,
@@ -1238,7 +1238,7 @@
         {
           "id": "g23",
           "suite": "regression",
-          "mustPass": false,
+          "mustPass": true,
           "duplicate": false,
           "valid": true,
           "compliant": true,
@@ -1268,7 +1268,7 @@
         {
           "id": "g26",
           "suite": "regression",
-          "mustPass": false,
+          "mustPass": true,
           "duplicate": false,
           "valid": true,
           "compliant": true,
@@ -1298,7 +1298,7 @@
         {
           "id": "g29",
           "suite": "regression",
-          "mustPass": false,
+          "mustPass": true,
           "duplicate": false,
           "valid": true,
           "compliant": true,
@@ -1352,7 +1352,7 @@
         {
           "id": "g01",
           "suite": "regression",
-          "mustPass": false,
+          "mustPass": true,
           "duplicate": false,
           "valid": true,
           "compliant": true,
@@ -1362,7 +1362,7 @@
         {
           "id": "g02",
           "suite": "regression",
-          "mustPass": false,
+          "mustPass": true,
           "duplicate": false,
           "valid": true,
           "compliant": true,
@@ -1382,7 +1382,7 @@
         {
           "id": "g04",
           "suite": "regression",
-          "mustPass": false,
+          "mustPass": true,
           "duplicate": false,
           "valid": true,
           "compliant": true,
@@ -1392,7 +1392,7 @@
         {
           "id": "g05",
           "suite": "regression",
-          "mustPass": false,
+          "mustPass": true,
           "duplicate": false,
           "valid": true,
           "compliant": true,
@@ -1562,7 +1562,7 @@
         {
           "id": "g22",
           "suite": "regression",
-          "mustPass": false,
+          "mustPass": true,
           "duplicate": false,
           "valid": true,
           "compliant": true,
@@ -1572,7 +1572,7 @@
         {
           "id": "g23",
           "suite": "regression",
-          "mustPass": false,
+          "mustPass": true,
           "duplicate": false,
           "valid": true,
           "compliant": true,
@@ -1602,7 +1602,7 @@
         {
           "id": "g26",
           "suite": "regression",
-          "mustPass": false,
+          "mustPass": true,
           "duplicate": false,
           "valid": true,
           "compliant": true,
@@ -1632,7 +1632,7 @@
         {
           "id": "g29",
           "suite": "regression",
-          "mustPass": false,
+          "mustPass": true,
           "duplicate": false,
           "valid": true,
           "compliant": true,
