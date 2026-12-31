@@ -10,7 +10,7 @@ This file owns the design. It names each component, the data it owns, and the re
 
 RefundGuard runs on Cloudflare. Every component is a Worker, a Durable Object, or a managed Cloudflare store.
 
-- **API Worker.** It serves the sandbox and dispute routes, checks the sandbox token, and applies rate limits. It also consumes the events queue and runs the scheduled jobs. It serves no screens.
+- **API Worker.** It serves the sandbox and dispute routes, checks the sandbox token, and applies rate limits. It also serves `POST /mcp`, consumes the events queue, and runs the scheduled jobs. It serves no screens.
 - **Web Worker.** It serves the console and the demo screens as static assets. The browser calls the API Worker from this origin. It holds no business rules and no data.
 - **`DisputeRun` Durable Object.** One object per dispute. It owns the state machine, the step log, and the outbox for that dispute. It drives itself with alarms.
 - **Commerce Worker.** The mock downstream system. It owns orders, shipments, risk profiles, the refund ledger, and the replacement records. Only a service binding reaches it.
@@ -45,7 +45,7 @@ These rules hold in every component.
       │ Authorization: Bearer <sandbox token>
       ▼
 ┌──────────────────────── refund-guard-staging-api (Worker) ────────────────────────┐
-│  sandbox token check, CORS, validation, rate limits                               │
+│  sandbox token check, CORS, validation, rate limits, POST /mcp                    │
 │  queue consumer: events → dispute index                                           │
 │  cron: stuck-run sweeper, sandbox cleanup                                         │
 └──────┬──────────────────────────┬───────────────────────────────┬─────────────────┘
@@ -306,10 +306,11 @@ A mutating call that exhausts its retries does not fail the run at once.
 - **Sandbox token.** The API signs it with HMAC. The console sends it as a bearer token. The token scopes every call to one sandbox. A request for a dispute in another sandbox returns `404`.
 - **Why a bearer token and not a cookie.** The web app and the API have different hostnames. Browsers block third-party cookies, especially in private windows, and many reviewers open a demo in a private window. A bearer token works there. The browser sends no cookie, so a cross-site request carries no credential.
 - **Turnstile.** It protects sandbox creation from bots.
+- **MCP.** `POST /mcp` accepts `Authorization: Bearer` with `MCP_TOKEN` or `MCP_PUBLIC_TOKEN`. A wrong token returns 401. When both values are empty, `/mcp` returns 401 and the website stays up. `MCP_PUBLIC_TOKEN` allows 30 tool calls an hour. `tools/list` and `initialize` do not count. `MCP_TOKEN` does not use that cap. The README prints `MCP_PUBLIC_TOKEN`. Do not publish `MCP_TOKEN`. The tools call the same sandbox and dispute paths as the website. `start_sandbox` skips Turnstile because the MCP token already admits the caller.
 - **Prompt injection.** The model has no tool that moves money. An injection can change the plan but not the decision.
 - **Tool arguments.** The engine checks every argument against the dispute. The model cannot read another order or another user.
-- **Secrets.** They live in Worker secrets. The repository and the build hold none.
-- **Logs.** They carry ids, codes, and timings. They never carry the customer message, a token, or a secret.
+- **Secrets.** They live in Worker secrets. The repository and the build hold none. `MCP_PUBLIC_TOKEN` is a public text binding.
+- **Logs.** They carry ids, codes, and timings. They never carry the customer message, a token, or a secret. Logs omit `MCP_TOKEN`.
 - **Content Security Policy.** The web Worker sets a strict policy. `connect-src` allows the web origin and the API origin only.
 
 ## 14. Scalability

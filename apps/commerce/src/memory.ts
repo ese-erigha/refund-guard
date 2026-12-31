@@ -1,7 +1,7 @@
 import { CHAOS_MODE, READ_TOOL, SHIPMENT_EVENT, SHIPMENT_STATUS, TOOL_ERROR_CODE } from 'refund-guard-domain'
 import { buildScenarios, STALE_REFERENCE_NOW, type Scenario } from './catalog.ts'
 
-export { STALE_REFERENCE_NOW }
+export { STALE_REFERENCE_NOW, buildScenarios }
 import { createMemoryStore } from './memory-store.ts'
 import { executeRefund, type RefundRequest } from './refund.ts'
 

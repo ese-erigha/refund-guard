@@ -36,6 +36,8 @@ const config = {
         exportName: 'DisputeRun',
       }),
       EVAL_TOKEN: bindings.secret(),
+      MCP_TOKEN: bindings.secret(),
+      MCP_PUBLIC_TOKEN: bindings.text('42c95d0fff7a4dda81393bf299cdc61a42453df78d685268dd878f6b2da566b5'),
       SESSION_SIGNING_KEY: bindings.secret(),
       TURNSTILE_SECRET_KEY: bindings.secret(),
       SANDBOX_CREATE_LIMITER: bindings.rateLimit({ namespace: '1001', simple: { limit: 30, period: 60 } }),

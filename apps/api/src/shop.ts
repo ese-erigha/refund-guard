@@ -1,4 +1,5 @@
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
+import { buildScenarios } from 'commerce'
 import { ERROR_CODE, HTTP_METHOD, MODEL_MODE, POLICY_PROSE, POLICY_STATUS, SANDBOX_MAX_RUNS, SANDBOX_TTL_HOURS, extractPolicy, readPolicyText, renderPolicyPdf } from 'refund-guard-domain'
 import { LIST_LIMIT, listDisputes } from './engine/project-dispute.ts'
 import { MemoryTenantDirectory, type PolicyRow, type SqlDatabase, type TenantDirectory, type TenantRow } from './engine/tenant-directory.ts'
@@ -56,6 +57,25 @@ export class Shop {
     const allowed = await this.admitVisitor(input.turnstileToken)
     if (!allowed) return fail(401, ERROR_CODE.UNAUTHORIZED, 'The visitor check failed.')
     return this.insertSandbox(false, input.now)
+  }
+
+  async createMcpSandbox(clientIp: string, now: number, skipLimit: boolean): Promise<{ status: number; body: unknown }> {
+    if (!skipLimit) {
+      const limited = await this.takeCreateSlot(clientIp)
+      if (limited) return limited
+    }
+    return this.insertSandbox(false, now)
+  }
+
+  async listOrders(token: string, now: number): Promise<{ status: number; body: unknown }> {
+    const sandbox = await this.readTenant(token, now)
+    if (!sandbox.ok) return sandbox
+    return { status: 200, body: { orders: demoOrders() } }
+  }
+
+  async consumePublicMcpCall(now: number): Promise<{ allowed: true } | { allowed: false; retryAfterSeconds: number }> {
+    if (!this.guards.spend) return { allowed: true }
+    return this.guards.spend.takeMcpCall(now)
   }
 
   async resetSandbox(token: string, clientIp: string, now: number): Promise<{ status: number; body: unknown }> {
@@ -243,6 +263,40 @@ async function verifyTurnstileToken(token: string, secret: string): Promise<bool
 
 function fail(status: number, code: string, message: string): { status: number; body: unknown } {
   return { status, body: { error: { code, message } } }
+}
+
+const DEMO_ORDER = {
+  MUG: 'order-lost-mug',
+  LAMP: 'order-lamp',
+  TWO_BOX: 'order-two-box',
+  CUPS: 'order-two-cups',
+  STALE: 'order-stale',
+  CRASH: 'order-crash',
+  BUDGET: 'order-budget',
+} as const
+
+function demoOrders(): {
+  orderId: string
+  userId: string
+  currency: string
+  placedAt: number
+  lines: { lineId: string; description: string; quantity: number; unitPriceMinor: number }[]
+}[] {
+  const wanted = new Set<string>(Object.values(DEMO_ORDER))
+  return buildScenarios()
+    .filter((scenario) => wanted.has(scenario.orderId))
+    .map((scenario) => ({
+      orderId: scenario.orderId,
+      userId: scenario.userId,
+      currency: scenario.currency,
+      placedAt: scenario.placedAt,
+      lines: scenario.lines.map((line) => ({
+        lineId: line.id,
+        description: line.description,
+        quantity: line.quantity,
+        unitPriceMinor: line.unitPriceMinor,
+      })),
+    }))
 }
 
 function signToken(id: string, expiresAt: number, signingKey: string): string {

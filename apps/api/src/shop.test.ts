@@ -145,7 +145,7 @@ describe('sandbox routes', () => {
   it('when the guard refuses another run, then launch returns 429', async () => {
     const guards = {
       verifyTurnstile: async () => true,
-      spend: { takeRun: async () => false, reserve: async () => true },
+      spend: { takeRun: async () => false, reserve: async () => true, takeMcpCall: async () => ({ allowed: true as const }) },
     }
     const store = new Shop('eval-token', 'signing-key', undefined, guards)
     const createInput = { turnstileToken: 'ok', clientIp: '203.0.113.20', now: 1_700_000_000_000 }

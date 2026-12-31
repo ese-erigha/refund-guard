@@ -3,13 +3,14 @@ import { Hono } from 'hono'
 import { MODEL_MODE } from 'refund-guard-domain'
 import { LIST_LIMIT } from './engine/project-dispute.ts'
 import type { DisputeBody } from './engine/run.ts'
-import type { Shop } from './shop.ts'
+import { handleMcp, missingMcpRuntime, type McpRuntime } from './mcp/handle-mcp.ts'
+import { Shop } from './shop.ts'
 
 export type ApiEnv = {
   WEB_ORIGIN: string
 }
 
-export function createApp(webOrigin: string, shop?: Shop): Hono {
+export function createApp(webOrigin: string, shop?: Shop, mcp?: McpRuntime): Hono {
   const app = new Hono()
 
   app.use('*', async (c, next) => {
@@ -37,6 +38,7 @@ export function createApp(webOrigin: string, shop?: Shop): Hono {
   })
 
   if (shop) mountShop(app, shop)
+  mountMcp(app, shop, mcp)
 
   app.all('/api/v1/*', (c) => {
     const body = {
@@ -49,6 +51,17 @@ export function createApp(webOrigin: string, shop?: Shop): Hono {
   })
 
   return app
+}
+
+function mountMcp(app: Hono, shop: Shop | undefined, mcp: McpRuntime | undefined): void {
+  app.all('/mcp', async (c) => {
+    if (!shop) {
+      const runtime = missingMcpRuntime(new Shop('', ''))
+      return handleMcp(c.req.raw, runtime)
+    }
+    const runtime = mcp ?? missingMcpRuntime(shop)
+    return handleMcp(c.req.raw, runtime)
+  })
 }
 
 function mountShop(app: Hono, shop: Shop): void {

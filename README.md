@@ -4,6 +4,10 @@ The demo is https://refund-guard-staging-web.ese-erigha.workers.dev.
 
 Open that address. A short check runs, then you get a private shop. Open an order, pick the item, and pick the reason. The case page shows each lookup and the ending.
 
+A person uses the website. An agent uses MCP.
+
+- MCP: `POST https://refund-guard-staging-api.ese-erigha.workers.dev/mcp`
+
 The visit is written in [docs/user_walkthrough.md](docs/user_walkthrough.md).
 
 ## How it is built
@@ -25,6 +29,47 @@ The saved report is:
 - Handoff: 0.7333333333333333
 - Brief grounding: 0.6666666666666666
 - Policy extraction: 1
+
+## MCP
+
+MCP lets an agent use the same shop as the website. The endpoint is `POST /mcp` on the API. The website does not call it.
+
+The public token is `42c95d0fff7a4dda81393bf299cdc61a42453df78d685268dd878f6b2da566b5`. Send it as `Authorization: Bearer` and that value. Every caller of this token shares one cap of 30 tool calls an hour. `tools/list` and `initialize` do not count. A call over the cap returns 429.
+
+The whole system uses MCP in this order.
+
+```text
+Agent
+  |
+  |  Authorization: Bearer <public token>
+  v
+POST /mcp
+  |
+  +-- initialize
+  +-- tools/list
+  +-- tools/call  start_sandbox
+  +-- tools/call  list_orders     sandboxToken
+  +-- tools/call  file_claim      sandboxToken, orderId, userId, claim
+  +-- tools/call  read_case       sandboxToken, disputeId
+  +-- tools/call  decide_case     sandboxToken, disputeId, decision, expectedVersion
+```
+
+Call `start_sandbox` first. Then call `list_orders`. Then call `file_claim`. Then call `read_case` until the case waits or finishes. When the case waits, call `decide_case`.
+
+List the tools:
+
+```bash
+curl -sS https://refund-guard-staging-api.ese-erigha.workers.dev/mcp \
+  -H "Authorization: Bearer 42c95d0fff7a4dda81393bf299cdc61a42453df78d685268dd878f6b2da566b5" \
+  -H "content-type: application/json" \
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'
+```
+
+The body is JSON-RPC 2.0. The methods are `initialize`, `tools/list`, and `tools/call`. This server accepts `POST` JSON. It does not open a stdio process.
+
+Each tool result includes `content` with the answer text. It also includes `sandboxToken`, `orders`, `cases`, and `dispute`. A bad request sets `isError` to true.
+
+A missing or wrong bearer token returns 401 and "The MCP token is wrong." When both MCP values are empty, the response is 401 and "The MCP token is not set." The public site stays up. `MCP_TOKEN` is the operator token. It does not use the public cap. It is not in this repo.
 
 ## Tests
 

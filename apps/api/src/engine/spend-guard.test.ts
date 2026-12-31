@@ -27,4 +27,17 @@ describe('spend guard', () => {
     assert.equal(await guard.reserve(DAY + 1_000), false)
     assert.equal(await guard.reserve(DAY + 86_400_000), true)
   })
+
+  it('when the public MCP hour is spent, then the next call is refused', async () => {
+    const guard = new MemorySpendGuard(1_000)
+    await fillMcpHour(guard, DAY)
+    const blocked = await guard.takeMcpCall(DAY)
+    assert.equal(blocked.allowed, false)
+  })
 })
+
+async function fillMcpHour(guard: MemorySpendGuard, now: number): Promise<void> {
+  for (let count = 0; count < 30; count += 1) {
+    await guard.takeMcpCall(now)
+  }
+}

@@ -22,6 +22,8 @@ type WorkerEnv = ApiEnv & {
   DISPUTE_RUN: DisputeRunNamespace
   EVENTS?: EventQueue
   EVAL_TOKEN?: string
+  MCP_TOKEN?: string
+  MCP_PUBLIC_TOKEN?: string
   SESSION_SIGNING_KEY?: string
   TURNSTILE_SECRET_KEY?: string
   SANDBOX_CREATE_LIMITER?: CreateLimiter
@@ -36,7 +38,8 @@ let shop: Shop | undefined
 export default {
   fetch(request: Request, env: WorkerEnv): Promise<Response> {
     shop ??= openShop(env)
-    return Promise.resolve(createApp(env.WEB_ORIGIN, shop).fetch(request))
+    const mcp = { shop, mcpToken: env.MCP_TOKEN ?? '', mcpPublicToken: env.MCP_PUBLIC_TOKEN ?? '' }
+    return Promise.resolve(createApp(env.WEB_ORIGIN, shop, mcp).fetch(request))
   },
   async queue(batch: MessageBatch, env: WorkerEnv): Promise<void> {
     for (const message of batch.messages) {

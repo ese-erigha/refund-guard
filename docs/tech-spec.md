@@ -865,6 +865,7 @@ Each outbox row becomes one message:
 ## 9. Authentication
 
 - **Sandbox token.** Value `<tenantId>.<expiresAt>.<hmac>`, where `hmac` is HMAC-SHA256 over the first two parts with `SESSION_SIGNING_KEY`. The API rejects a bad signature or a past `expiresAt` with `401`.
+- **MCP token.** `POST /mcp` accepts `MCP_TOKEN` or `MCP_PUBLIC_TOKEN` as a bearer token. The public token shares 30 tool calls an hour.
 - **Sandbox token in the console.** The console keeps it in `localStorage` under the key `rg_sandbox_token`, with `expiresAt`. Every tab and a reopened browser reuse the same sandbox until it expires.
   - On load, the console reads the stored token. When `expiresAt` has passed, or the API returns `401`, it deletes the token and creates a new sandbox.
   - **Reset** replaces the stored token with the new one.
@@ -945,6 +946,8 @@ const config = {
       SESSION_SIGNING_KEY: bindings.secret(),
       TURNSTILE_SECRET_KEY: bindings.secret(),
       EVAL_TOKEN: bindings.secret(),
+      MCP_TOKEN: bindings.secret(),
+      MCP_PUBLIC_TOKEN: bindings.text('<public token>'),
     },
   },
 }
@@ -989,6 +992,8 @@ Set each secret on the API Worker. Never commit one. Never log one.
 - `SESSION_SIGNING_KEY`: 32 random bytes. Stage 7 sets it.
 - `TURNSTILE_SECRET_KEY`: from the Turnstile widget.
 - `EVAL_TOKEN`: 32 random bytes. Stage 7 sets it on the API Worker. Stage 21 also adds it as a GitHub Actions secret for `eval.yml`.
+- `MCP_TOKEN`: 32 random bytes. Set it on the API Worker. Do not publish it.
+- `MCP_PUBLIC_TOKEN`: the public bearer in the README. The API config holds the same value.
 
 `cf` cannot set a single secret yet. Use `npx wrangler secret put <NAME> --name refund-guard-staging-api`, or pass `--secrets-file` to `cf deploy`.
 
