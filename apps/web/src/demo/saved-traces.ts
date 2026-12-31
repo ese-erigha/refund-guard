@@ -32,12 +32,13 @@ export function savedTrace(id: string): DisputeDetail | null {
   if (!shortcut) return null
   const order = orderById(shortcut.orderId)
   if (!order) return null
-  const script = buildScript({
+  const scriptInput = {
     order,
     disputeId: `saved-${shortcut.id}`,
     customerMessage: shortcut.complaint,
     fault: false,
-  })
+  }
+  const script = buildScript(scriptInput)
   return detailFrom(script, `saved-${shortcut.id}`)
 }
 

@@ -1,4 +1,4 @@
-import { ERROR_CODE, POLICY_PROSE, renderPolicyPdf } from 'refund-guard-domain'
+import { ERROR_CODE, HTTP_METHOD, POLICY_PROSE, renderPolicyPdf } from 'refund-guard-domain'
 
 import { createSandbox, openDispute, readDispute, readDisputes, resetSandbox, resumeDispute } from './fixture-store.ts'
 
@@ -14,25 +14,32 @@ const RESUME_PATH = /^\/api\/v1\/disputes\/([^/]+)\/resume$/
 const DISPUTE_PATH = /^\/api\/v1\/disputes\/([^/]+)$/
 
 export function answerRequest(call: FixtureCall): Response {
-  if (call.pathname === '/health' && call.method === 'GET') return json({ ok: true })
-  if (call.pathname === '/api/v1/policy/document' && call.method === 'GET') return pdf()
-  if (call.pathname === '/api/v1/sandboxes' && call.method === 'POST') return json(createSandbox(call.now), 201)
-  if (call.pathname === '/api/v1/sandboxes/reset' && call.method === 'POST') {
+  if (call.pathname === '/health' && call.method === HTTP_METHOD.GET) {
+    const body = { ok: true }
+    return json(body)
+  }
+  if (call.pathname === '/api/v1/policy/document' && call.method === HTTP_METHOD.GET) return pdf()
+  if (call.pathname === '/api/v1/sandboxes' && call.method === HTTP_METHOD.POST) return json(createSandbox(call.now), 201)
+  if (call.pathname === '/api/v1/sandboxes/reset' && call.method === HTTP_METHOD.POST) {
     return json(resetSandbox(call.now), 201)
   }
-  if (call.pathname === '/api/v1/disputes' && call.method === 'POST') return createDispute(call)
-  if (call.pathname === '/api/v1/disputes' && call.method === 'GET') return listDisputes(call)
+  if (call.pathname === '/api/v1/disputes' && call.method === HTTP_METHOD.POST) return createDispute(call)
+  if (call.pathname === '/api/v1/disputes' && call.method === HTTP_METHOD.GET) return listDisputes(call)
   const resume = RESUME_PATH.exec(call.pathname)
-  if (resume?.[1] && call.method === 'POST') return resumeCase(decodeURIComponent(resume[1]), call)
+  if (resume?.[1] && call.method === HTTP_METHOD.POST) return resumeCase(decodeURIComponent(resume[1]), call)
   const dispute = DISPUTE_PATH.exec(call.pathname)
-  if (dispute?.[1] && call.method === 'GET') return readCase(decodeURIComponent(dispute[1]), call.now)
+  if (dispute?.[1] && call.method === HTTP_METHOD.GET) return readCase(decodeURIComponent(dispute[1]), call.now)
   const body = { error: { code: ERROR_CODE.NOT_FOUND, message: 'The resource was not found.' } }
   return json(body, 404)
 }
 
 function createDispute(call: FixtureCall): Response {
   const result = openDispute(call.body, call.now)
-  if (!result.ok) return json({ error: { code: result.code, message: result.message } }, result.status)
+  if (!result.ok) {
+    const error = { code: result.code, message: result.message }
+    const body = { error }
+    return json(body, result.status)
+  }
   const body = { disputeId: result.disputeId, status: result.status, version: result.version }
   return json(body, 202)
 }
@@ -40,7 +47,8 @@ function createDispute(call: FixtureCall): Response {
 function listDisputes(call: FixtureCall): Response {
   const status = new URLSearchParams(call.search).get('status')
   const disputes = readDisputes(status, call.now)
-  return json({ disputes, nextCursor: null })
+  const body = { disputes, nextCursor: null }
+  return json(body)
 }
 
 function readCase(id: string, now: number): Response {

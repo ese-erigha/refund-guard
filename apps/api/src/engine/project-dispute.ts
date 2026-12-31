@@ -26,6 +26,8 @@ export type DisputeMessage = {
     currency: string | null
     riskTier: string | null
     stepCount: number
+    customerMessage: string
+    claimJson: string | null
   }
 }
 
@@ -60,6 +62,8 @@ export function messageFromRun(run: RunRecord, outboxId: number, occurredAt: num
       currency: run.currency,
       riskTier: run.riskTier,
       stepCount: run.steps.length,
+      customerMessage: run.input.customerMessage,
+      claimJson: run.input.claim ? JSON.stringify(run.input.claim) : null,
     },
   }
 }
@@ -107,8 +111,9 @@ export async function projectDispute(db: SqlDatabase, message: DisputeMessage): 
     .prepare(
       `INSERT INTO dispute_index (
         tenant_id, dispute_id, status, outcome, failure_reason, policy_decision, policy_reasons,
-        amount_minor, currency, risk_tier, step_count, version, awaiting_since, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        amount_minor, currency, risk_tier, step_count, version, awaiting_since, created_at, updated_at,
+        customer_message, claim_json
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       ON CONFLICT (tenant_id, dispute_id) DO UPDATE SET
         status = excluded.status,
         outcome = excluded.outcome,
@@ -140,6 +145,8 @@ export async function projectDispute(db: SqlDatabase, message: DisputeMessage): 
       awaiting,
       message.occurredAt,
       message.occurredAt,
+      message.summary.customerMessage,
+      message.summary.claimJson,
     )
     .run()
 }

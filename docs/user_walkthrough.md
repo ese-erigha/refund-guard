@@ -19,21 +19,19 @@ The app then reads that PDF back and pulls out the rules: the dollar limit, how 
 
 **You see** a list of orders. Each row names the items, the placed date, the total, and the status. A delivered box shows Delivered, a vertical bar, and the date. A lost box shows Lost. When the boxes differ, each item keeps its own status. The whole row opens the order. The internal order id is not shown.
 
-## 2. You open an order and write a complaint
+## 2. You open an order and pick the claim
 
 You click an order. The page shows that order only: each item, the quantity, the price, and the status. A delivered box shows Delivered, a vertical bar, and the date. A lost box shows Lost.
 
-Under the order is a box for free text. You write the complaint in your own words. You do not pick a claim type from a menu.
+You check the item. You pick a reason: Lost, Damaged, or Other. A comment is optional.
 
-One example is: "The blue mug arrived cracked."
-
-**You see** the order and your own words, and a button to send the complaint.
+**You see** the order, the item you checked, the reason, and a button to send.
 
 ## 3. You send the complaint
 
 You submit the form. The app receives two things: which order this is, and the text you wrote.
 
-It answers right away that the complaint was accepted. The decision is not finished yet. A case opens and the work starts in the background.
+It answers right away that the claim was accepted. The decision is not finished yet. A case opens and the work starts in the background.
 
 You stay on that case. There is one site, and this page is where both parts of the job happen. First you are the person who filed the complaint. If a person must decide, the same page asks you to approve or reject the complaint.
 

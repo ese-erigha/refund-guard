@@ -1,4 +1,4 @@
-import { ERROR_CODE, POLICY_PROSE, renderPolicyPdf } from 'refund-guard-domain'
+import { ERROR_CODE, HTTP_METHOD, POLICY_PROSE, renderPolicyPdf } from 'refund-guard-domain'
 import { Hono } from 'hono'
 import { MODEL_MODE } from 'refund-guard-domain'
 import { LIST_LIMIT } from './engine/project-dispute.ts'
@@ -20,14 +20,20 @@ export function createApp(webOrigin: string, shop?: Shop): Hono {
       c.header('Access-Control-Allow-Headers', 'Content-Type, Authorization')
       c.header('Vary', 'Origin')
     }
-    if (c.req.method === 'OPTIONS') return c.body(null, 204)
+    if (c.req.method === HTTP_METHOD.OPTIONS) return c.body(null, 204)
     await next()
   })
 
-  app.get('/health', (c) => c.json({ ok: true }))
+  app.get('/health', (c) => {
+    const body = { ok: true }
+    return c.json(body)
+  })
   app.get('/api/v1/policy/document', () => {
     const bytes = renderPolicyPdf(POLICY_PROSE)
-    return new Response(bytes, { headers: { 'content-type': 'application/pdf' } })
+    const headers = { 'content-type': 'application/pdf' }
+    const init = { headers }
+    const response = new Response(bytes, init)
+    return response
   })
 
   if (shop) mountShop(app, shop)
@@ -47,14 +53,15 @@ export function createApp(webOrigin: string, shop?: Shop): Hono {
 
 function mountShop(app: Hono, shop: Shop): void {
   app.post('/api/v1/sandboxes', async (c) => {
-    const raw = await c.req.json().catch(() => ({}))
+    const raw = await readJson(c.req)
     const turnstileToken = typeof raw.turnstileToken === 'string' ? raw.turnstileToken : undefined
-    const result = await shop.createSandbox({
+    const createInput = {
       evalHeader: c.req.header('X-Eval-Token'),
       turnstileToken,
       clientIp: c.req.header('CF-Connecting-IP') ?? 'local',
       now: Date.now(),
-    })
+    }
+    const result = await shop.createSandbox(createInput)
     if (result.status === 429) c.header('Retry-After', '60')
     return c.json(result.body, result.status as 201)
   })
@@ -65,9 +72,10 @@ function mountShop(app: Hono, shop: Shop): void {
   })
   app.post('/api/v1/scenarios/:scenarioId/runs', async (c) => {
     const token = bearer(c.req.header('Authorization'))
-    const body = await c.req.json().catch(() => ({}))
+    const body = await readJson(c.req)
     const modelMode = body.modelMode === MODEL_MODE.LIVE ? MODEL_MODE.LIVE : MODEL_MODE.SCRIPTED
-    const result = await shop.launch(token, c.req.param('scenarioId'), body.chaos, Date.now(), modelMode)
+    const chaos = readChaos(body.chaos)
+    const result = await shop.launch(token, c.req.param('scenarioId'), chaos, Date.now(), modelMode)
     return c.json(result.body, result.status as 202)
   })
   app.post('/api/v1/disputes', async (c) => {
@@ -78,7 +86,7 @@ function mountShop(app: Hono, shop: Shop): void {
       disputeId: raw.disputeId,
       orderId: raw.orderId,
       userId: raw.userId,
-      customerMessage: raw.customerMessage,
+      customerMessage: typeof raw.customerMessage === 'string' ? raw.customerMessage : '',
       claim: raw.claim,
     }
     const result = await shop.postDispute(token, body, Date.now(), modelMode, raw.chaos)
@@ -108,4 +116,19 @@ function mountShop(app: Hono, shop: Shop): void {
 function bearer(header: string | undefined): string {
   if (!header?.startsWith('Bearer ')) return ''
   return header.slice('Bearer '.length)
+}
+
+function readChaos(value: unknown): { crashAfterCommit?: boolean; tool?: string; mode?: string; count?: number } | undefined {
+  if (typeof value !== 'object' || value === null) return undefined
+  return value as { crashAfterCommit?: boolean; tool?: string; mode?: string; count?: number }
+}
+
+async function readJson(request: { json(): Promise<unknown> }): Promise<Record<string, unknown>> {
+  try {
+    const body = await request.json()
+    if (typeof body === 'object' && body !== null) return body as Record<string, unknown>
+    return {}
+  } catch {
+    return {}
+  }
 }

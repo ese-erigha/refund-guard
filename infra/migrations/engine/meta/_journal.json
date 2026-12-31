@@ -15,6 +15,13 @@
       "when": 1765728000000,
       "tag": "0001_engine",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1767139200000,
+      "tag": "0002_engine",
+      "breakpoints": true
     }
   ]
 }

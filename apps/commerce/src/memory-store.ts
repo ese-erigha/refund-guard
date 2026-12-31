@@ -1,4 +1,4 @@
-import type { KeyRow, LedgerRow, RefundStore } from './refund.ts'
+import { INSERT_RESULT, type KeyRow, type LedgerRow, type RefundStore } from './refund.ts'
 
 type StoredKey = KeyRow
 type StoredLedger = LedgerRow
@@ -21,12 +21,12 @@ export function createMemoryStore(refundableMinor: number): RefundStore & { ledg
     },
     insert(nextLedger, nextKey) {
       if (ledger.some((row) => row.tenantId === nextLedger.tenantId && row.disputeId === nextLedger.disputeId)) {
-        return 'dispute'
+        return INSERT_RESULT.DISPUTE
       }
-      if (keys.some((row) => row.tenantId === nextKey.tenantId && row.key === nextKey.key)) return 'key'
+      if (keys.some((row) => row.tenantId === nextKey.tenantId && row.key === nextKey.key)) return INSERT_RESULT.KEY
       ledger.push(nextLedger)
       keys.push(nextKey)
-      return 'ok'
+      return INSERT_RESULT.OK
     },
   }
 }

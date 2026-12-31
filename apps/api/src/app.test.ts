@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
+import { ERROR_CODE } from 'refund-guard-domain'
+
 import { createApp } from './app.ts'
 
 describe('the API', () => {
@@ -14,7 +16,7 @@ describe('the API', () => {
     const response = await createApp('http://localhost:5173').request('http://localhost/api/v1/items')
     assert.equal(response.status, 404)
     const body = (await response.json()) as { error: { code: string } }
-    assert.equal(body.error.code, 'not_found')
+    assert.equal(body.error.code, ERROR_CODE.NOT_FOUND)
   })
 
   it('when the policy document is requested, then the API returns a PDF', async () => {

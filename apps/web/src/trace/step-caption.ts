@@ -1,7 +1,10 @@
 import {
   ACTION_TYPE,
+  CLAIM_READ,
   CLAIM_TYPE,
   DEMO_AUTO_APPROVE_MAX_MINOR,
+  FAILURE_REASON,
+  OPERATOR_DECISION,
   OrderResult,
   POLICY_DECISION,
   POLICY_REASON,
@@ -9,6 +12,7 @@ import {
   READ_TOOL,
   RiskResult,
   STEP_KIND,
+  STEP_NAME,
   STEP_STATUS,
   ShipmentResult,
   isMember,
@@ -40,7 +44,7 @@ function isVisible(step: DisputeStep, steps: DisputeStep[]): boolean {
   if (isCallTool(step)) return false
   if (isHandoffPolicy(step)) return false
   if (step.kind === STEP_KIND.TOOL && step.status === STEP_STATUS.STARTED) return !hasClose(step, steps)
-  if (step.kind === STEP_KIND.ERROR && step.name !== 'crash' && recovered(step, steps)) return false
+  if (step.kind === STEP_KIND.ERROR && step.name !== STEP_NAME.CRASH && recovered(step, steps)) return false
   return true
 }
 
@@ -66,7 +70,7 @@ function toolCaption(step: DisputeStep, steps: DisputeStep[]): string {
   if (step.name === READ_TOOL.GET_ORDER) return orderCaption(step, steps)
   if (step.name === READ_TOOL.GET_SHIPMENT_TRACKING) return shipmentCaption(step, steps)
   if (step.name === READ_TOOL.GET_USER_RISK_PROFILE) return riskCaption(step)
-  if (step.name === ACTION_TYPE.REFUND || step.name === 'get_action_by_key') return refundCaption(step, steps)
+  if (step.name === ACTION_TYPE.REFUND || step.name === STEP_NAME.GET_ACTION_BY_KEY) return refundCaption(step, steps)
   if (step.status === STEP_STATUS.FAILED) return step.errorMessage ?? 'The case stopped.'
   return 'The case stopped.'
 }
@@ -92,11 +96,12 @@ function shipmentCaption(step: DisputeStep, steps: DisputeStep[]): string {
   if (step.status === STEP_STATUS.FAILED) return `The shipping note for ${name} could not be read. Checking again.`
   const parsed = ShipmentResult.safeParse(step.output)
   if (!parsed.success) return `Read the shipping note for ${name}.`
-  const record = shippingNoteLabel({
+  const noteInput = {
     boxStatus: parsed.data.status,
     deliveredAt: parsed.data.deliveredAt,
     damageReported: parsed.data.damageReported,
-  })
+  }
+  const record = shippingNoteLabel(noteInput)
   return `Read the shipping note for ${name}: ${record}.`
 }
 
@@ -114,7 +119,7 @@ function refundCaption(step: DisputeStep, steps: DisputeStep[]): string {
   const amount = refundAmount(step, steps)
   if (step.status === STEP_STATUS.STARTED) return 'Sending the refund.'
   if (step.status === STEP_STATUS.FAILED) return 'The refund could not be sent. Checking again.'
-  if (isReplayed(step) || step.name === 'get_action_by_key') {
+  if (isReplayed(step) || step.name === STEP_NAME.GET_ACTION_BY_KEY) {
     if (amount === null) return 'Checked the refund already sent. No second payment.'
     return `Checked the refund already sent: ${amount}. No second payment.`
   }
@@ -125,8 +130,22 @@ function refundCaption(step: DisputeStep, steps: DisputeStep[]): string {
 function modelCaption(step: DisputeStep, steps: DisputeStep[]): string {
   if (!isRecord(step.output)) return 'The case stopped: the reply could not be read.'
   if (step.output.type === MODEL_ANSWER.REQUEST_HUMAN) return waitingCaption(steps, step)
-  if (step.output.type === MODEL_ANSWER.PROPOSE) return matchedCaption(step, steps)
+  if (step.output.type === MODEL_ANSWER.PROPOSE_RESOLUTION) return matchedCaption(step, steps)
+  if (step.output.type === CLAIM_READ.CLAIM) return claimCaption(step, steps)
+  if (step.output.type === CLAIM_READ.NO_CLAIM) return 'The complaint does not name a claim.'
   return 'The case stopped: the reply could not be read.'
+}
+
+function claimCaption(step: DisputeStep, steps: DisputeStep[]): string {
+  if (!isRecord(step.output) || !Array.isArray(step.output.items)) return 'Read the complaint.'
+  const lines = readOrderLines(steps)
+  const parts = step.output.items.flatMap((item) => {
+    if (!isRecord(item) || typeof item.lineId !== 'string' || typeof item.claimType !== 'string') return []
+    const matched = { lineId: item.lineId, claimType: item.claimType }
+    return [matchedPart(matched, lines, steps)]
+  })
+  if (parts.length === 0) return 'Read the complaint.'
+  return `Read the complaint: ${parts.join('. ')}.`
 }
 
 function matchedCaption(step: DisputeStep, steps: DisputeStep[]): string {
@@ -212,13 +231,13 @@ function waitingDetail(reasons: PolicyReason[], amount: string | null): string {
 }
 
 function decisionCaption(step: DisputeStep): string {
-  if (step.name === 'reject') return 'You rejected the complaint. No refund was sent.'
+  if (step.name === OPERATOR_DECISION.REJECT) return 'You rejected the complaint. No refund was sent.'
   return 'You approved the refund.'
 }
 
 function errorCaption(step: DisputeStep): string {
-  if (step.name === 'crash') return 'The run paused after the refund.'
-  if (step.errorCode === 'INVALID_MODEL_OUTPUT') return 'The case stopped: the reply could not be read.'
+  if (step.name === STEP_NAME.CRASH) return 'The run paused after the refund.'
+  if (step.errorCode === FAILURE_REASON.INVALID_MODEL_OUTPUT) return 'The case stopped: the reply could not be read.'
   if (step.errorMessage) return `The case stopped: ${step.errorMessage}`
   return 'The case stopped.'
 }
@@ -280,7 +299,7 @@ function policyAmount(step: DisputeStep, steps: DisputeStep[]): string | null {
 }
 
 function proposedAmount(steps: DisputeStep[]): string | null {
-  const proposal = [...steps].reverse().find((step) => step.kind === STEP_KIND.MODEL && isRecord(step.output) && step.output.type === MODEL_ANSWER.PROPOSE)
+  const proposal = [...steps].reverse().find((step) => step.kind === STEP_KIND.MODEL && isRecord(step.output) && step.output.type === MODEL_ANSWER.PROPOSE_RESOLUTION)
   const parsed = proposal ? ProposeResolution.safeParse(proposal.output) : null
   if (!parsed || !parsed.success) return null
   const lines = readOrderLines(steps)

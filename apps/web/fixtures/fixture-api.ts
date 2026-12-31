@@ -1,6 +1,8 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { Plugin } from 'vite'
 
+import { HTTP_METHOD } from 'refund-guard-domain'
+
 import { answerRequest } from './fixture-routes.ts'
 
 /** Serves /health and /api/v1 from fixtures so the screens need no API process. */
@@ -23,13 +25,14 @@ export function fixtureApi(): Plugin {
 async function serveFixture(request: IncomingMessage, response: ServerResponse): Promise<void> {
   const url = new URL(request.url ?? '/', 'http://fixture')
   const body = await readBody(request)
-  const fixtureResponse = answerRequest({
-    method: request.method ?? 'GET',
+  const call = {
+    method: request.method ?? HTTP_METHOD.GET,
     pathname: url.pathname,
     search: url.search,
     body,
     now: Date.now(),
-  })
+  }
+  const fixtureResponse = answerRequest(call)
   const headers: Record<string, string> = {}
   const contentType = fixtureResponse.headers.get('content-type')
   if (contentType !== null) headers['content-type'] = contentType
@@ -39,7 +42,7 @@ async function serveFixture(request: IncomingMessage, response: ServerResponse):
 }
 
 async function readBody(request: IncomingMessage): Promise<unknown> {
-  if (request.method === 'GET' || request.method === 'HEAD') return undefined
+  if (request.method === HTTP_METHOD.GET || request.method === HTTP_METHOD.HEAD) return undefined
   const chunks: Buffer[] = []
   for await (const chunk of request) chunks.push(Buffer.from(chunk))
   if (chunks.length === 0) return undefined

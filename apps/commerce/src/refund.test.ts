@@ -33,7 +33,8 @@ describe('executeRefund', () => {
   it('when the same key has a different amount, then the call is rejected', () => {
     const store = createMemoryStore(10_000)
     executeRefund(store, request())
-    const second = executeRefund(store, request({ amountMinor: 1_000 }))
+    const otherAmount = { amountMinor: 1_000 }
+    const second = executeRefund(store, request(otherAmount))
     assert.equal(second.ok, false)
     if (second.ok) return
     assert.equal(second.error.code, TOOL_ERROR_CODE.IDEMPOTENCY_KEY_REUSED)
@@ -42,7 +43,8 @@ describe('executeRefund', () => {
   it('when two keys name one dispute, then the ledger holds one row', () => {
     const store = createMemoryStore(10_000)
     executeRefund(store, request())
-    const second = executeRefund(store, request({ idempotencyKey: 'dispute-1:refund:4' }))
+    const otherKey = { idempotencyKey: 'dispute-1:refund:4' }
+    const second = executeRefund(store, request(otherKey))
     assert.equal(second.ok, true)
     if (!second.ok) return
     assert.equal(second.replayed, true)
@@ -51,7 +53,8 @@ describe('executeRefund', () => {
 
   it('when the refund is over the refundable balance, then the call is rejected', () => {
     const store = createMemoryStore(1_000)
-    const result = executeRefund(store, request({ amountMinor: 4_200 }))
+    const overBalance = { amountMinor: 4_200 }
+    const result = executeRefund(store, request(overBalance))
     assert.equal(result.ok, false)
     if (result.ok) return
     assert.equal(result.error.code, TOOL_ERROR_CODE.NOT_REFUNDABLE)

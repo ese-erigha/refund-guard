@@ -1,4 +1,4 @@
-export const MAX_STEPS = 8
+export const MAX_STEPS = 9
 export const DEMO_AUTO_APPROVE_MAX_MINOR = 10_000
 export const DEMO_STALE_DELIVERY_DAYS = 14
 export const POLICY_CURRENCY = 'USD'

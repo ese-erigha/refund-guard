@@ -1,9 +1,14 @@
 export {
   ACTION_TYPE,
   CHAOS_MODE,
+  CLAIM_READ,
+  COMMENT_CHECK,
   CLAIM_TYPE,
   ERROR_CODE,
   FAILURE_REASON,
+  HTTP_METHOD,
+  MESSAGE_ROLE,
+  MODEL_ANSWER,
   MODEL_MODE,
   OPERATOR_DECISION,
   OUTCOME,
@@ -11,6 +16,7 @@ export {
   POLICY_CLAUSE_ID,
   POLICY_DECISION,
   POLICY_REASON,
+  POLICY_STATUS,
   READ_TOOL,
   RECOMMENDATION,
   REMEDY,
@@ -18,7 +24,9 @@ export {
   RUN_STATUS,
   SHIPMENT_EVENT,
   SHIPMENT_STATUS,
+  STEP_ACTOR,
   STEP_KIND,
+  STEP_NAME,
   STEP_STATUS,
   TOOL_ERROR_CODE,
   isMember,
@@ -26,14 +34,20 @@ export {
 export type {
   ActionType,
   ChaosMode,
+  ClaimReadKind,
+  CommentCheckKind,
   ClaimType,
   ErrorCode,
   FailureReason,
+  HttpMethod,
+  MessageRole,
+  ModelAnswer,
   ModelMode,
   OperatorDecision,
   Outcome,
   PolicyDecision,
   PolicyReason,
+  PolicyStatus,
   ReadTool,
   Recommendation,
   Remedy,
@@ -41,7 +55,9 @@ export type {
   RunStatus,
   ShipmentEventKind,
   ShipmentStatus,
+  StepActor,
   StepKind,
+  StepName,
   StepStatus,
   ToolErrorCode,
 } from './sets.ts'
@@ -50,7 +66,7 @@ export { backoffMs } from './backoff.ts'
 export { transitionRun } from './transitions.ts'
 export { evaluatePolicy, itemHasEvidence } from './policy.ts'
 export type { PolicyInput, PolicyItem, PolicyResult, ShipmentFacts } from './policy.ts'
-export { Brief, DisputeInput, ModelOutput, OrderResult, ProposeResolution, RefundReceipt, ReplacementReceipt, RiskResult, ShipmentResult } from './schemas.ts'
+export { Brief, ClaimRead, CommentCheck, DisputeInput, ModelOutput, OrderResult, ProposeResolution, RefundReceipt, ReplacementReceipt, RiskResult, ShipmentResult } from './schemas.ts'
 export {
   DEMO_POLICY_LIMIT_MINOR,
   DEMO_POLICY_WINDOW_DAYS,

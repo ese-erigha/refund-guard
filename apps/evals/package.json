@@ -10,6 +10,9 @@
     "typecheck": "tsc -p tsconfig.json --noEmit --pretty false",
     "build": "node --experimental-strip-types -e \"process.exit(0)\""
   },
+  "dependencies": {
+    "refund-guard-domain": "workspace:*"
+  },
   "devDependencies": {
     "@types/node": "^24.19.2",
     "oxlint": "^1.88.0",

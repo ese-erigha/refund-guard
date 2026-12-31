@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { READ_TOOL, STEP_KIND, STEP_STATUS } from 'refund-guard-domain'
+import { ACTION_TYPE, FAILURE_REASON, READ_TOOL, STEP_KIND, STEP_NAME, STEP_STATUS } from 'refund-guard-domain'
 
 import { buildScript } from '../../fixtures/recorded-cases.ts'
 import { ORDER_ID, orderById } from '../catalog/orders.ts'
@@ -30,8 +30,9 @@ describe('trace captions', () => {
   it('when one item waits after a handoff, then the line asks to approve or reject', () => {
     const order = orderById(ORDER_ID.MUG)
     assert.ok(order)
-    const script = buildScript({ order, disputeId: 'd-one', customerMessage: 'The mug never came.', fault: false })
-    const steps = script.steps.filter((step) => step.kind !== 'policy' && step.name !== 'refund')
+    const scriptInput = { order, disputeId: 'd-one', customerMessage: 'The mug never came.', fault: false }
+    const script = buildScript(scriptInput)
+    const steps = script.steps.filter((step) => step.kind !== STEP_KIND.POLICY && step.name !== ACTION_TYPE.REFUND)
     const handoff: DisputeStep = {
       seq: 20,
       kind: STEP_KIND.MODEL,
@@ -77,17 +78,18 @@ describe('trace captions', () => {
   it('when a recovered guard error sits before a handoff, then the error line stays hidden', () => {
     const order = orderById(ORDER_ID.MUG)
     assert.ok(order)
-    const script = buildScript({ order, disputeId: 'd-hide', customerMessage: 'The mug never came.', fault: false })
+    const scriptInput = { order, disputeId: 'd-hide', customerMessage: 'The mug never came.', fault: false }
+    const script = buildScript(scriptInput)
     const error: DisputeStep = {
       seq: 19,
       kind: STEP_KIND.ERROR,
-      name: 'guard',
+      name: STEP_NAME.GUARD,
       status: STEP_STATUS.FAILED,
       attempt: 1,
       idempotencyKey: null,
       input: null,
       output: null,
-      errorCode: 'CONTRACT_VIOLATION',
+      errorCode: FAILURE_REASON.CONTRACT_VIOLATION,
       errorMessage: 'The order was already read.',
       latencyMs: null,
       inputTokens: null,
@@ -108,14 +110,15 @@ describe('trace captions', () => {
       inputTokens: null,
       outputTokens: null,
     }
-    const lines = traceRows([...script.steps.filter((step) => step.kind !== 'policy' && step.name !== 'refund'), error, handoff]).flatMap((row) => row.lines)
+    const lines = traceRows([...script.steps.filter((step) => step.kind !== STEP_KIND.POLICY && step.name !== ACTION_TYPE.REFUND), error, handoff]).flatMap((row) => row.lines)
     assert.equal(lines.some((line) => line.includes('already read')), false)
   })
 
   it('when the policy step has no item amounts, then the approve line uses the proposed price', () => {
     const order = orderById(ORDER_ID.MUG)
     assert.ok(order)
-    const script = buildScript({ order, disputeId: 'd-amount', customerMessage: 'The mug never came.', fault: false })
+    const scriptInput = { order, disputeId: 'd-amount', customerMessage: 'The mug never came.', fault: false }
+    const script = buildScript(scriptInput)
     const steps = script.steps.map((step) => {
       if (step.kind !== STEP_KIND.POLICY || !step.output || typeof step.output !== 'object') return step
       const output = { ...(step.output as Record<string, unknown>) }
@@ -129,7 +132,8 @@ describe('trace captions', () => {
   it('when a lookup starts and then finishes, then only the finished line stays', () => {
     const order = orderById(ORDER_ID.MUG)
     assert.ok(order)
-    const script = buildScript({ order, disputeId: 'd-live', customerMessage: 'The mug never came.', fault: false })
+    const scriptInput = { order, disputeId: 'd-live', customerMessage: 'The mug never came.', fault: false }
+    const script = buildScript(scriptInput)
     const started = { ...startedOrder(), seq: 1 }
     const call = { ...callTool(), seq: 0 }
     const finished = script.steps.map((step) => ({ ...step, seq: step.seq + 1 }))
@@ -144,7 +148,8 @@ describe('trace captions', () => {
 function captions(orderId: string, customerMessage: string): string[] {
   const order = orderById(orderId)
   assert.ok(order)
-  const script = buildScript({ order, disputeId: 'd-caption', customerMessage, fault: false })
+  const scriptInput = { order, disputeId: 'd-caption', customerMessage, fault: false }
+  const script = buildScript(scriptInput)
   return traceRows(script.steps).flatMap((row) => row.lines)
 }
 

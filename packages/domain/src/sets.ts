@@ -69,6 +69,23 @@ export const READ_TOOL = {
   GET_USER_RISK_PROFILE: 'get_user_risk_profile',
 } as const
 
+export const MODEL_ANSWER = {
+  CALL_TOOL: 'call_tool',
+  PROPOSE_RESOLUTION: 'propose_resolution',
+  REQUEST_HUMAN: 'request_human',
+  INVALID: 'invalid',
+} as const
+
+export const CLAIM_READ = {
+  CLAIM: 'claim',
+  NO_CLAIM: 'no_claim',
+} as const
+
+export const COMMENT_CHECK = {
+  MATCH: 'match',
+  CONFLICT: 'conflict',
+} as const
+
 export const ACTION_TYPE = {
   REFUND: 'refund',
   REPLACEMENT: 'replacement',
@@ -88,6 +105,42 @@ export const STEP_STATUS = {
   STARTED: 'started',
   SUCCEEDED: 'succeeded',
   FAILED: 'failed',
+} as const
+
+export const STEP_ACTOR = {
+  MODEL: 'model',
+  SYSTEM: 'system',
+  VISITOR: 'visitor',
+} as const
+
+export const STEP_NAME = {
+  MODEL: 'model',
+  GUARD: 'guard',
+  CRASH: 'crash',
+  EVALUATE: 'evaluate',
+  HANDOFF: 'handoff',
+  TEMPLATE: 'template',
+  POLICY: 'policy',
+  GET_ACTION_BY_KEY: 'get_action_by_key',
+  CLAIM: 'claim',
+  COMMENT: 'comment',
+} as const
+
+export const POLICY_STATUS = {
+  CONFIRMED: 'confirmed',
+  NEEDS_REVIEW: 'needs_review',
+} as const
+
+export const MESSAGE_ROLE = {
+  SYSTEM: 'system',
+  USER: 'user',
+} as const
+
+export const HTTP_METHOD = {
+  GET: 'GET',
+  HEAD: 'HEAD',
+  POST: 'POST',
+  OPTIONS: 'OPTIONS',
 } as const
 
 export const OPERATOR_DECISION = {
@@ -141,6 +194,17 @@ export const POLICY_CLAUSE_ID = {
 
 export const ERROR_CODE = {
   NOT_FOUND: 'not_found',
+  UNAUTHORIZED: 'unauthorized',
+  RATE_LIMITED: 'rate_limited',
+  BAD_REQUEST: 'bad_request',
+  VALIDATION: 'validation_error',
+  VERSION_CONFLICT: 'VERSION_CONFLICT',
+  NOT_AWAITING_APPROVAL: 'NOT_AWAITING_APPROVAL',
+  LINE_IDS: 'LINE_IDS',
+  DISPUTE_ID_CONFLICT: 'DISPUTE_ID_CONFLICT',
+  CONFLICT: 'conflict',
+  POLICY: 'policy',
+  REQUEST_FAILED: 'error',
 } as const
 
 export const PACKAGE_NAME = 'refund-guard-domain'
@@ -161,9 +225,17 @@ export type PolicyDecision = (typeof POLICY_DECISION)[keyof typeof POLICY_DECISI
 export type PolicyReason = (typeof POLICY_REASON)[keyof typeof POLICY_REASON]
 export type Recommendation = (typeof RECOMMENDATION)[keyof typeof RECOMMENDATION]
 export type ReadTool = (typeof READ_TOOL)[keyof typeof READ_TOOL]
+export type ModelAnswer = (typeof MODEL_ANSWER)[keyof typeof MODEL_ANSWER]
+export type ClaimReadKind = (typeof CLAIM_READ)[keyof typeof CLAIM_READ]
+export type CommentCheckKind = (typeof COMMENT_CHECK)[keyof typeof COMMENT_CHECK]
 export type ActionType = (typeof ACTION_TYPE)[keyof typeof ACTION_TYPE]
 export type StepKind = (typeof STEP_KIND)[keyof typeof STEP_KIND]
 export type StepStatus = (typeof STEP_STATUS)[keyof typeof STEP_STATUS]
+export type StepActor = (typeof STEP_ACTOR)[keyof typeof STEP_ACTOR]
+export type StepName = (typeof STEP_NAME)[keyof typeof STEP_NAME]
+export type PolicyStatus = (typeof POLICY_STATUS)[keyof typeof POLICY_STATUS]
+export type MessageRole = (typeof MESSAGE_ROLE)[keyof typeof MESSAGE_ROLE]
+export type HttpMethod = (typeof HTTP_METHOD)[keyof typeof HTTP_METHOD]
 export type OperatorDecision = (typeof OPERATOR_DECISION)[keyof typeof OPERATOR_DECISION]
 export type ModelMode = (typeof MODEL_MODE)[keyof typeof MODEL_MODE]
 export type ToolErrorCode = (typeof TOOL_ERROR_CODE)[keyof typeof TOOL_ERROR_CODE]

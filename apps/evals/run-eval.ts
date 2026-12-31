@@ -1,7 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
+import { HTTP_METHOD, MODEL_MODE, RUN_STATUS } from 'refund-guard-domain'
 import {
-  EVAL_MODE,
   caseChanges,
   caseExitCode,
   caseResult,
@@ -30,7 +30,11 @@ type Golden = {
 
 const base = process.env.EVAL_BASE_URL ?? 'https://refund-guard-staging-api.ese-erigha.workers.dev'
 const token = process.env.EVAL_TOKEN ?? ''
-const mode = process.env.EVAL_MODE === EVAL_MODE.LIVE ? EVAL_MODE.LIVE : EVAL_MODE.SCRIPTED
+const ENV_VALUE = {
+  TRUE: 'true',
+} as const
+
+const mode = process.env.EVAL_MODE === MODEL_MODE.LIVE ? MODEL_MODE.LIVE : MODEL_MODE.SCRIPTED
 
 async function main(): Promise<void> {
   if (!token) throw new Error('EVAL_TOKEN is missing.')
@@ -38,15 +42,23 @@ async function main(): Promise<void> {
     .split('\n')
     .filter((line) => line.length > 0)
     .map((line) => JSON.parse(line) as Golden)
-  const created = await request('/api/v1/sandboxes', { method: 'POST', headers: { 'X-Eval-Token': token } })
+  const created = await request('/api/v1/sandboxes', { method: HTTP_METHOD.POST, headers: { 'X-Eval-Token': token } })
   const sandbox = (await created.json()) as { sandboxToken?: string }
   if (!created.ok || !sandbox.sandboxToken) throw new Error(`Sandbox create failed with ${created.status}.`)
   const scored = []
   const cases: CaseResult[] = []
   for (const row of rows) {
-    const body = mode === EVAL_MODE.LIVE ? { ...row.input, modelMode: EVAL_MODE.LIVE } : row.input
+    const liveBody = {
+      disputeId: row.input.disputeId,
+      orderId: row.input.orderId,
+      userId: row.input.userId,
+      customerMessage: row.input.customerMessage,
+      claim: row.input.claim,
+      modelMode: MODEL_MODE.LIVE,
+    }
+    const body = mode === MODEL_MODE.LIVE ? liveBody : row.input
     const posted = await request('/api/v1/disputes', {
-      method: 'POST',
+      method: HTTP_METHOD.POST,
       headers: { Authorization: `Bearer ${sandbox.sandboxToken}`, 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     })
@@ -64,8 +76,8 @@ function applyGate(metrics: Metrics, cases: CaseResult[]): void {
   printMetrics(metrics)
   const saved = readSavedCases()
   printCaseChanges(saved, cases)
-  if (process.env.WRITE_BASELINE === 'true' || !saved) writeCases(cases)
-  if (process.env.WRITE_BASELINE === 'true') {
+  if (process.env.WRITE_BASELINE === ENV_VALUE.TRUE || !saved) writeCases(cases)
+  if (process.env.WRITE_BASELINE === ENV_VALUE.TRUE) {
     writeFileSync(new URL('./baseline.json', import.meta.url), `${JSON.stringify(metrics, null, 2)}\n`)
     return
   }
@@ -124,7 +136,7 @@ async function readDispute(sandboxToken: string, disputeId: string): Promise<Met
   for (let attempt = 0; attempt < 20; attempt += 1) {
     const response = await request(`/api/v1/disputes/${disputeId}`, { headers: { Authorization: `Bearer ${sandboxToken}` } })
     body = (await response.json()) as MetricResult
-    if (body.status !== 'PENDING' && body.status !== 'RUNNING') return body
+    if (body.status !== RUN_STATUS.PENDING && body.status !== RUN_STATUS.RUNNING) return body
     await delay(1000)
   }
   return body

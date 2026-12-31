@@ -7,10 +7,13 @@ import {
   OUTCOME,
   POLICY_DECISION,
   POLICY_REASON,
+  POLICY_STATUS,
   READ_TOOL,
   RISK_TIER,
   RUN_STATUS,
+  STEP_ACTOR,
   STEP_KIND,
+  STEP_NAME,
   isMember,
 } from './sets.ts'
 
@@ -25,6 +28,9 @@ describe('closed sets', () => {
     assert.equal(isMember(POLICY_REASON, 'because'), false)
     assert.equal(isMember(READ_TOOL, 'refund'), false)
     assert.equal(isMember(STEP_KIND, 'note'), false)
+    assert.equal(isMember(STEP_ACTOR, 'robot'), false)
+    assert.equal(isMember(STEP_NAME, 'note'), false)
+    assert.equal(isMember(POLICY_STATUS, 'maybe'), false)
     assert.equal(isMember(MODEL_MODE, 'shadow'), false)
   })
 

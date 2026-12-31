@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import { MemoryCommerce } from 'commerce'
 import { MODEL_MODE } from 'refund-guard-domain'
-import { GatewayModelClient, planLive, type GatewayConfig } from './model-client.ts'
+import { GatewayModelClient, planLive, readClaimLive, readCommentLive, type GatewayConfig } from './model-client.ts'
 import { messageFromRun, type DisputeMessage } from './project-dispute.ts'
 import { continueRun, performLaunch, performPost, performRead, performResume, type LaunchInput } from './run-actions.ts'
 import type { ResumeInput } from './run-directory.ts'
@@ -53,7 +53,9 @@ export class DisputeRun extends DurableObject {
     await this.ensureTable()
     const client = this.clientFor(input.modelMode, input.budgetSpent)
     const plan = client ? (run: RunRecord) => planLive(run, client) : undefined
-    return performLaunch(this.slot(input.tenantId), input, plan, client)
+    const readClaim = client ? (run: RunRecord) => readClaimLive(run, client) : undefined
+    const readComment = client ? (run: RunRecord) => readCommentLive(run, client) : undefined
+    return performLaunch(this.slot(input.tenantId), input, plan, client, readClaim, readComment)
   }
 
   async post(input: { tenantId: string; body: DisputeBody; now: number; modelMode?: string; chaos?: import('./run-actions.ts').ChaosInput; budgetSpent?: boolean }): Promise<ActionResult> {
@@ -69,8 +71,10 @@ export class DisputeRun extends DurableObject {
     if (!run) return
     const client = this.clientFor(run.modelMode, run.budgetSpent)
     const plan = client ? (record: RunRecord) => planLive(record, client) : undefined
+    const readClaim = client ? (record: RunRecord) => readClaimLive(record, client) : undefined
+    const readComment = client ? (record: RunRecord) => readCommentLive(record, client) : undefined
     try {
-      await continueRun(this.slot(run.tenantId), run.disputeId, plan, client)
+      await continueRun(this.slot(run.tenantId), run.disputeId, plan, client, readClaim, readComment)
     } catch (error) {
       console.error(error)
       await this.state.storage.setAlarm(Date.now() + 2_000)

@@ -36,7 +36,7 @@ One site. The visitor files the complaint and reviews it. Submit does not open a
 - **Orders `/`.** The seeded orders, in the shape of an order history. The columns are Item, Placed, Total, and Status. A delivered box shows Delivered, a vertical bar, and the date. A lost box shows Lost. When the boxes differ, each item keeps its own status. Two items with the same name show First and Second. After a complaint, Status shows Working, Waiting for your decision, Refunded, Denied, Rejected, or Failed. A damage report stays on the shipping note. The visitor names that in the complaint. The whole row opens the order. When that order already has a case, the row opens the case. The internal order id is not shown. Start over is in the header.
 - **Compare `/compare`.** Two saved traces of the same complaint. The left trace is a recording in which the model was allowed to refund. The right trace is the governed run. Neither trace calls the model.
 - **Eval `/evals`.** The last saved API scores and the disputes that changed. This page is not part of the short visit.
-- **Order `/orders/:orderId`.** Back to orders sits at the top. The columns are Item, Qty, Price, and Status, with the same status words as the list. Under it, a free-text complaint and Send. No claim-type menu. A closed demo section explains a lookup failure. Leave it off for a normal complaint.
+- **Order `/orders/:orderId`.** Back to orders sits at the top. The columns are Item, Qty, Price, Status, and Reason. Each item has a checkbox. A checked item needs a reason: Lost, Damaged, or Other. Under the table is an optional comment and Send. A closed demo section explains a lookup failure. Leave it off for a normal complaint.
 - **Case `/cases/:disputeId`.** Back to orders sits at the top. The title is the item.
   - The complaint is what the customer wrote.
   - The shipping note is what the delivery company recorded about the box. The table columns are Item, Claim, Amount, and Shipping note.
@@ -99,7 +99,7 @@ Stage 23 of [delivery.md](delivery.md).
 
 Stage 24 of [delivery.md](delivery.md). This page is not part of the short visit.
 
-- **Build:** a page that shows the last saved API scores and the disputes that changed. The page reads a file in the web app. Show the real numbers. Do not write that all 30 disputes passed.
+- **Build:** a page that shows the last saved API scores and the disputes that changed. The page reads a file in the web app. Show the real numbers. Do not write that all 32 disputes passed.
 - **Local check:** the page shows the seven scores and the change lines from the saved report.
 
 ## 5. Fixture cases

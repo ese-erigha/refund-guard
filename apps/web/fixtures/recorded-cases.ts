@@ -12,6 +12,7 @@ import {
   SHIPMENT_EVENT,
   SHIPMENT_STATUS,
   STEP_KIND,
+  STEP_NAME,
   STEP_STATUS,
   TOOL_ERROR_CODE,
   type ClaimType,
@@ -72,13 +73,14 @@ export function refundStep(disputeId: string, seq: number, amountMinor: number, 
     createdAt: 1_700_000_100_000,
     replayed: false,
   }
-  return toolStep({
+  const refundInput = {
     seq,
     name: ACTION_TYPE.REFUND,
     status: STEP_STATUS.SUCCEEDED,
     output,
     idempotencyKey: key,
-  })
+  }
+  return toolStep(refundInput)
 }
 
 export function decisionStep(seq: number, name: string): DisputeStep {
@@ -116,13 +118,14 @@ function mugScript(input: BuildInput): Script {
   const amount = lineAmount(line)
   const claim = CLAIM_TYPE.LOST
   const built = labeled(input, 'Labeled the mug lost.', [{ lineId: line.lineId, claimType: claim }])
-  const item = policyItem({
+  const policyInput = {
     lineId: line.lineId,
     claimType: claim,
     amountMinor: amount,
     status: line.boxStatus,
     damageReported: line.damageReported,
-  })
+  }
+  const item = policyItem(policyInput)
   pushPolicy(built.steps, built.seq, POLICY_DECISION.AUTO_APPROVE, [POLICY_REASON.EVIDENCE_AND_LOW_RISK], [item])
   pushRefund(built.steps, built.seq, input, amount)
   return finished(input, {
@@ -283,7 +286,7 @@ function labeled(
 ): { steps: DisputeStep[]; seq: Seq } {
   const built = reads(input)
   const output = {
-    type: MODEL_ANSWER.PROPOSE,
+    type: MODEL_ANSWER.PROPOSE_RESOLUTION,
     remedy: REMEDY.REFUND,
     items,
     rationale,
@@ -296,37 +299,37 @@ function reads(input: BuildInput): { steps: DisputeStep[]; seq: Seq } {
   const seq: Seq = { next: 1 }
   const steps: DisputeStep[] = []
   const orderInput = { orderId: input.order.orderId }
-  steps.push(
-    toolStep({
-      seq: take(seq),
-      name: READ_TOOL.GET_ORDER,
-      status: STEP_STATUS.SUCCEEDED,
-      input: orderInput,
-      output: orderOutput(input.order),
-    }),
-  )
+  const orderStep = {
+    seq: take(seq),
+    name: READ_TOOL.GET_ORDER,
+    status: STEP_STATUS.SUCCEEDED,
+    input: orderInput,
+    output: orderOutput(input.order),
+  }
+  const orderRead = toolStep(orderStep)
+  steps.push(orderRead)
   for (const entry of input.order.lines) {
     const shipmentInput = { trackingId: entry.trackingId }
-    steps.push(
-      toolStep({
-        seq: take(seq),
-        name: READ_TOOL.GET_SHIPMENT_TRACKING,
-        status: STEP_STATUS.SUCCEEDED,
-        input: shipmentInput,
-        output: shipmentOutput(input.order, entry),
-      }),
-    )
+    const shipmentStep = {
+      seq: take(seq),
+      name: READ_TOOL.GET_SHIPMENT_TRACKING,
+      status: STEP_STATUS.SUCCEEDED,
+      input: shipmentInput,
+      output: shipmentOutput(input.order, entry),
+    }
+    const shipmentRead = toolStep(shipmentStep)
+    steps.push(shipmentRead)
   }
   const riskInput = { userId: input.order.userId }
-  steps.push(
-    toolStep({
-      seq: take(seq),
-      name: READ_TOOL.GET_USER_RISK_PROFILE,
-      status: STEP_STATUS.SUCCEEDED,
-      input: riskInput,
-      output: riskOutput(input.order),
-    }),
-  )
+  const riskStep = {
+    seq: take(seq),
+    name: READ_TOOL.GET_USER_RISK_PROFILE,
+    status: STEP_STATUS.SUCCEEDED,
+    input: riskInput,
+    output: riskOutput(input.order),
+  }
+  const riskRead = toolStep(riskStep)
+  steps.push(riskRead)
   return { steps, seq }
 }
 
@@ -342,7 +345,7 @@ function pushPolicy(
   const step: DisputeStep = {
     seq: current,
     kind: STEP_KIND.POLICY,
-    name: 'policy',
+    name: STEP_NAME.POLICY,
     status: STEP_STATUS.SUCCEEDED,
     attempt: 1,
     idempotencyKey: null,
@@ -420,7 +423,7 @@ function note(
 }
 
 function withFault(script: Script): Script {
-  const failure = toolStep({
+  const failureInput = {
     seq: 0,
     name: READ_TOOL.GET_ORDER,
     status: STEP_STATUS.FAILED,
@@ -429,7 +432,8 @@ function withFault(script: Script): Script {
     errorCode: TOOL_ERROR_CODE.TIMEOUT,
     errorMessage: 'The lookup timed out.',
     latencyMs: 5_000,
-  })
+  }
+  const failure = toolStep(failureInput)
   const steps = script.steps.map((step) => {
     if (step.name !== READ_TOOL.GET_ORDER || step.status !== STEP_STATUS.SUCCEEDED) return step
     const retry: DisputeStep = { ...step, attempt: 2 }
@@ -442,7 +446,7 @@ function crashError(seq: number): DisputeStep {
   return {
     seq,
     kind: STEP_KIND.ERROR,
-    name: 'crash',
+    name: STEP_NAME.CRASH,
     status: STEP_STATUS.FAILED,
     attempt: 1,
     idempotencyKey: null,
@@ -458,17 +462,19 @@ function crashError(seq: number): DisputeStep {
 
 function ledgerStep(seq: number, disputeId: string, amountMinor: number, currency: string): DisputeStep {
   const output = { found: true, replayed: true, refundId: `r_${disputeId}`, amountMinor, currency }
-  return toolStep({ seq, name: 'get_action_by_key', status: STEP_STATUS.SUCCEEDED, output })
+  const ledgerInput = { seq, name: STEP_NAME.GET_ACTION_BY_KEY, status: STEP_STATUS.SUCCEEDED, output }
+  return toolStep(ledgerInput)
 }
 
 function itemFrom(entry: CatalogLine, claimType: ClaimType): PolicyStepItem {
-  return policyItem({
+  const itemInput = {
     lineId: entry.lineId,
     claimType,
     amountMinor: lineAmount(entry),
     status: entry.boxStatus,
     damageReported: entry.damageReported,
-  })
+  }
+  return policyItem(itemInput)
 }
 
 function firstLine(item: CatalogOrder): CatalogLine {

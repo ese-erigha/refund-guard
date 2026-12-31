@@ -248,14 +248,14 @@ On staging, in a private browser window, follow [user_walkthrough.md](user_walkt
 
 ### Stage 20. Golden disputes and the evaluation command (F-30)
 
-- **Build:** `apps/evals/disputes.jsonl` with 30 disputes, written before any prompt tuning, `run-eval.ts`, and `baseline.json`.
+- **Build:** `apps/evals/disputes.jsonl` with 32 disputes, written before any prompt tuning, `run-eval.ts`, and `baseline.json`.
 - **Local check:** the checks of F-30.
 - **Staging check:** `pnpm --filter evals eval` against staging prints every metric. Commit the first report.
 
 ### Stage 21. CI gate, nightly evaluation, and README (F-31)
 
 - **Build**
-  - `eval.yml`: a scored pull request deploys a preview and scores the 30 disputes against that API. The job fails when a score drops by more than 0.02 below `baseline.json`. Nightly and on demand score staging.
+  - `eval.yml`: a scored pull request deploys a preview and scores the 32 disputes against that API. The job fails when a score drops by more than 0.02 below `baseline.json`. Nightly and on demand score staging.
   - The README, for a reader who gives the project 90 seconds:
     - at the top, the live demo URL and a 60 to 90 second recording of the headline scenarios and the two-item scenario,
     - next, the architecture diagram from [architecture.md](architecture.md), section 3, and the evaluation table,
@@ -291,7 +291,7 @@ These stages start after stage 21. The screens are W7 through W9 in [delivery-we
 
 ### Stage 24. Eval page
 
-- **Build:** a page that shows the last saved API scores and the disputes that changed. The page reads a file in the web app. It adds no store binding. Show the real numbers. Do not write that all 30 disputes passed. This page is not part of the short visit.
+- **Build:** a page that shows the last saved API scores and the disputes that changed. The page reads a file in the web app. It adds no store binding. Show the real numbers. Do not write that all 32 disputes passed. This page is not part of the short visit.
 - **Local check:** the page shows the seven scores and the change lines from the saved report.
 - **Staging check:** the deployed page shows those scores.
 

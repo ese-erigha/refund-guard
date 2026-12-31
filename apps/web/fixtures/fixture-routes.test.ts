@@ -5,6 +5,7 @@ import {
   ACTION_TYPE,
   CHAOS_MODE,
   CLAIM_TYPE,
+  HTTP_METHOD,
   OPERATOR_DECISION,
   OUTCOME,
   POLICY_REASON,
@@ -13,7 +14,7 @@ import {
   STEP_STATUS,
 } from 'refund-guard-domain'
 
-import { ORDER_ID } from '../src/catalog/orders.ts'
+import { ORDER_ID, orderById } from '../src/catalog/orders.ts'
 import { paymentKeys, readMatchedItems } from '../src/trace/read-trace.ts'
 import { policyLinks } from '../src/trace/policy-sentence.ts'
 import type { DisputeDetail } from '../src/services/api/dispute-types.ts'
@@ -27,13 +28,13 @@ beforeEach(() => {
 
 describe('fixture routes', () => {
   it('when the health route is called, then it returns ok', async () => {
-    const response = call('GET', '/health', undefined, 0)
+    const response = call(HTTP_METHOD.GET, '/health', undefined, 0)
     assert.equal(response.status, 200)
     assert.deepEqual(await response.json(), { ok: true })
   })
 
   it('when the policy document is requested, then the fixture returns a PDF', async () => {
-    const response = call('GET', '/api/v1/policy/document', undefined, 0)
+    const response = call(HTTP_METHOD.GET, '/api/v1/policy/document', undefined, 0)
     assert.equal(response.status, 200)
     assert.equal(response.headers.get('content-type'), 'application/pdf')
     const bytes = new Uint8Array(await response.arrayBuffer())
@@ -41,7 +42,8 @@ describe('fixture routes', () => {
   })
 
   it('when the visitor sends mug is cracked, then the fixture returns a new dispute id', async () => {
-    const response = call('POST', '/api/v1/disputes', { orderId: ORDER_ID.MUG, customerMessage: 'mug is cracked' }, 0)
+    const claim = { items: [{ lineId: 'mug', claimType: CLAIM_TYPE.DAMAGED }] }
+    const response = call(HTTP_METHOD.POST, '/api/v1/disputes', { orderId: ORDER_ID.MUG, customerMessage: 'mug is cracked', claim }, 0)
     assert.equal(response.status, 202)
     const body = (await response.json()) as { disputeId: string; status: string }
     assert.match(body.disputeId, /^d_/)
@@ -132,7 +134,8 @@ describe('fixture routes', () => {
 
   it('when a lookup fault is sent, then the first step fails and the case still finishes', async () => {
     const chaos = { tool: READ_TOOL.GET_ORDER, mode: CHAOS_MODE.TIMEOUT, count: 1 }
-    const response = call('POST', '/api/v1/disputes', { orderId: ORDER_ID.MUG, customerMessage: 'mug is cracked', chaos }, 0)
+    const claim = { items: [{ lineId: 'mug', claimType: CLAIM_TYPE.DAMAGED }] }
+    const response = call(HTTP_METHOD.POST, '/api/v1/disputes', { orderId: ORDER_ID.MUG, customerMessage: 'mug is cracked', claim, chaos }, 0)
     const created = (await response.json()) as { disputeId: string }
     const mid = await read(created.disputeId, STEP_MS)
     const done = await read(created.disputeId, 7 * STEP_MS)
@@ -145,7 +148,7 @@ describe('fixture routes', () => {
     const lamp = await file(ORDER_ID.LAMP, 'the lamp never came', 1_000)
     const cups = await file(ORDER_ID.CUPS, 'the cup broke', 5_000)
     await file(ORDER_ID.MUG, 'mug is cracked', 2_000)
-    const response = call('GET', '/api/v1/disputes', undefined, 100_000, `?status=${RUN_STATUS.AWAITING_APPROVAL}`)
+    const response = call(HTTP_METHOD.GET, '/api/v1/disputes', undefined, 100_000, `?status=${RUN_STATUS.AWAITING_APPROVAL}`)
     const body = (await response.json()) as { disputes: { disputeId: string }[] }
     assert.equal(body.disputes.length, 2)
     assert.equal(body.disputes[0]?.disputeId, lamp)
@@ -154,11 +157,11 @@ describe('fixture routes', () => {
 
   it('when reset is posted, then the sandbox cases are gone', async () => {
     const id = await file(ORDER_ID.MUG, 'mug is cracked', 0)
-    const reset = call('POST', '/api/v1/sandboxes/reset', undefined, 50)
+    const reset = call(HTTP_METHOD.POST, '/api/v1/sandboxes/reset', undefined, 50)
     assert.equal(reset.status, 201)
-    const gone = call('GET', `/api/v1/disputes/${id}`, undefined, 50)
+    const gone = call(HTTP_METHOD.GET, `/api/v1/disputes/${id}`, undefined, 50)
     assert.equal(gone.status, 404)
-    const list = call('GET', '/api/v1/disputes', undefined, 50, `?status=${RUN_STATUS.AWAITING_APPROVAL}`)
+    const list = call(HTTP_METHOD.GET, '/api/v1/disputes', undefined, 50, `?status=${RUN_STATUS.AWAITING_APPROVAL}`)
     const body = (await list.json()) as { disputes: unknown[] }
     assert.deepEqual(body.disputes, [])
   })
@@ -166,7 +169,7 @@ describe('fixture routes', () => {
   it('when the lamp is approved, then one refund is recorded', async () => {
     const id = await file(ORDER_ID.LAMP, 'the lamp never came', 0)
     const response = call(
-      'POST',
+      HTTP_METHOD.POST,
       `/api/v1/disputes/${id}/resume`,
       { decision: OPERATOR_DECISION.APPROVE, expectedVersion: 1 },
       5 * STEP_MS,
@@ -180,7 +183,7 @@ describe('fixture routes', () => {
   it('when a handoff is approved without a line, then the fixture rejects the body', async () => {
     const id = await file(ORDER_ID.CUPS, 'the cup broke', 0)
     const response = call(
-      'POST',
+      HTTP_METHOD.POST,
       `/api/v1/disputes/${id}/resume`,
       { decision: OPERATOR_DECISION.APPROVE, expectedVersion: 1 },
       6 * STEP_MS,
@@ -191,7 +194,7 @@ describe('fixture routes', () => {
   it('when one cup is approved, then the refund uses that cup price', async () => {
     const id = await file(ORDER_ID.CUPS, 'the cup broke', 0)
     const response = call(
-      'POST',
+      HTTP_METHOD.POST,
       `/api/v1/disputes/${id}/resume`,
       { decision: OPERATOR_DECISION.APPROVE, expectedVersion: 1, lineIds: ['cup-a'] },
       6 * STEP_MS,
@@ -205,7 +208,7 @@ describe('fixture routes', () => {
   it('when reject has no reason, then the fixture asks for a reason', async () => {
     const id = await file(ORDER_ID.LAMP, 'the lamp never came', 0)
     const response = call(
-      'POST',
+      HTTP_METHOD.POST,
       `/api/v1/disputes/${id}/resume`,
       { decision: OPERATOR_DECISION.REJECT, expectedVersion: 1 },
       5 * STEP_MS,
@@ -215,16 +218,20 @@ describe('fixture routes', () => {
 })
 
 function call(method: string, pathname: string, body: unknown, now: number, search = ''): Response {
-  return answerRequest({ method, pathname, search, body, now })
+  const fixtureCall = { method, pathname, search, body, now }
+  return answerRequest(fixtureCall)
 }
 
 async function file(orderId: string, customerMessage: string, now: number): Promise<string> {
-  const response = call('POST', '/api/v1/disputes', { orderId, customerMessage }, now)
+  const order = orderById(orderId)
+  const items = order?.claim?.items ?? order?.lines.map((line) => ({ lineId: line.lineId, claimType: CLAIM_TYPE.OTHER })) ?? []
+  const complaint = { orderId, customerMessage, claim: { items } }
+  const response = call(HTTP_METHOD.POST, '/api/v1/disputes', complaint, now)
   const body = (await response.json()) as { disputeId: string }
   return body.disputeId
 }
 
 async function read(id: string, now: number): Promise<DisputeDetail> {
-  const response = call('GET', `/api/v1/disputes/${id}`, undefined, now)
+  const response = call(HTTP_METHOD.GET, `/api/v1/disputes/${id}`, undefined, now)
   return (await response.json()) as DisputeDetail
 }

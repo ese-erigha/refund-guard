@@ -1,4 +1,4 @@
-import { SHIPMENT_EVENT, SHIPMENT_STATUS, TOOL_ERROR_CODE } from 'refund-guard-domain'
+import { CHAOS_MODE, READ_TOOL, SHIPMENT_EVENT, SHIPMENT_STATUS, TOOL_ERROR_CODE } from 'refund-guard-domain'
 import { buildScenarios, STALE_REFERENCE_NOW, type Scenario } from './catalog.ts'
 
 export { STALE_REFERENCE_NOW }
@@ -73,7 +73,7 @@ export class MemoryCommerce {
   }
 
   getOrder(tenantId: string, orderId: string): ToolResponse<OrderView> {
-    const blocked = this.takeChaos(tenantId, 'get_order')
+    const blocked = this.takeChaos(tenantId, READ_TOOL.GET_ORDER)
     if (blocked) return blocked as ToolResponse<OrderView>
     const scenario = this.findOrder(tenantId, orderId)
     if (!scenario) return missing('The order was not found.')
@@ -100,7 +100,7 @@ export class MemoryCommerce {
   }
 
   getShipment(tenantId: string, trackingId: string): ToolResponse<ShipmentView> {
-    const blocked = this.takeChaos(tenantId, 'get_shipment_tracking')
+    const blocked = this.takeChaos(tenantId, READ_TOOL.GET_SHIPMENT_TRACKING)
     if (blocked) return blocked as ToolResponse<ShipmentView>
     const scenario = this.findBox(tenantId, trackingId)
     const shipment = scenario?.shipments.find((item) => item.trackingId === trackingId)
@@ -120,7 +120,7 @@ export class MemoryCommerce {
   }
 
   getRisk(tenantId: string, userId: string): ToolResponse<RiskView> {
-    const blocked = this.takeChaos(tenantId, 'get_user_risk_profile')
+    const blocked = this.takeChaos(tenantId, READ_TOOL.GET_USER_RISK_PROFILE)
     if (blocked) return blocked as ToolResponse<RiskView>
     const scenario = this.scenarios.get(tenantId)?.find((item) => item.userId === userId)
     if (!scenario) return missing('The customer was not found.')
@@ -142,15 +142,13 @@ export class MemoryCommerce {
     if (!order) return missing('The order was not found.')
     const ledger = this.ledger(input.tenantId)
     const refundable = total(order) - this.refunded(input.tenantId, input.orderId)
-    const result = executeRefund(
-      {
-        readKey: ledger.readKey,
-        readDispute: ledger.readDispute,
-        refundableMinor: () => refundable,
-        insert: ledger.insert,
-      },
-      input,
-    )
+    const store = {
+      readKey: ledger.readKey,
+      readDispute: ledger.readDispute,
+      refundableMinor: () => refundable,
+      insert: ledger.insert,
+    }
+    const result = executeRefund(store, input)
     if (!result.ok) return result
     return { ok: true, data: result.data, replayed: result.replayed }
   }
@@ -180,10 +178,14 @@ export class MemoryCommerce {
     const rule = this.chaos.get(key)
     if (!rule || rule.remaining <= 0) return null
     rule.remaining -= 1
-    if (rule.mode === 'timeout') return fail(TOOL_ERROR_CODE.TIMEOUT, true, 'The tool timed out.')
-    if (rule.mode === 'error_500') return fail(TOOL_ERROR_CODE.UPSTREAM_ERROR, true, 'The shop returned an error.')
-    if (rule.mode === 'error_429') return fail(TOOL_ERROR_CODE.RATE_LIMITED, true, 'The shop is busy.')
-    if (rule.mode === 'schema_drift') return { ok: true, data: { drifted: true } }
+    if (rule.mode === CHAOS_MODE.TIMEOUT) return fail(TOOL_ERROR_CODE.TIMEOUT, true, 'The tool timed out.')
+    if (rule.mode === CHAOS_MODE.ERROR_500) return fail(TOOL_ERROR_CODE.UPSTREAM_ERROR, true, 'The shop returned an error.')
+    if (rule.mode === CHAOS_MODE.ERROR_429) return fail(TOOL_ERROR_CODE.RATE_LIMITED, true, 'The shop is busy.')
+    if (rule.mode === CHAOS_MODE.SCHEMA_DRIFT) {
+      const drift = { drifted: true as const }
+      const result = { ok: true as const, data: drift }
+      return result
+    }
     return null
   }
 }

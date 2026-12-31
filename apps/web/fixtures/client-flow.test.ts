@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { beforeEach, describe, it } from 'node:test'
 
-import { READ_TOOL } from 'refund-guard-domain'
+import { CLAIM_TYPE, HTTP_METHOD, READ_TOOL } from 'refund-guard-domain'
 
 import { ORDER_ID } from '../src/catalog/orders.ts'
 import type { CreatedDispute } from '../src/services/api/dispute-types.ts'
@@ -17,13 +17,14 @@ beforeEach(() => {
     const url = new URL(String(input), 'http://fixture')
     const raw = init?.body
     const body = typeof raw === 'string' ? (JSON.parse(raw) as unknown) : undefined
-    return answerRequest({
-      method: init?.method ?? 'GET',
+    const call = {
+      method: init?.method ?? HTTP_METHOD.GET,
       pathname: url.pathname,
       search: url.search,
       body,
       now: 0,
-    })
+    }
+    return answerRequest(call)
   }
 })
 
@@ -39,15 +40,18 @@ describe('client flow', () => {
       const raw = init?.body
       seen = typeof raw === 'string' ? (JSON.parse(raw) as unknown) : undefined
       const url = new URL(String(input), 'http://fixture')
-      return answerRequest({
-        method: init?.method ?? 'GET',
+      const call = {
+        method: init?.method ?? HTTP_METHOD.GET,
         pathname: url.pathname,
         search: url.search,
         body: seen,
         now: 0,
-      })
+      }
+      return answerRequest(call)
     }
-    const result = await sendComplaint({ orderId: ORDER_ID.MUG, userId: 'user-low', customerMessage: 'mug is cracked' })
+    const claim = { items: [{ lineId: 'mug', claimType: CLAIM_TYPE.DAMAGED }] }
+    const complaint = { orderId: ORDER_ID.MUG, userId: 'user-low', customerMessage: 'mug is cracked', claim }
+    const result = await sendComplaint(complaint)
     assert.equal(result.ok, true)
     const body = seen as { orderId?: string; customerMessage?: string; disputeId?: string; userId?: string }
     assert.equal(body.orderId, ORDER_ID.MUG)
@@ -63,15 +67,18 @@ describe('client flow', () => {
       const raw = init?.body
       seen = typeof raw === 'string' ? (JSON.parse(raw) as unknown) : undefined
       const url = new URL(String(input), 'http://fixture')
-      return answerRequest({
-        method: init?.method ?? 'GET',
+      const call = {
+        method: init?.method ?? HTTP_METHOD.GET,
         pathname: url.pathname,
         search: url.search,
         body: seen,
         now: 0,
-      })
+      }
+      return answerRequest(call)
     }
-    const result = await sendComplaintWithFault({ orderId: ORDER_ID.MUG, userId: 'user-low', customerMessage: 'mug is cracked' })
+    const claim = { items: [{ lineId: 'mug', claimType: CLAIM_TYPE.DAMAGED }] }
+    const complaint = { orderId: ORDER_ID.MUG, userId: 'user-low', customerMessage: 'mug is cracked', claim }
+    const result = await sendComplaintWithFault(complaint)
     assert.equal(result.ok, true)
     const body = seen as { chaos?: { tool: string } }
     assert.equal(body.chaos?.tool, READ_TOOL.GET_ORDER)

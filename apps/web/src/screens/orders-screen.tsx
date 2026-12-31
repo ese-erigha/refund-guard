@@ -28,7 +28,7 @@ export function OrdersScreen() {
 
   return (
     <section>
-      <PageGuide page="orders" text="Open an order and write what went wrong." />
+      <PageGuide page="orders" text="Open an order, pick the item, and pick the reason." />
       <h1 className="text-3xl font-semibold tracking-[-0.03em] text-ink">Your orders</h1>
       <div className="surface-card mt-8 overflow-hidden">
         <table className="w-full text-left text-sm">

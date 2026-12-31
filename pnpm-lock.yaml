@@ -63,6 +63,10 @@ importers:
         version: 6.0.3
 
   apps/evals:
+    dependencies:
+      refund-guard-domain:
+        specifier: workspace:*
+        version: link:../../packages/domain
     devDependencies:
       '@types/node':
         specifier: ^24.19.2

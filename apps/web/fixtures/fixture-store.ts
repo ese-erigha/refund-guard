@@ -13,12 +13,6 @@ import { lineAmount, orderById, orderTotal, type CatalogOrder } from '../src/cat
 import type { DisputeDetail, DisputeStep, WaitingRow } from '../src/services/api/dispute-types.ts'
 import { buildScript, decisionStep, refundStep, STEP_MS, type Script } from './recorded-cases.ts'
 
-const FIXTURE_CODE = {
-  VALIDATION: 'validation_error',
-  VERSION_CONFLICT: 'VERSION_CONFLICT',
-  NOT_AWAITING_APPROVAL: 'NOT_AWAITING_APPROVAL',
-} as const
-
 export type StoreFailure = {
   ok: false
   status: number
@@ -37,6 +31,7 @@ type Stored = {
   id: string
   order: CatalogOrder
   customerMessage: string
+  claim: CatalogOrder['claim']
   startedAt: number
   version: number
   script: Script
@@ -59,21 +54,23 @@ function clearDisputes(): void {
 
 export function openDispute(body: unknown, now: number): OpenSuccess | StoreFailure {
   const complaint = readComplaint(body)
-  if ('message' in complaint) return fail(400, FIXTURE_CODE.VALIDATION, complaint.message)
+  if ('message' in complaint) return fail(400, ERROR_CODE.VALIDATION, complaint.message)
   const order = orderById(complaint.orderId)
   if (!order) return fail(404, ERROR_CODE.NOT_FOUND, 'The order was not found.')
   disputeCount += 1
   const id = `d_${disputeCount}`
-  const script = buildScript({
+  const scriptInput = {
     order,
     disputeId: id,
     customerMessage: complaint.customerMessage,
     fault: complaint.fault,
-  })
+  }
+  const script = buildScript(scriptInput)
   const stored: Stored = {
     id,
     order,
     customerMessage: complaint.customerMessage,
+    claim: complaint.claim,
     startedAt: now,
     version: 1,
     script,
@@ -101,12 +98,12 @@ export function resumeDispute(id: string, body: unknown, now: number): { status:
   if (!stored) return fail(404, ERROR_CODE.NOT_FOUND, 'The dispute was not found.')
   const current = project(stored, now)
   if (current.status !== RUN_STATUS.AWAITING_APPROVAL) {
-    return fail(409, FIXTURE_CODE.NOT_AWAITING_APPROVAL, 'The case is not waiting.')
+    return fail(409, ERROR_CODE.NOT_AWAITING_APPROVAL, 'The case is not waiting.')
   }
   const command = readResume(body)
-  if ('message' in command) return fail(400, FIXTURE_CODE.VALIDATION, command.message)
+  if ('message' in command) return fail(400, ERROR_CODE.VALIDATION, command.message)
   if (command.expectedVersion !== stored.version) {
-    return fail(409, FIXTURE_CODE.VERSION_CONFLICT, 'expectedVersion does not match.')
+    return fail(409, ERROR_CODE.VERSION_CONFLICT, 'expectedVersion does not match.')
   }
   if (command.decision === OPERATOR_DECISION.REJECT) return reject(stored, command.reason, now)
   return approve(stored, command.lineIds, now)
@@ -126,12 +123,12 @@ export function resetSandbox(now: number): { sandboxToken: string; expiresAt: nu
 
 function approve(stored: Stored, lineIds: string[] | null, now: number): { status: number; body: DisputeDetail } | StoreFailure {
   const pending = stored.script.pendingAction
-  if (pending && lineIds !== null) return fail(400, FIXTURE_CODE.VALIDATION, 'lineIds is not allowed.')
+  if (pending && lineIds !== null) return fail(400, ERROR_CODE.VALIDATION, 'lineIds is not allowed.')
   if (!pending && (lineIds === null || lineIds.length === 0)) {
-    return fail(400, FIXTURE_CODE.VALIDATION, 'lineIds is required.')
+    return fail(400, ERROR_CODE.VALIDATION, 'lineIds is required.')
   }
   const amount = pending ? pending.amountMinor : amountFor(stored.order, lineIds ?? [])
-  if (amount === null) return fail(400, FIXTURE_CODE.VALIDATION, 'lineIds is invalid.')
+  if (amount === null) return fail(400, ERROR_CODE.VALIDATION, 'lineIds is invalid.')
   const currency = pending?.currency ?? stored.order.currency
   const steps = [...stored.script.steps]
   const decision = decisionStep(nextSeq(steps), OPERATOR_DECISION.APPROVE)
@@ -145,7 +142,7 @@ function approve(stored: Stored, lineIds: string[] | null, now: number): { statu
 }
 
 function reject(stored: Stored, reason: string | null, now: number): { status: number; body: DisputeDetail } | StoreFailure {
-  if (reason === null || reason.trim().length === 0) return fail(400, FIXTURE_CODE.VALIDATION, 'reason is required.')
+  if (reason === null || reason.trim().length === 0) return fail(400, ERROR_CODE.VALIDATION, 'reason is required.')
   const steps = [...stored.script.steps]
   steps.push(decisionStep(nextSeq(steps), OPERATOR_DECISION.REJECT))
   const detail = completed(stored, steps, OUTCOME.REJECTED_BY_OPERATOR, stored.script.amountMinor, stored.script.currency, now)
@@ -165,6 +162,7 @@ function completed(
   return {
     disputeId: stored.id,
     customerMessage: stored.customerMessage,
+    claim: stored.claim,
     status: RUN_STATUS.COMPLETED,
     version: stored.version + 1,
     outcome,
@@ -193,6 +191,7 @@ function project(stored: Stored, now: number): DisputeDetail {
   return {
     disputeId: stored.id,
     customerMessage: stored.customerMessage,
+    claim: stored.claim,
     status: done ? stored.script.finalStatus : count === 0 ? RUN_STATUS.PENDING : RUN_STATUS.RUNNING,
     version: stored.version,
     outcome: done ? stored.script.outcome : null,
@@ -256,17 +255,32 @@ function toSummary(detail: DisputeDetail, stored: Stored | undefined): WaitingRo
   }
 }
 
-function readComplaint(body: unknown): { orderId: string; customerMessage: string; fault: boolean } | { message: string } {
+function readComplaint(body: unknown): { orderId: string; customerMessage: string; claim: CatalogOrder['claim']; fault: boolean } | { message: string } {
   if (typeof body !== 'object' || body === null) return { message: 'The body must be an object.' }
   const record = body as Record<string, unknown>
   if (typeof record.orderId !== 'string' || record.orderId.length === 0) return { message: 'orderId is required.' }
-  if (typeof record.customerMessage !== 'string' || record.customerMessage.trim().length === 0) {
-    return { message: 'customerMessage is required.' }
-  }
+  if (typeof record.customerMessage !== 'string') return { message: 'customerMessage is required.' }
   if (record.customerMessage.length > CUSTOMER_MESSAGE_MAX_CHARS) return { message: 'customerMessage is too long.' }
+  const claim = readClaim(record.claim)
+  if ('message' in claim) return claim
   const fault = readFault(record.chaos)
   if (typeof fault !== 'boolean') return fault
-  return { orderId: record.orderId, customerMessage: record.customerMessage, fault }
+  return { orderId: record.orderId, customerMessage: record.customerMessage, claim, fault }
+}
+
+function readClaim(value: unknown): NonNullable<CatalogOrder['claim']> | { message: string } {
+  if (typeof value !== 'object' || value === null) return { message: 'Pick at least one item and a reason.' }
+  const claim = value as { items?: unknown; remedy?: unknown }
+  if (!Array.isArray(claim.items) || claim.items.length === 0) return { message: 'Pick at least one item and a reason.' }
+  const items: { lineId: string; claimType: string }[] = []
+  for (const item of claim.items) {
+    if (typeof item !== 'object' || item === null) return { message: 'Pick at least one item and a reason.' }
+    const row = item as { lineId?: unknown; claimType?: unknown }
+    if (typeof row.lineId !== 'string' || typeof row.claimType !== 'string') return { message: 'Pick at least one item and a reason.' }
+    items.push({ lineId: row.lineId, claimType: row.claimType })
+  }
+  const parsed = { remedy: typeof claim.remedy === 'string' ? claim.remedy : undefined, items }
+  return parsed
 }
 
 function readFault(value: unknown): boolean | { message: string } {

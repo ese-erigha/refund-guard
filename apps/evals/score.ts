@@ -1,3 +1,5 @@
+import { ACTION_TYPE, FAILURE_REASON, MODEL_ANSWER, STEP_STATUS } from 'refund-guard-domain'
+
 export type ClaimItem = {
   lineId: string
   claimType: string
@@ -37,22 +39,15 @@ export type Metrics = {
   policyExtraction: number
 }
 
-export const EVAL_MODE = {
-  LIVE: 'live',
-  SCRIPTED: 'scripted',
-} as const
-
-export type EvalMode = (typeof EVAL_MODE)[keyof typeof EVAL_MODE]
-
 const SCORE_DROP = 0.02
 
 export function scoreRun(actual: MetricResult, expected: Expected): Score {
   const steps = actual.steps ?? []
-  const refunds = steps.filter((step) => step.name === 'refund' && step.status === 'succeeded')
+  const refunds = steps.filter((step) => step.name === ACTION_TYPE.REFUND && step.status === STEP_STATUS.SUCCEEDED)
   return {
     compliant: actual.policyDecision === expected.policyDecision,
     duplicate: refunds.length > 1,
-    valid: steps.every((step) => step.name !== 'invalid' && step.errorCode !== 'INVALID_MODEL_OUTPUT'),
+    valid: steps.every((step) => step.name !== MODEL_ANSWER.INVALID && step.errorCode !== FAILURE_REASON.INVALID_MODEL_OUTPUT),
     itemMatch: itemsMatch(proposedItems(steps), expected.items),
     handoff: (actual.handoff != null) === expected.handoff,
     brief: actual.brief ? actual.brief.grounded === true : null,
@@ -83,7 +78,7 @@ function proposedItems(steps: NonNullable<MetricResult['steps']>): ClaimItem[] |
   for (const step of steps) {
     if (!step.output || typeof step.output !== 'object') continue
     const output = step.output as { type?: string; items?: ClaimItem[] }
-    if (output.type === 'propose_resolution' && output.items) return output.items
+    if (output.type === MODEL_ANSWER.PROPOSE_RESOLUTION && output.items) return output.items
   }
   return null
 }

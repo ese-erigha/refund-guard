@@ -27,10 +27,11 @@ describe('screen source', () => {
     assert.match(source, /window\.location\.assign\('\/'\)/)
   })
 
-  it('when the order screen source is read, then it has no claim-type control', () => {
+  it('when the order screen source is read, then it asks for an item and a reason', () => {
     const source = readFileSync(join(root, 'screens/order-screen.tsx'), 'utf8')
-    assert.equal(source.includes('<select'), false)
-    assert.equal(source.includes('claimType'), false)
+    assert.equal(source.includes('<select'), true)
+    assert.equal(source.includes('CLAIM_TYPE'), true)
+    assert.equal(source.includes('Comment (optional)'), true)
     assert.match(source, /navigate\(`\/cases\/\$\{result\.body\.disputeId\}`\)/)
   })
 })

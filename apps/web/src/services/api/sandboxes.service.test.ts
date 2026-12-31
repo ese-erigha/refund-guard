@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 
+import { ERROR_CODE } from 'refund-guard-domain'
+
 import { useTurnstileMint } from '../../auth/turnstile-client.ts'
 import { getDispute } from './disputes.service.ts'
 
@@ -12,13 +14,18 @@ describe('sandbox session', () => {
       const url = new URL(String(input), 'http://fixture')
       paths.push(url.pathname)
       if (url.pathname === '/api/v1/sandboxes') {
-        return Response.json({ sandboxToken: 'sb_new', expiresAt: 9_000_000_000_000 })
+        const created = { sandboxToken: 'sb_new', expiresAt: 9_000_000_000_000 }
+        return Response.json(created)
       }
       const disputeReads = paths.filter((path) => path.startsWith('/api/v1/disputes/')).length
       if (disputeReads === 1) {
-        return Response.json({ error: { code: 'unauthorized', message: 'The sandbox token is invalid.' } }, { status: 401 })
+        const error = { code: ERROR_CODE.UNAUTHORIZED, message: 'The sandbox token is invalid.' }
+        const body = { error }
+        const init = { status: 401 }
+        return Response.json(body, init)
       }
-      return Response.json({ disputeId: 'd_1' })
+      const dispute = { disputeId: 'd_1' }
+      return Response.json(dispute)
     }
     const result = await getDispute('d_1')
     assert.equal(result.ok, true)

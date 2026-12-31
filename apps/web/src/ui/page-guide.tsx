@@ -2,6 +2,10 @@ import { useState } from 'react'
 
 const GUIDE_KEY = 'rg_page_guide_'
 
+const GUIDE_STATE = {
+  HIDDEN: 'hidden',
+} as const
+
 export function PageGuide({ page, text }: { page: string; text: string }) {
   const [visible, setVisible] = useState(() => guideIsOpen(page))
   if (!visible) return null
@@ -19,10 +23,10 @@ export function PageGuide({ page, text }: { page: string; text: string }) {
 
 function guideIsOpen(page: string): boolean {
   if (typeof sessionStorage === 'undefined') return true
-  return sessionStorage.getItem(`${GUIDE_KEY}${page}`) !== 'hidden'
+  return sessionStorage.getItem(`${GUIDE_KEY}${page}`) !== GUIDE_STATE.HIDDEN
 }
 
 function hideGuide(page: string, setVisible: (visible: boolean) => void): void {
-  sessionStorage.setItem(`${GUIDE_KEY}${page}`, 'hidden')
+  sessionStorage.setItem(`${GUIDE_KEY}${page}`, GUIDE_STATE.HIDDEN)
   setVisible(false)
 }

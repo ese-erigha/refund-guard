@@ -1,17 +1,11 @@
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
-import { MODEL_MODE, POLICY_PROSE, SANDBOX_MAX_RUNS, SANDBOX_TTL_HOURS, extractPolicy, readPolicyText, renderPolicyPdf } from 'refund-guard-domain'
+import { ERROR_CODE, HTTP_METHOD, MODEL_MODE, POLICY_PROSE, POLICY_STATUS, SANDBOX_MAX_RUNS, SANDBOX_TTL_HOURS, extractPolicy, readPolicyText, renderPolicyPdf } from 'refund-guard-domain'
 import { LIST_LIMIT, listDisputes } from './engine/project-dispute.ts'
-import { POLICY_ROW_STATUS, MemoryTenantDirectory, type PolicyRow, type SqlDatabase, type TenantDirectory, type TenantRow } from './engine/tenant-directory.ts'
+import { MemoryTenantDirectory, type PolicyRow, type SqlDatabase, type TenantDirectory, type TenantRow } from './engine/tenant-directory.ts'
 import { MemoryRunDirectory, type RunDirectory } from './engine/run-directory.ts'
 import type { SpendGuard } from './engine/spend-guard.ts'
 import type { ChaosInput } from './engine/run-actions.ts'
 import type { DisputeBody } from './engine/run.ts'
-
-const SHOP_CODE = {
-  UNAUTHORIZED: 'unauthorized',
-  RATE_LIMITED: 'rate_limited',
-  POLICY: 'policy',
-} as const
 
 type ShopStores = {
   tenants: TenantDirectory
@@ -60,7 +54,7 @@ export class Shop {
     const limited = await this.takeCreateSlot(input.clientIp)
     if (limited) return limited
     const allowed = await this.admitVisitor(input.turnstileToken)
-    if (!allowed) return fail(401, SHOP_CODE.UNAUTHORIZED, 'The visitor check failed.')
+    if (!allowed) return fail(401, ERROR_CODE.UNAUTHORIZED, 'The visitor check failed.')
     return this.insertSandbox(false, input.now)
   }
 
@@ -77,13 +71,13 @@ export class Shop {
   private async insertSandbox(isEval: boolean, now: number): Promise<{ status: number; body: unknown }> {
     const pdf = renderPolicyPdf(POLICY_PROSE)
     const extracted = extractPolicy(readPolicyText(pdf))
-    if (extracted.status !== POLICY_ROW_STATUS.CONFIRMED) return fail(500, SHOP_CODE.POLICY, 'The policy could not be confirmed.')
+    if (extracted.status !== POLICY_STATUS.CONFIRMED) return fail(500, ERROR_CODE.POLICY, 'The policy could not be confirmed.')
     const id = randomUUID()
     const expiresAt = now + SANDBOX_TTL_HOURS * 60 * 60 * 1000
     const row: TenantRow = { id, isEval, expiresAt, createdAt: now, updatedAt: now, runCount: 0 }
     const policy: PolicyRow = {
       pdf,
-      status: POLICY_ROW_STATUS.CONFIRMED,
+      status: POLICY_STATUS.CONFIRMED,
       policyJson: JSON.stringify(extracted.policy),
       reviewReason: null,
     }
@@ -100,9 +94,10 @@ export class Shop {
 
   private async takeCreateSlot(clientIp: string): Promise<{ status: number; body: unknown } | null> {
     if (!this.guards.createLimiter) return null
-    const slot = await this.guards.createLimiter.limit({ key: clientIp })
+    const limitInput = { key: clientIp }
+    const slot = await this.guards.createLimiter.limit(limitInput)
     if (slot.success) return null
-    return fail(429, SHOP_CODE.RATE_LIMITED, 'The sandbox start limit is spent.')
+    return fail(429, ERROR_CODE.RATE_LIMITED, 'The sandbox start limit is spent.')
   }
 
   async launch(
@@ -119,9 +114,9 @@ export class Shop {
       if (blocked) return blocked
     }
     const budgetSpent = await this.budgetSpent(sandbox.tenant.isEval, modelMode, now)
-    if (sandbox.tenant.runCount >= SANDBOX_MAX_RUNS) return fail(429, SHOP_CODE.RATE_LIMITED, 'The sandbox run cap is spent.')
+    if (sandbox.tenant.runCount >= SANDBOX_MAX_RUNS) return fail(429, ERROR_CODE.RATE_LIMITED, 'The sandbox run cap is spent.')
     const runNumber = await this.tenants.takeRunNumber(sandbox.tenant.id, now)
-    if (runNumber === null) return fail(401, SHOP_CODE.UNAUTHORIZED, 'The sandbox token is invalid.')
+    if (runNumber === null) return fail(401, ERROR_CODE.UNAUTHORIZED, 'The sandbox token is invalid.')
     const request = { tenantId: sandbox.tenant.id, scenarioId, runNumber, chaos, now, modelMode, budgetSpent }
     try {
       const result = await this.runs.launch(request)
@@ -141,8 +136,9 @@ export class Shop {
       if (blocked) return blocked
     }
     const budgetSpent = await this.budgetSpent(sandbox.tenant.isEval, modelMode, now)
-    if (sandbox.tenant.runCount >= SANDBOX_MAX_RUNS) return fail(429, SHOP_CODE.RATE_LIMITED, 'The sandbox run cap is spent.')
-    const result = await this.runs.post({ tenantId: sandbox.tenant.id, body, now, modelMode, chaos, budgetSpent })
+    if (sandbox.tenant.runCount >= SANDBOX_MAX_RUNS) return fail(429, ERROR_CODE.RATE_LIMITED, 'The sandbox run cap is spent.')
+    const postInput = { tenantId: sandbox.tenant.id, body, now, modelMode, chaos, budgetSpent }
+    const result = await this.runs.post(postInput)
     if (result.status === 202) await this.tenants.takeRunNumber(sandbox.tenant.id, now)
     await this.flushResult(sandbox.tenant.id, result)
     return result
@@ -185,12 +181,13 @@ export class Shop {
 
   private async blockRun(tenantId: string): Promise<{ status: number; body: unknown } | null> {
     if (this.guards.spend && !(await this.guards.spend.takeRun(tenantId))) {
-      return fail(429, SHOP_CODE.RATE_LIMITED, 'The sandbox run cap is spent.')
+      return fail(429, ERROR_CODE.RATE_LIMITED, 'The sandbox run cap is spent.')
     }
     if (!this.guards.runLimiter) return null
-    const slot = await this.guards.runLimiter.limit({ key: tenantId })
+    const limitInput = { key: tenantId }
+    const slot = await this.guards.runLimiter.limit(limitInput)
     if (slot.success) return null
-    return fail(429, SHOP_CODE.RATE_LIMITED, 'The sandbox run limit is spent.')
+    return fail(429, ERROR_CODE.RATE_LIMITED, 'The sandbox run limit is spent.')
   }
 
   private async budgetSpent(isEval: boolean, modelMode: string | undefined, now: number): Promise<boolean> {
@@ -208,10 +205,10 @@ export class Shop {
 
   private async readTenant(token: string, now: number): Promise<{ ok: true; tenant: TenantRow } | { ok: false; status: number; body: unknown }> {
     const parsed = parseToken(token, this.signingKey)
-    if (!parsed) return { ok: false, ...fail(401, SHOP_CODE.UNAUTHORIZED, 'The sandbox token is invalid.') }
-    if (parsed.expiresAt <= now) return { ok: false, ...fail(401, SHOP_CODE.UNAUTHORIZED, 'The sandbox token is expired.') }
+    if (!parsed) return { ok: false, ...fail(401, ERROR_CODE.UNAUTHORIZED, 'The sandbox token is invalid.') }
+    if (parsed.expiresAt <= now) return { ok: false, ...fail(401, ERROR_CODE.UNAUTHORIZED, 'The sandbox token is expired.') }
     const tenant = await this.tenants.read(parsed.id)
-    if (!tenant) return { ok: false, ...fail(401, SHOP_CODE.UNAUTHORIZED, 'The sandbox token is invalid.') }
+    if (!tenant) return { ok: false, ...fail(401, ERROR_CODE.UNAUTHORIZED, 'The sandbox token is invalid.') }
     return { ok: true, tenant }
   }
 }
@@ -235,8 +232,10 @@ function secretMatches(header: string | undefined, secret: string): boolean {
 }
 
 async function verifyTurnstileToken(token: string, secret: string): Promise<boolean> {
-  const body = new URLSearchParams({ secret, response: token })
-  const response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body })
+  const fields = { secret, response: token }
+  const body = new URLSearchParams(fields)
+  const init = { method: HTTP_METHOD.POST, body }
+  const response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', init)
   if (!response.ok) return false
   const payload = (await response.json()) as { success?: boolean }
   return payload.success === true

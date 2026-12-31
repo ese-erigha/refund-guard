@@ -26,7 +26,8 @@ export function carrierRecordLabel(line: { boxStatus: ShipmentStatus; damageRepo
 }
 
 export function shippingNoteLabel(line: { boxStatus: ShipmentStatus; deliveredAt: number | null; damageReported: boolean }): string {
-  const delivery = lineStatusLabel({ boxStatus: line.boxStatus, deliveredAt: line.deliveredAt })
+  const statusInput = { boxStatus: line.boxStatus, deliveredAt: line.deliveredAt }
+  const delivery = lineStatusLabel(statusInput)
   if (!line.damageReported) return delivery
   return `${delivery}, damage note`
 }

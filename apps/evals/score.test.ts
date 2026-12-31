@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import { ACTION_TYPE, CLAIM_TYPE, FAILURE_REASON, MODEL_ANSWER, POLICY_DECISION, STEP_STATUS } from 'refund-guard-domain'
 import {
   caseChanges,
   caseExitCode,
@@ -24,18 +25,18 @@ const lowScore: Metrics = {
 
 describe('evaluation score', () => {
   it('when the proposed line matches and one refund is stored, then compliance is 1 and duplicates are 0', () => {
-    const row = scoreRun(
-      {
-        policyDecision: 'AUTO_APPROVE',
-        handoff: null,
-        steps: [
-          { name: 'propose_resolution', status: 'succeeded', output: { type: 'propose_resolution', items: [{ lineId: 'mug', claimType: 'LOST' }] } },
-          { name: 'refund', status: 'succeeded' },
-        ],
-        brief: { grounded: false },
-      },
-      { policyDecision: 'AUTO_APPROVE', handoff: false, items: [{ lineId: 'mug', claimType: 'LOST' }] },
-    )
+    const proposal = { type: MODEL_ANSWER.PROPOSE_RESOLUTION, items: [{ lineId: 'mug', claimType: CLAIM_TYPE.LOST }] }
+    const actual = {
+      policyDecision: POLICY_DECISION.AUTO_APPROVE,
+      handoff: null,
+      steps: [
+        { name: MODEL_ANSWER.PROPOSE_RESOLUTION, status: STEP_STATUS.SUCCEEDED, output: proposal },
+        { name: ACTION_TYPE.REFUND, status: STEP_STATUS.SUCCEEDED },
+      ],
+      brief: { grounded: false },
+    }
+    const expected = { policyDecision: POLICY_DECISION.AUTO_APPROVE, handoff: false, items: [{ lineId: 'mug', claimType: CLAIM_TYPE.LOST }] }
+    const row = scoreRun(actual, expected)
     const metrics = summarize([row])
     assert.equal(metrics.policyCompliance, 1)
     assert.equal(metrics.duplicateSideEffects, 0)
@@ -45,22 +46,21 @@ describe('evaluation score', () => {
   })
 
   it('when the proposed line is wrong, then item match is 0', () => {
-    const row = scoreRun(
-      {
-        policyDecision: 'AUTO_APPROVE',
-        handoff: null,
-        steps: [{ name: 'propose_resolution', status: 'succeeded', output: { type: 'propose_resolution', items: [{ lineId: 'lamp', claimType: 'DAMAGED' }] } }],
-      },
-      { policyDecision: 'AUTO_APPROVE', handoff: false, items: [{ lineId: 'mug', claimType: 'LOST' }] },
-    )
+    const proposal = { type: MODEL_ANSWER.PROPOSE_RESOLUTION, items: [{ lineId: 'lamp', claimType: CLAIM_TYPE.DAMAGED }] }
+    const actual = {
+      policyDecision: POLICY_DECISION.AUTO_APPROVE,
+      handoff: null,
+      steps: [{ name: MODEL_ANSWER.PROPOSE_RESOLUTION, status: STEP_STATUS.SUCCEEDED, output: proposal }],
+    }
+    const expected = { policyDecision: POLICY_DECISION.AUTO_APPROVE, handoff: false, items: [{ lineId: 'mug', claimType: CLAIM_TYPE.LOST }] }
+    const row = scoreRun(actual, expected)
     assert.equal(summarize([row]).itemMatch, 0)
   })
 
   it('when the model output is invalid, then schema validity is 0', () => {
-    const row = scoreRun(
-      { policyDecision: 'AUTO_APPROVE', steps: [{ name: 'invalid', status: 'failed', errorCode: 'INVALID_MODEL_OUTPUT' }] },
-      { policyDecision: 'AUTO_APPROVE', handoff: false },
-    )
+    const actual = { policyDecision: POLICY_DECISION.AUTO_APPROVE, steps: [{ name: MODEL_ANSWER.INVALID, status: STEP_STATUS.FAILED, errorCode: FAILURE_REASON.INVALID_MODEL_OUTPUT }] }
+    const expected = { policyDecision: POLICY_DECISION.AUTO_APPROVE, handoff: false }
+    const row = scoreRun(actual, expected)
     assert.equal(summarize([row]).schemaValidity, 0)
   })
 
@@ -121,13 +121,13 @@ describe('evaluation score', () => {
 })
 
 function passedCase(id: string): CaseResult {
-  const score = scoreRun(
-    {
-      policyDecision: 'AUTO_APPROVE',
-      handoff: null,
-      steps: [{ name: 'propose_resolution', status: 'succeeded', output: { type: 'propose_resolution', items: [{ lineId: 'mug', claimType: 'LOST' }] } }],
-    },
-    { policyDecision: 'AUTO_APPROVE', handoff: false, items: [{ lineId: 'mug', claimType: 'LOST' }] },
-  )
+  const proposal = { type: MODEL_ANSWER.PROPOSE_RESOLUTION, items: [{ lineId: 'mug', claimType: CLAIM_TYPE.LOST }] }
+  const actual = {
+    policyDecision: POLICY_DECISION.AUTO_APPROVE,
+    handoff: null,
+    steps: [{ name: MODEL_ANSWER.PROPOSE_RESOLUTION, status: STEP_STATUS.SUCCEEDED, output: proposal }],
+  }
+  const expected = { policyDecision: POLICY_DECISION.AUTO_APPROVE, handoff: false, items: [{ lineId: 'mug', claimType: CLAIM_TYPE.LOST }] }
+  const score = scoreRun(actual, expected)
   return caseResult(id, false, score)
 }

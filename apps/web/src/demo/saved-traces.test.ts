@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { OUTCOME, RUN_STATUS } from 'refund-guard-domain'
+import { ACTION_TYPE, OUTCOME, RUN_STATUS } from 'refund-guard-domain'
 
 import { SHORTCUT, governedLampTrace, savedTrace, ungovernedLampTrace } from './saved-traces.ts'
 
@@ -14,7 +14,7 @@ describe('saved traces', () => {
   it('when the pause trace is opened, then it waits and has no refund step', () => {
     const detail = savedTrace(SHORTCUT.PAUSE)
     assert.equal(detail?.status, RUN_STATUS.AWAITING_APPROVAL)
-    assert.equal(detail?.steps.some((step) => step.name === 'refund'), false)
+    assert.equal(detail?.steps.some((step) => step.name === ACTION_TYPE.REFUND), false)
   })
 
   it('when the denial trace is opened, then it is denied', () => {

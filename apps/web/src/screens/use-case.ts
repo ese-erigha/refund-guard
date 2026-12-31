@@ -4,14 +4,22 @@ import { CONSOLE_POLL_MS, RUN_STATUS } from 'refund-guard-domain'
 import type { DisputeDetail } from '../services/api/dispute-types.ts'
 import { getDispute } from '../services/api/disputes.service.ts'
 
+export const CASE_PHASE = {
+  LOADING: 'loading',
+  MISSING: 'missing',
+  ERROR: 'error',
+  READY: 'ready',
+} as const
+
 export type CaseState =
-  | { phase: 'loading' }
-  | { phase: 'missing' }
-  | { phase: 'error'; message: string }
-  | { phase: 'ready'; detail: DisputeDetail }
+  | { phase: typeof CASE_PHASE.LOADING }
+  | { phase: typeof CASE_PHASE.MISSING }
+  | { phase: typeof CASE_PHASE.ERROR; message: string }
+  | { phase: typeof CASE_PHASE.READY; detail: DisputeDetail }
 
 export function useCase(disputeId: string): CaseState & { applyDetail: (detail: DisputeDetail) => void } {
-  const [state, setState] = useState<CaseState>({ phase: 'loading' })
+  const loading: CaseState = { phase: CASE_PHASE.LOADING }
+  const [state, setState] = useState<CaseState>(loading)
   const epoch = useRef(0)
   const timer = useRef(0)
 
@@ -24,11 +32,17 @@ export function useCase(disputeId: string): CaseState & { applyDetail: (detail: 
       const result = await getDispute(disputeId)
       if (stopped || ticket !== epoch.current) return
       if (!result.ok) {
-        if (result.status === 404) setState({ phase: 'missing' })
-        else setState({ phase: 'error', message: result.error.message })
+        if (result.status === 404) {
+          const missing: CaseState = { phase: CASE_PHASE.MISSING }
+          setState(missing)
+        } else {
+          const failed: CaseState = { phase: CASE_PHASE.ERROR, message: result.error.message }
+          setState(failed)
+        }
         return
       }
-      setState({ phase: 'ready', detail: result.body })
+      const ready: CaseState = { phase: CASE_PHASE.READY, detail: result.body }
+      setState(ready)
       const status = result.body.status
       if (status === RUN_STATUS.PENDING || status === RUN_STATUS.RUNNING) {
         timer.current = window.setTimeout(() => void load(), CONSOLE_POLL_MS)
@@ -45,7 +59,8 @@ export function useCase(disputeId: string): CaseState & { applyDetail: (detail: 
   function applyDetail(detail: DisputeDetail): void {
     epoch.current += 1
     window.clearTimeout(timer.current)
-    setState({ phase: 'ready', detail })
+    const ready: CaseState = { phase: CASE_PHASE.READY, detail }
+    setState(ready)
   }
 
   return { ...state, applyDetail }

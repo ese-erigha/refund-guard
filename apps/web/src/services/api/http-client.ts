@@ -1,3 +1,5 @@
+import { ERROR_CODE, HTTP_METHOD } from 'refund-guard-domain'
+
 import { readSandboxToken } from '../../auth/sandbox-token.ts'
 import { API_ORIGIN } from '../../config/public-config.ts'
 
@@ -16,13 +18,13 @@ export type JsonRequest = {
 
 export async function getHealth(): Promise<{ ok: boolean }> {
   const headers = jsonHeaders(false)
-  const response = await send('/health', 'GET', undefined, headers)
+  const response = await send('/health', HTTP_METHOD.GET, undefined, headers)
   if (!response.ok) throw new Error('The health check failed.')
   return response.json() as Promise<{ ok: boolean }>
 }
 
 export async function requestJson<T>(request: JsonRequest): Promise<ApiResult<T>> {
-  const method = request.method ?? 'GET'
+  const method = request.method ?? HTTP_METHOD.GET
   const headers = jsonHeaders(request.body !== undefined)
   const payload = request.body === undefined ? undefined : JSON.stringify(request.body)
   const response = await send(request.path, method, payload, headers)
@@ -53,14 +55,14 @@ async function readResult<T>(response: Response): Promise<ApiResult<T>> {
 
 function readError(body: unknown): ApiError {
   if (typeof body !== 'object' || body === null) {
-    return { code: 'error', message: 'The request failed.' }
+    return { code: ERROR_CODE.REQUEST_FAILED, message: 'The request failed.' }
   }
   const record = body as { error?: unknown }
   if (typeof record.error !== 'object' || record.error === null) {
-    return { code: 'error', message: 'The request failed.' }
+    return { code: ERROR_CODE.REQUEST_FAILED, message: 'The request failed.' }
   }
   const error = record.error as { code?: unknown; message?: unknown }
-  const code = typeof error.code === 'string' ? error.code : 'error'
+  const code = typeof error.code === 'string' ? error.code : ERROR_CODE.REQUEST_FAILED
   const message = typeof error.message === 'string' ? error.message : 'The request failed.'
   return { code, message }
 }

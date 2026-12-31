@@ -1,3 +1,4 @@
+import { ERROR_CODE } from 'refund-guard-domain'
 import type { RunRecord } from './run.ts'
 
 export type ActionResult = { status: number; body: unknown }
@@ -9,6 +10,7 @@ export function runSummary(run: RunRecord) {
     itemLabel: itemLabel(run),
     complaint: run.input.customerMessage,
     customerMessage: run.input.customerMessage,
+    claim: run.input.claim ?? null,
     status: run.status,
     version: run.version,
     outcome: run.outcome,
@@ -30,5 +32,5 @@ function itemLabel(run: RunRecord): string | null {
 }
 
 export function notFound(message: string): ActionResult {
-  return { status: 404, body: { error: { code: 'not_found', message } } }
+  return { status: 404, body: { error: { code: ERROR_CODE.NOT_FOUND, message } } }
 }

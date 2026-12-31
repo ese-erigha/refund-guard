@@ -24,6 +24,7 @@ RefundGuard runs on Cloudflare. Every component is a Worker, a Durable Object, o
 These rules hold in every component.
 
 - **The model proposes. Code decides.** The model can call read tools and propose a claim. It cannot call a mutating tool. It never supplies an amount or an idempotency key.
+- **The form claim is stored before the box.** The visitor picks the item and the reason. A comment is optional. A later proposal must match the stored claim. When the comment names a different item or problem, the run hands off.
 - **One owner per fact.** Each piece of data has one source of truth. Every other copy is a projection with a version.
 - **Persist before acting.** The engine writes a step as started before it calls a tool. It writes the result before it plans the next step.
 - **Side effects carry a key.** Every mutating call carries a deterministic idempotency key. The downstream store enforces it.
@@ -181,12 +182,12 @@ The step log is append-only. A result is a new row that points at its started ro
 
 ### 6.2 What the agent decides
 
-The agent turns a free-text complaint into structured claims. That is the work a form cannot do.
+The visitor picks the item and the reason on the form. That pair is the claim.
 
-- **It matches items.** The customer writes "the blue mug" or "the lamp". The agent maps each phrase to an order line.
+- **It stores the form claim.** The checked item and the chosen reason are the claim. The optional comment cannot change them.
 - **It follows each item to its box.** An order can ship in up to 3 boxes. The agent looks up each box that holds a disputed item. The number of lookups depends on the case.
-- **It labels each item.** One complaint can hold a damaged mug and a lost lamp.
-- **It hands off when it is unsure.** When two lines fit "the cup", or no line fits, it answers `request_human` with a reason. It does not guess.
+- **It checks the comment.** When the comment names a different item or a different problem, the run hands off.
+- **It hands off when it is unsure.** When two lines fit the same name, it answers `request_human` with a reason. It does not guess.
 
 The agent never sets an amount, never calls a mutating tool, and never applies the policy.
 
@@ -259,7 +260,9 @@ A mutating call that exhausts its retries does not fail the run at once.
 - **Model timeout, `429`, or `5xx`.** Retry with backoff. After 3 retries, the run fails with `RETRIES_EXHAUSTED`. No side effect has occurred at this point.
 - **Model output that fails the schema.** The engine records the error and sends a short repair message on the next turn. That turn counts as a step. Two invalid outputs in a row fail the run with `INVALID_MODEL_OUTPUT`.
 - **Model output with a forbidden argument,** such as an order id that is not in the dispute. The engine records a contract error and returns it to the model as the tool result. The same forbidden call twice fails the run with `CONTRACT_VIOLATION`.
-- **Handoff with a line id that is not on the order.** The engine replaces the candidate list with the order line ids and hands the case to a person. The run does not fail.
+- **Handoff with a line id that is not on the order.** The engine records a contract error and returns it to the model. The same error twice fails the run with `CONTRACT_VIOLATION`.
+- **Proposal that names a tracking id.** The engine records a contract error and returns it to the model. The engine does not rewrite the reply.
+- **Complaint that names no item and no problem.** The claim read returns `no_claim`. A later proposal fails the guard. The planner hands the case to a person.
 - **Read tool timeout or `5xx`.** Retry with backoff. After 3 retries, the run fails with `RETRIES_EXHAUSTED`.
 - **Read tool response that fails the schema (schema drift).** The fault does not get better on retry. The run fails with `CONTRACT_VIOLATION`.
 - **Mutating tool timeout or `5xx`.** Retry with the same key. After 3 retries, run the check in section 7.1.

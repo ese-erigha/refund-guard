@@ -26,11 +26,19 @@ export type RefundOutcome =
 export type LedgerRow = RefundReceipt & { tenantId: string; orderId: string; disputeId: string }
 export type KeyRow = { tenantId: string; key: string; requestHash: string; response: RefundReceipt }
 
+export const INSERT_RESULT = {
+  OK: 'ok',
+  DISPUTE: 'dispute',
+  KEY: 'key',
+} as const
+
+export type InsertResult = (typeof INSERT_RESULT)[keyof typeof INSERT_RESULT]
+
 export type RefundStore = {
   readKey(tenantId: string, key: string): KeyRow | null
   readDispute(tenantId: string, disputeId: string): LedgerRow | null
   refundableMinor(tenantId: string, orderId: string): number
-  insert(ledger: LedgerRow, key: KeyRow): 'ok' | 'dispute' | 'key'
+  insert(ledger: LedgerRow, key: KeyRow): InsertResult
 }
 
 export function requestHash(input: RefundRequest): string {
@@ -62,7 +70,7 @@ export function executeRefund(store: RefundStore, input: RefundRequest): RefundO
   const ledger: LedgerRow = { ...receipt, tenantId: input.tenantId, orderId: input.orderId, disputeId: input.disputeId }
   const key: KeyRow = { tenantId: input.tenantId, key: input.idempotencyKey, requestHash: hash, response: receipt }
   const inserted = store.insert(ledger, key)
-  if (inserted === 'ok') return { ok: true, data: receipt, replayed: false }
+  if (inserted === INSERT_RESULT.OK) return { ok: true, data: receipt, replayed: false }
   return readExisting(store, input, hash) ?? fail(TOOL_ERROR_CODE.IDEMPOTENCY_KEY_REUSED, false, 'The key was reused.')
 }
 

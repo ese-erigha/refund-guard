@@ -1,4 +1,4 @@
-import { parseRoute } from './routing/route.ts'
+import { parseRoute, ROUTE_NAME } from './routing/route.ts'
 import { usePathname } from './routing/use-pathname.ts'
 import { CaseScreen } from './screens/case-screen.tsx'
 import { CompareScreen } from './screens/compare-screen.tsx'
@@ -15,13 +15,13 @@ export function App() {
   const route = parseRoute(pathname)
   return (
     <AppShell>
-      {route.name === 'orders' ? <OrdersScreen /> : null}
-      {route.name === 'order' ? <OrderScreen orderId={route.orderId} /> : null}
-      {route.name === 'case' ? <CaseScreen disputeId={route.disputeId} /> : null}
-      {route.name === 'trace' ? <TraceScreen traceId={route.traceId} /> : null}
-      {route.name === 'compare' ? <CompareScreen /> : null}
-      {route.name === 'evals' ? <EvalScreen /> : null}
-      {route.name === 'missing' ? <MissingScreen /> : null}
+      {route.name === ROUTE_NAME.ORDERS ? <OrdersScreen /> : null}
+      {route.name === ROUTE_NAME.ORDER ? <OrderScreen orderId={route.orderId} /> : null}
+      {route.name === ROUTE_NAME.CASE ? <CaseScreen disputeId={route.disputeId} /> : null}
+      {route.name === ROUTE_NAME.TRACE ? <TraceScreen traceId={route.traceId} /> : null}
+      {route.name === ROUTE_NAME.COMPARE ? <CompareScreen /> : null}
+      {route.name === ROUTE_NAME.EVALS ? <EvalScreen /> : null}
+      {route.name === ROUTE_NAME.MISSING ? <MissingScreen /> : null}
     </AppShell>
   )
 }

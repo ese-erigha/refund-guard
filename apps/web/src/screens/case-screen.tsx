@@ -1,11 +1,11 @@
-import { OUTCOME, RUN_STATUS } from 'refund-guard-domain'
+import { CLAIM_TYPE, OUTCOME, RUN_STATUS, type ShipmentStatus } from 'refund-guard-domain'
 
 import { REVIEWER_LINE, showsDecision } from '../approval/decision-state.ts'
 import { DecisionPanel } from '../approval/decision-panel.tsx'
 import { formatMinor } from '../catalog/money.ts'
 import { BudgetBanner } from '../demo/budget-banner.tsx'
 import type { DisputeDetail } from '../services/api/dispute-types.ts'
-import { lineListName, shippingNoteLabel } from '../catalog/labels.ts'
+import { claimLabel, lineListName, shippingNoteLabel } from '../catalog/labels.ts'
 import { PolicyLinks } from '../trace/policy-links.tsx'
 import { readCaseHeading, readLineRecords, readMatchedItems } from '../trace/read-trace.ts'
 import { StepList } from '../trace/step-list.tsx'
@@ -14,7 +14,7 @@ import { EmptyState } from '../ui/empty-state.tsx'
 import { ListSkeleton } from '../ui/skeleton.tsx'
 import { PageGuide } from '../ui/page-guide.tsx'
 import { StatusBadge } from '../ui/status-badge.tsx'
-import { useCase } from './use-case.ts'
+import { CASE_PHASE, useCase } from './use-case.ts'
 
 export function CaseScreen({ disputeId }: { disputeId: string }) {
   const state = useCase(disputeId)
@@ -23,16 +23,16 @@ export function CaseScreen({ disputeId }: { disputeId: string }) {
       <BackLink href="/" className="mb-6">
         Back to orders
       </BackLink>
-      {state.phase === 'loading' ? <ListSkeleton /> : null}
-      {state.phase === 'missing' ? <EmptyState title="This case was not found." /> : null}
-      {state.phase === 'error' ? <EmptyState title={state.message} /> : null}
-      {state.phase === 'ready' ? <CaseBody detail={state.detail} onDecided={state.applyDetail} /> : null}
+      {state.phase === CASE_PHASE.LOADING ? <ListSkeleton /> : null}
+      {state.phase === CASE_PHASE.MISSING ? <EmptyState title="This case was not found." /> : null}
+      {state.phase === CASE_PHASE.ERROR ? <EmptyState title={state.message} /> : null}
+      {state.phase === CASE_PHASE.READY ? <CaseBody detail={state.detail} onDecided={state.applyDetail} /> : null}
     </section>
   )
 }
 
 const CASE_GUIDE =
-  'The complaint is what the customer wrote. The shipping note is what the delivery company recorded about the box.'
+  'The claim is the item and the reason you picked. The shipping note is what the delivery company recorded about the box.'
 
 export function CaseBody({
   detail,
@@ -54,6 +54,7 @@ export function CaseBody({
       <CaseTitle title={heading.title} detail={detail} showBadge={!review} />
       {working ? <WorkingNote /> : null}
       {resultLine(detail)}
+      <ClaimText detail={detail} />
       <ComplaintText text={heading.complaint} />
       {working ? <StepSection steps={detail.steps} loading={working} /> : null}
       {review ? <ReviewBlock detail={detail} onDecided={onDecided} /> : null}
@@ -91,11 +92,33 @@ function CaseTitle({ title, detail, showBadge }: { title: string; detail: Disput
   )
 }
 
+function ClaimText({ detail }: { detail: DisputeDetail }) {
+  const items = detail.claim?.items ?? []
+  if (items.length === 0) return null
+  const records = readLineRecords(detail.steps)
+  return (
+    <section className="mt-8">
+      <h2 className="text-sm font-medium text-mute">Claim</h2>
+      {items.map((item) => (
+        <p key={item.lineId} className="mt-2 text-ink">
+          {claimName(records, item.lineId)}: {claimWord(item.claimType)}
+        </p>
+      ))}
+    </section>
+  )
+}
+
+function claimName(records: { lineId: string; description: string }[], lineId: string): string {
+  const line = records.find((entry) => entry.lineId === lineId)
+  if (!line) return lineId
+  return lineListName(records, line)
+}
+
 function ComplaintText({ text }: { text: string | null }) {
   if (!text) return null
   return (
     <section className="mt-8">
-      <h2 className="text-sm font-medium text-mute">Complaint</h2>
+      <h2 className="text-sm font-medium text-mute">Comment</h2>
       <p className="mt-2 text-ink">{text}</p>
     </section>
   )
@@ -118,7 +141,7 @@ function ReviewSummary({ detail }: { detail: DisputeDetail }) {
     <div className="mt-4 text-sm text-ink">
       {records.map((line) => (
         <p key={line.lineId} className="mt-1">
-          {lineListName(records, line)}: {line.shipmentRead ? shippingNoteLabel({ boxStatus: line.status, deliveredAt: line.deliveredAt, damageReported: line.damageReported }) : 'Shipping note not read'}
+          {lineListName(records, line)}: {line.shipmentRead ? shippingNoteLabel(noteInput(line)) : 'Shipping note not read'}
         </p>
       ))}
       {detail.handoff ? <p className="mt-3">{detail.handoff.reason}</p> : null}
@@ -142,6 +165,18 @@ function endingText(detail: DisputeDetail): string {
   if (detail.outcome === OUTCOME.DENIED) return 'Denied. No refund was sent.'
   if (detail.outcome === OUTCOME.REJECTED_BY_OPERATOR) return 'Rejected. No refund was sent.'
   return 'The case stopped. No refund was sent.'
+}
+
+function noteInput(line: { status: ShipmentStatus; deliveredAt: number | null; damageReported: boolean }) {
+  const input = { boxStatus: line.status, deliveredAt: line.deliveredAt, damageReported: line.damageReported }
+  return input
+}
+
+function claimWord(claimType: string): string {
+  if (claimType === CLAIM_TYPE.LOST || claimType === CLAIM_TYPE.DAMAGED || claimType === CLAIM_TYPE.OTHER) {
+    return claimLabel(claimType)
+  }
+  return claimType
 }
 
 function handoffLine(records: { description: string }[]): string {

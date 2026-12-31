@@ -1,5 +1,5 @@
 import { DEMO_AUTO_APPROVE_MAX_MINOR, DEMO_STALE_DELIVERY_DAYS, POLICY_CURRENCY } from './constants.ts'
-import { POLICY_CLAUSE_ID, POLICY_DECISION, type PolicyDecision } from './sets.ts'
+import { POLICY_CLAUSE_ID, POLICY_DECISION, POLICY_STATUS, type PolicyDecision } from './sets.ts'
 
 export const POLICY_SENTENCE = {
   LIMIT: 'The automatic approval limit is $100.00.',
@@ -27,8 +27,8 @@ export type ExtractedPolicy = {
 }
 
 export type PolicyExtraction =
-  | { status: 'confirmed'; policy: ExtractedPolicy }
-  | { status: 'needs_review'; reason: string }
+  | { status: typeof POLICY_STATUS.CONFIRMED; policy: ExtractedPolicy }
+  | { status: typeof POLICY_STATUS.NEEDS_REVIEW; reason: string }
 
 const PDF_PAGE = 1
 
@@ -58,23 +58,23 @@ export function readPolicyText(bytes: Uint8Array): string {
 export function extractPolicy(text: string): PolicyExtraction {
   const limits = [...text.matchAll(/The automatic approval limit is \$(\d+)\.(\d{2})\./g)]
   const windows = [...text.matchAll(/more than (\d+) days/g)]
-  if (limits.length !== 1) return { status: 'needs_review', reason: 'The dollar limit is missing or repeated.' }
-  if (windows.length !== 1) return { status: 'needs_review', reason: 'The delivery window is missing or repeated.' }
+  if (limits.length !== 1) return { status: POLICY_STATUS.NEEDS_REVIEW, reason: 'The dollar limit is missing or repeated.' }
+  if (windows.length !== 1) return { status: POLICY_STATUS.NEEDS_REVIEW, reason: 'The delivery window is missing or repeated.' }
   const limitMatch = limits[0]
   const windowMatch = windows[0]
   if (limitMatch === undefined || windowMatch === undefined) {
-    return { status: 'needs_review', reason: 'The dollar limit is missing or repeated.' }
+    return { status: POLICY_STATUS.NEEDS_REVIEW, reason: 'The dollar limit is missing or repeated.' }
   }
   const dollars = limitMatch[1]
   const cents = limitMatch[2]
   const days = windowMatch[1]
   if (dollars === undefined || cents === undefined || days === undefined) {
-    return { status: 'needs_review', reason: 'The dollar limit is missing or repeated.' }
+    return { status: POLICY_STATUS.NEEDS_REVIEW, reason: 'The dollar limit is missing or repeated.' }
   }
   const clauses = clausesIn(text)
-  if (clauses === null) return { status: 'needs_review', reason: 'An evidence sentence is missing.' }
+  if (clauses === null) return { status: POLICY_STATUS.NEEDS_REVIEW, reason: 'An evidence sentence is missing.' }
   return {
-    status: 'confirmed',
+    status: POLICY_STATUS.CONFIRMED,
     policy: {
       currency: POLICY_CURRENCY,
       autoApproveMaxMinor: Number(dollars) * 100 + Number(cents),
@@ -85,14 +85,14 @@ export function extractPolicy(text: string): PolicyExtraction {
 }
 
 export function confirmExtraction(scripted: PolicyExtraction, live: PolicyExtraction): PolicyExtraction {
-  if (scripted.status !== 'confirmed' || live.status !== 'confirmed') {
-    return { status: 'needs_review', reason: 'The live extraction does not match the scripted extraction.' }
+  if (scripted.status !== POLICY_STATUS.CONFIRMED || live.status !== POLICY_STATUS.CONFIRMED) {
+    return { status: POLICY_STATUS.NEEDS_REVIEW, reason: 'The live extraction does not match the scripted extraction.' }
   }
   if (scripted.policy.autoApproveMaxMinor !== live.policy.autoApproveMaxMinor) {
-    return { status: 'needs_review', reason: 'The live extraction does not match the scripted extraction.' }
+    return { status: POLICY_STATUS.NEEDS_REVIEW, reason: 'The live extraction does not match the scripted extraction.' }
   }
   if (scripted.policy.staleDeliveryDays !== live.policy.staleDeliveryDays) {
-    return { status: 'needs_review', reason: 'The live extraction does not match the scripted extraction.' }
+    return { status: POLICY_STATUS.NEEDS_REVIEW, reason: 'The live extraction does not match the scripted extraction.' }
   }
   return scripted
 }
@@ -119,7 +119,8 @@ function clausesIn(text: string): PolicyClause[] | null {
   const clauses: PolicyClause[] = []
   for (const [id, sentence] of pairs) {
     if (!text.includes(sentence)) return null
-    clauses.push({ id, page: PDF_PAGE, text: sentence })
+    const clause = { id, page: PDF_PAGE, text: sentence }
+    clauses.push(clause)
   }
   return clauses
 }

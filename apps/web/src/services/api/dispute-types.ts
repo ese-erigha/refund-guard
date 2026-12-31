@@ -41,6 +41,7 @@ export type DisputeBrief = {
 export type DisputeSummary = {
   disputeId: string
   customerMessage?: string | null
+  claim?: { remedy?: string; items?: { lineId: string; claimType: string }[]; handoffReason?: string } | null
   status: RunStatus
   version: number
   outcome: Outcome | null

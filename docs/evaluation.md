@@ -1,6 +1,6 @@
 # Evaluation
 
-The 30 disputes run against the API before a merge. Code checks stay apart from model checks. One average does not decide the job by itself.
+The 32 disputes run against the API before a merge. Code checks stay apart from model checks. One average does not decide the job by itself.
 
 ## The two checks
 

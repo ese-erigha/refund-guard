@@ -45,6 +45,7 @@ function sample(version: number, status: string) {
     currency: 'USD',
     riskTier: null,
     steps: [],
+    input: { disputeId: 'lost-mug-1', orderId: 'order-lost-mug', userId: 'user-low', customerMessage: '' },
   } as unknown as RunRecord
   return messageFromRun(run, 1, 1_700_000_000_000)
 }

@@ -69,7 +69,7 @@ refund-guard/
         chaos.ts
         seed/scenarios.ts         20 seeded scenarios
     evals/
-      disputes.jsonl              30 golden disputes
+      disputes.jsonl              32 golden disputes
       baseline.json
       src/run-eval.ts
   packages/
@@ -107,20 +107,31 @@ Rules for the layout:
 - `POLICY_REASON`: `ORDER_USER_MISMATCH`, `NOTHING_REFUNDABLE`, `HIGH_RISK_STALE_CLAIM`, `HIGH_RISK`, `UNSUPPORTED_CURRENCY`, `AMOUNT_OVER_LIMIT`, `MEDIUM_RISK`, `NO_EVIDENCE`, `EVIDENCE_AND_LOW_RISK`, `AGENT_REQUESTED_HUMAN`, `POLICY_UNCONFIRMED`.
 - `RECOMMENDATION`: `approve`, `reject`, `unsure`.
 - `READ_TOOL`: `get_order`, `get_shipment_tracking`, `get_user_risk_profile`.
+- `CLAIM_READ`: `claim`, `no_claim`.
 - `ACTION_TYPE`: `refund`, `replacement`.
+- `MODEL_ANSWER`: `call_tool`, `propose_resolution`, `request_human`, `invalid`.
 - `STEP_KIND`: `model`, `tool`, `policy`, `brief`, `decision`, `transition`, `error`.
 - `STEP_STATUS`: `started`, `succeeded`, `failed`.
+- `STEP_ACTOR`: `model`, `system`, `visitor`.
+- `STEP_NAME`: `model`, `guard`, `crash`, `evaluate`, `handoff`, `template`, `policy`, `get_action_by_key`.
 - `OPERATOR_DECISION`: `approve`, `reject`.
 - `MODEL_MODE`: `live`, `scripted`.
 - `TOOL_ERROR_CODE`: `TIMEOUT`, `UPSTREAM_ERROR`, `RATE_LIMITED`, `NOT_FOUND`, `IDEMPOTENCY_KEY_REUSED`, `NOT_REFUNDABLE`.
 - `CHAOS_MODE`: `timeout`, `error_500`, `error_429`, `schema_drift`.
+- `SHIPMENT_STATUS`: `in_transit`, `delivered`, `lost`, `returned`.
+- `SHIPMENT_EVENT`: `scan`, `delay`, `exception`, `damage`, `delivered`.
+- `POLICY_CLAUSE_ID`: `limit`, `window`, `evidence-lost`, `evidence-damaged`, `evidence-other`.
+- `POLICY_STATUS`: `confirmed`, `needs_review`.
+- `MESSAGE_ROLE`: `system`, `user`.
+- `HTTP_METHOD`: `GET`, `HEAD`, `POST`, `OPTIONS`.
+- `ERROR_CODE`: `not_found`, `unauthorized`, `rate_limited`, `bad_request`, `validation_error`, `VERSION_CONFLICT`, `NOT_AWAITING_APPROVAL`, `LINE_IDS`, `DISPUTE_ID_CONFLICT`, `conflict`, `policy`, `error`.
 
 ### 3.2 Constants
 
 Money is an integer in minor units. USD cents for version 1. Never a float.
 
 ```ts
-export const MAX_STEPS = 8                            // fits 1 order + 3 boxes + 1 risk + 1 answer, with 2 turns spare
+export const MAX_STEPS = 9                            // fits 1 order + 1 claim + 3 boxes + 1 risk + 1 answer, with 2 turns spare
 export const DEMO_AUTO_APPROVE_MAX_MINOR = 10_000    // the value the demo PDF states
 export const DEMO_STALE_DELIVERY_DAYS = 14            // the value the demo PDF states
 export const POLICY_CURRENCY = 'USD'
@@ -392,12 +403,13 @@ export const DisputeInput = z.object({
   disputeId: z.string().regex(DISPUTE_ID_PATTERN),
   orderId: z.string().min(1).max(64),
   userId: z.string().min(1).max(64),
-  customerMessage: z.string().min(1).max(CUSTOMER_MESSAGE_MAX_CHARS),
-  claim: z                                  // optional hints, used by the scripted planner
+  customerMessage: z.string().max(CUSTOMER_MESSAGE_MAX_CHARS),
+  claim: z
     .object({
       remedy: z.enum(REMEDIES).optional(),
       items: z
         .array(z.object({ lineId: z.string().max(64), claimType: z.enum(CLAIM_TYPES) }))
+        .min(1)
         .max(MAX_CLAIM_ITEMS)
         .optional(),
       handoffReason: z.string().max(HANDOFF_REASON_MAX_CHARS).optional(),
@@ -408,7 +420,7 @@ export const DisputeInput = z.object({
 
 `request_hash` is the SHA-256 of the canonical JSON of this object, with sorted keys.
 
-A scenario launch builds this object from the scenario fixture. A custom dispute takes it from the request body, without `claim`. The live model never sees `claim`. It reads `customerMessage` only.
+A scenario launch builds this object from the scenario fixture. A custom dispute takes `claim.items` from the form. `customerMessage` is the optional comment. The form claim is stored before the box is read.
 
 ### 5.2 Model output
 
@@ -442,7 +454,7 @@ const ProposeResolution = z.object({
 const RequestHuman = z.object({
   type: z.literal('request_human'),
   reason: z.string().min(1).max(HANDOFF_REASON_MAX_CHARS),
-  candidateLineIds: z.array(z.string()).max(MAX_CLAIM_ITEMS),
+  candidateLineIds: z.array(z.string()).min(1).max(MAX_CLAIM_ITEMS),
 })
 export const ModelOutput = z.union([CallGetOrder, CallGetShipment, CallGetRisk, ProposeResolution, RequestHuman])
 ```
@@ -450,6 +462,25 @@ export const ModelOutput = z.union([CallGetOrder, CallGetShipment, CallGetRisk, 
 The model has no mutating tool. The schema has no amount field and no key field.
 
 The model answers `request_human` when it cannot match the complaint to order lines with confidence. Examples: two lines fit the description, or no line fits it. The prompt states that a handoff is a correct answer, and that a guess is not.
+
+### 5.2b Claim read
+
+After the order read, the run stores the form claim. When the comment is present, a live run then checks that comment against the stored claim. That check does not see a shipping note.
+
+```ts
+const ClaimFound = z.object({
+  type: z.literal(CLAIM_READ.CLAIM),
+  remedy: z.enum(REMEDIES),
+  items: z.array(z.object({ lineId: z.string(), claimType: z.enum(CLAIM_TYPES) })).min(1).max(MAX_CLAIM_ITEMS),
+})
+const NoClaim = z.object({
+  type: z.literal(CLAIM_READ.NO_CLAIM),
+  reason: z.string().min(1).max(HANDOFF_REASON_MAX_CHARS),
+})
+export const ClaimRead = z.union([ClaimFound, NoClaim])
+```
+
+The engine stores that answer. A later proposal must match the stored claim. When the claim read is `no_claim`, a proposal fails the guard.
 
 ### 5.2a Reviewer brief
 
@@ -477,10 +508,12 @@ The engine checks each valid output against the dispute before it runs a tool.
 - `get_user_risk_profile.userId` equals the dispute `userId`.
 - `get_shipment_tracking.trackingId` is the tracking id of a line on the order result. An order can have several.
 - `propose_resolution` needs a succeeded order read, a succeeded risk read, and a succeeded shipment read for the box of every proposed line.
-- Each item `lineId` is a line on the order, and appears once.
-- `request_human` needs a succeeded order read. Each `candidateLineIds` entry is a line on the order. When a candidate id is not on the order, the engine replaces the candidate list with the order line ids and hands the case to a person.
+- Each item `lineId` is a line on the order, and appears once. A tracking id is not a line id.
+- In live mode, `propose_resolution` needs a stored claim. The items and the remedy match that claim. A `no_claim` result refuses the proposal.
+- `request_human` needs a succeeded order read. `candidateLineIds` holds at least one id. Each id is a line on the order, and appears once.
+- The handoff reason does not contain the order id or a tracking id.
 
-A failed guard records an `error` step with code `CONTRACT_VIOLATION`. The engine sends the code and a one-line message to the model as the tool result. The same failed call twice in one run fails the run with `CONTRACT_VIOLATION`. A bad handoff line id does not fail the run.
+A failed guard records an `error` step with code `CONTRACT_VIOLATION`. The engine stores the model reply as written. The engine sends the code and a one-line message to the model as the tool result. The same failed call twice in one run fails the run with `CONTRACT_VIOLATION`.
 
 ### 5.4 Commerce service
 
@@ -976,13 +1009,13 @@ The ledger check in [architecture.md](architecture.md), section 7.1, logs an `er
 Each check in [features.md](features.md) becomes at least one test. This section says where each kind of test runs. It does not repeat the checks.
 
 - **Unit tests, `packages/domain`.** Plain Vitest. The policy rules with their boundary values, the transition table, `backoffMs`, and the Zod schemas.
-- **Runtime tests, `apps/api` and `apps/commerce`.** `@cloudflare/vitest-pool-workers`, so Durable Objects, D1, and queues run in `workerd`. The scripted planner drives every run. Fault rules and `crashAfterCommit` drive the recovery tests. The 30 disputes are not part of these tests. The Eval workflow sends them to the API.
+- **Runtime tests, `apps/api` and `apps/commerce`.** `@cloudflare/vitest-pool-workers`, so Durable Objects, D1, and queues run in `workerd`. The scripted planner drives every run. Fault rules and `crashAfterCommit` drive the recovery tests. The 32 disputes are not part of these tests. The Eval workflow sends them to the API.
 - **Web tests, `apps/web`.** Vitest with a DOM environment. The fixtures stand in for the API. A lint rule fails any `fetch` call outside `src/services/api/http-client.ts`.
 - **Test names.** Each name states the scenario and the result, such as `when two approvals arrive with the same version, then one returns 409 and the ledger holds one row`.
 
 ### 13.1 Evaluation suite (`apps/evals`)
 
-`disputes.jsonl` holds 30 disputes. Write them before tuning the prompt. Each line has:
+`disputes.jsonl` holds 32 disputes. Write them before tuning the prompt. Each line has:
 
 - `scenarioId`, `input`, and `tags`, such as `boundary`, `high_value`, `fraud`, `malformed`, `injection`.
 - `expected.policyDecision`, `expected.status`, `expected.outcome`, and `expected.amountMinor` where it applies.
@@ -1006,7 +1039,7 @@ Four GitHub workflows. The two deploy workflows stay apart, so a screen change d
   - The script creates a missing queue or the gateway. An existing resource stays as it is. A `cf` failure other than a missing resource stops the script.
   - Each deploy passes `--message <sha>`.
 - `deploy-web.yml` runs only after that check succeeds, and only when the push changes `apps/web`, `packages/domain`, the lockfile, or itself. It builds and deploys the web Worker only.
-- `eval.yml`. On a scored pull request, it deploys a preview and scores the 30 disputes against that API. It posts the seven scores and the disputes that changed. It fails on a code break or on a drop of more than 0.02 below `baseline.json`. It deletes the preview when the pull request closes. Nightly and on demand, it scores staging. The write input saves `baseline.json` and `baseline-cases.jsonl` and opens a pull request.
+- `eval.yml`. On a scored pull request, it deploys a preview and scores the 32 disputes against that API. It posts the seven scores and the disputes that changed. It fails on a code break or on a drop of more than 0.02 below `baseline.json`. It deletes the preview when the pull request closes. Nightly and on demand, it scores staging. The write input saves `baseline.json` and `baseline-cases.jsonl` and opens a pull request.
 
 Migration rules:
 

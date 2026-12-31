@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { OPERATOR_DECISION } from 'refund-guard-domain'
+import { OPERATOR_DECISION, type ShipmentStatus } from 'refund-guard-domain'
 
 import { formatMinor } from '../catalog/money.ts'
 import type { DisputeDetail, ResumeBody } from '../services/api/dispute-types.ts'
@@ -68,7 +68,7 @@ export function DecisionPanel({ detail, onDecided }: { detail: DisputeDetail; on
                   />
                   <span>{lineListName(lines, line)}</span>
                 </span>
-                <span className="text-mute">{line.shipmentRead ? shippingNoteLabel({ boxStatus: line.status, deliveredAt: line.deliveredAt, damageReported: line.damageReported }) : 'Shipping note not read'}</span>
+                <span className="text-mute">{line.shipmentRead ? shippingNoteLabel(noteInput(line)) : 'Shipping note not read'}</span>
                 <span className="font-mono">{formatMinor(line.amountMinor, currency)}</span>
               </label>
             </li>
@@ -99,6 +99,11 @@ export function DecisionPanel({ detail, onDecided }: { detail: DisputeDetail; on
       </div>
     </section>
   )
+}
+
+function noteInput(line: { status: ShipmentStatus; deliveredAt: number | null; damageReported: boolean }) {
+  const input = { boxStatus: line.status, deliveredAt: line.deliveredAt, damageReported: line.damageReported }
+  return input
 }
 
 function approveLabel(pending: boolean, handoff: boolean): string {

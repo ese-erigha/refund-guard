@@ -23,11 +23,12 @@ export function bindTurnstile(siteKey: string, element: HTMLElement): void {
 async function renderTurnstile(element: HTMLElement, siteKey: string): Promise<string> {
   const api = await loadTurnstile()
   return new Promise((resolve, reject) => {
-    api.render(element, {
+    const options = {
       sitekey: siteKey,
-      callback: (token) => resolve(token),
+      callback: (token: string) => resolve(token),
       'error-callback': () => reject(new Error('The visitor check failed.')),
-    })
+    }
+    api.render(element, options)
   })
 }
 

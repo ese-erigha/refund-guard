@@ -1,7 +1,14 @@
+import { type ShipmentStatus } from 'refund-guard-domain'
+
 import { carrierRecordLabel, claimLabel } from '../catalog/labels.ts'
 import { formatMinor } from '../catalog/money.ts'
 import type { DisputeDetail } from '../services/api/dispute-types.ts'
 import { readMatchedItems } from './read-trace.ts'
+
+function recordInput(item: { boxStatus: ShipmentStatus; damageReported: boolean }) {
+  const input = { boxStatus: item.boxStatus, damageReported: item.damageReported }
+  return input
+}
 
 export function MatchedList({ detail }: { detail: DisputeDetail }) {
   const items = readMatchedItems(detail.steps)
@@ -25,7 +32,7 @@ export function MatchedList({ detail }: { detail: DisputeDetail }) {
               <td className="px-5 py-4 text-ink">{claimLabel(item.claimType)}</td>
               <td className="px-5 py-4 font-mono text-ink">{formatMinor(item.amountMinor, currency)}</td>
               <td className="px-5 py-4 text-ink">
-                {carrierRecordLabel({ boxStatus: item.boxStatus, damageReported: item.damageReported })}
+                {carrierRecordLabel(recordInput(item))}
               </td>
             </tr>
           ))}

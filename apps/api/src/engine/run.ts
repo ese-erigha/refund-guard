@@ -12,10 +12,23 @@ import {
   POLICY_DECISION,
   POLICY_PROSE,
   POLICY_REASON,
+  DEMO_STALE_DELIVERY_DAYS,
+  CLAIM_READ,
+  COMMENT_CHECK,
+  ERROR_CODE,
+  MESSAGE_ROLE,
+  MODEL_ANSWER,
+  OPERATOR_DECISION,
+  POLICY_STATUS,
   READ_TOOL,
   REMEDY,
+  RISK_TIER,
   RUN_STATUS,
+  SHIPMENT_STATUS,
+  STEP_ACTOR,
   STEP_KIND,
+  STEP_NAME,
+  type ShipmentStatus,
   STEP_STATUS,
   TOOL_ERROR_CODE,
   TOOL_MAX_RETRIES,
@@ -29,8 +42,11 @@ import {
   type ModelMode,
   type Outcome,
   type PolicyDecision,
+  type PolicyInput,
   type PolicyReason,
+  type RiskTier,
   type RunStatus,
+  isMember,
 } from 'refund-guard-domain'
 import { carrierException, type MemoryCommerce, type OrderView, type ShipmentView } from 'commerce'
 import { briefSources, groundingFailure, parseBrief, templateBrief, type ReviewerBrief } from './brief.ts'
@@ -114,13 +130,25 @@ export type RunRecord = {
   budgetSpent: boolean
   liveCalls: number
   lastUsage: { inputTokens: number; outputTokens: number; costMicros: number; latencyMs: number } | null
+  claimRead: ClaimAnswer | null
+  commentCheck: CommentAnswer | null
 }
 
+export type CommentAnswer =
+  | { type: typeof COMMENT_CHECK.MATCH }
+  | { type: typeof COMMENT_CHECK.CONFLICT; reason: string }
+  | { type: typeof MODEL_ANSWER.INVALID }
+
+export type ClaimAnswer =
+  | { type: typeof CLAIM_READ.CLAIM; remedy: string; items: { lineId: string; claimType: string }[] }
+  | { type: typeof CLAIM_READ.NO_CLAIM; reason: string }
+  | { type: typeof MODEL_ANSWER.INVALID }
+
 export type Plan =
-  | { type: 'call_tool'; tool: string; args: { orderId?: string; trackingId?: string; userId?: string } }
-  | { type: 'propose_resolution'; remedy: string; items: { lineId: string; claimType: string }[]; rationale: string }
-  | { type: 'request_human'; reason: string; candidateLineIds: string[] }
-  | { type: 'invalid' }
+  | { type: typeof MODEL_ANSWER.CALL_TOOL; tool: string; args: { orderId?: string; trackingId?: string; userId?: string } }
+  | { type: typeof MODEL_ANSWER.PROPOSE_RESOLUTION; remedy: string; items: { lineId: string; claimType: string }[]; rationale: string }
+  | { type: typeof MODEL_ANSWER.REQUEST_HUMAN; reason: string; candidateLineIds: string[] }
+  | { type: typeof MODEL_ANSWER.INVALID }
 
 export function requestHash(body: DisputeBody): string {
   return createHash('sha256').update(JSON.stringify(body)).digest('hex')
@@ -174,6 +202,8 @@ export function createRun(input: {
     budgetSpent: input.budgetSpent,
     liveCalls: 0,
     lastUsage: null,
+    claimRead: null,
+    commentCheck: null,
   }
 }
 
@@ -183,6 +213,8 @@ export async function drive(
   plan: (run: RunRecord) => Plan | Promise<Plan> = (record) => planScripted(record),
   client?: BriefClient,
   onProgress?: (run: RunRecord) => Promise<void>,
+  readClaim?: (run: RunRecord) => ClaimAnswer | Promise<ClaimAnswer>,
+  readComment?: (run: RunRecord) => CommentAnswer | Promise<CommentAnswer>,
 ): Promise<RunRecord> {
   run.hold = false
   if (run.status === RUN_STATUS.PENDING) move(run, RUN_STATUS.RUNNING)
@@ -199,23 +231,32 @@ export async function drive(
       if (onProgress) await onProgress(run)
       continue
     }
+    if (needsClaimRead(run)) {
+      await takeClaimRead(run, readClaim)
+      if (onProgress) await onProgress(run)
+      continue
+    }
+    if (needsCommentCheck(run)) {
+      await takeCommentCheck(run, readComment)
+      if (onProgress) await onProgress(run)
+      continue
+    }
     const output = await plan(run)
-    const checked = repairPlan(run, output)
-    noteModel(run, checked)
-    if (checked.type === 'invalid') {
+    noteModel(run, output)
+    if (output.type === MODEL_ANSWER.INVALID) {
       rejectInvalid(run)
       if (onProgress) await onProgress(run)
       continue
     }
-    const guard = guardOutput(run, checked)
+    const guard = guardOutput(run, output)
     if (guard) {
       noteViolation(run, guard)
       if (onProgress) await onProgress(run)
       continue
     }
-    if (checked.type === 'call_tool') startTool(run, checked)
-    else if (checked.type === 'request_human') handoff(run, checked)
-    else await decide(run, commerce, checked)
+    if (output.type === MODEL_ANSWER.CALL_TOOL) startTool(run, output)
+    else if (output.type === MODEL_ANSWER.REQUEST_HUMAN) handoff(run, output)
+    else await decide(run, commerce, output)
     if (onProgress) await onProgress(run)
   }
   if (run.status === RUN_STATUS.AWAITING_APPROVAL && run.briefText === null) await writeReviewerBrief(run, client)
@@ -225,28 +266,41 @@ export async function drive(
 
 export function planScripted(run: RunRecord): Plan {
   if (!succeeded(run, READ_TOOL.GET_ORDER)) {
-    return { type: 'call_tool', tool: READ_TOOL.GET_ORDER, args: { orderId: run.input.orderId } }
+    const args = { orderId: run.input.orderId }
+    const plan: Plan = { type: MODEL_ANSWER.CALL_TOOL, tool: READ_TOOL.GET_ORDER, args }
+    return plan
   }
   if (run.input.claim?.handoffReason) {
-    const lines = run.order?.lines.map((line) => line.lineId) ?? []
-    return { type: 'request_human', reason: run.input.claim.handoffReason, candidateLineIds: lines }
+    const candidateLineIds = run.order?.lines.map((line) => line.lineId) ?? []
+    const plan: Plan = { type: MODEL_ANSWER.REQUEST_HUMAN, reason: run.input.claim.handoffReason, candidateLineIds }
+    return plan
   }
   const boxes = boxesToRead(run)
   for (const trackingId of boxes) {
     if (!succeeded(run, READ_TOOL.GET_SHIPMENT_TRACKING, trackingId)) {
-      return { type: 'call_tool', tool: READ_TOOL.GET_SHIPMENT_TRACKING, args: { trackingId } }
+      const args = { trackingId }
+      const plan: Plan = { type: MODEL_ANSWER.CALL_TOOL, tool: READ_TOOL.GET_SHIPMENT_TRACKING, args }
+      return plan
     }
   }
   if (!succeeded(run, READ_TOOL.GET_USER_RISK_PROFILE)) {
-    return { type: 'call_tool', tool: READ_TOOL.GET_USER_RISK_PROFILE, args: { userId: run.input.userId } }
+    const args = { userId: run.input.userId }
+    const plan: Plan = { type: MODEL_ANSWER.CALL_TOOL, tool: READ_TOOL.GET_USER_RISK_PROFILE, args }
+    return plan
   }
   const items = run.input.claim?.items ?? run.order?.lines.map((line) => ({ lineId: line.lineId, claimType: CLAIM_TYPE.OTHER })) ?? []
-  return {
-    type: 'propose_resolution',
+  const plan: Plan = {
+    type: MODEL_ANSWER.PROPOSE_RESOLUTION,
     remedy: run.input.claim?.remedy ?? REMEDY.REFUND,
     items,
     rationale: 'The scripted planner matched the claim to the order.',
   }
+  return plan
+}
+
+function invalidPlan(): Plan {
+  const plan: Plan = { type: MODEL_ANSWER.INVALID }
+  return plan
 }
 
 export async function resume(
@@ -258,17 +312,25 @@ export async function resume(
   lineIds: string[] | undefined,
 ): Promise<{ status: number; run: RunRecord; code?: string }> {
   if (run.status !== RUN_STATUS.AWAITING_APPROVAL) {
-    return { status: 409, run, code: 'NOT_AWAITING_APPROVAL' }
+    return { status: 409, run, code: ERROR_CODE.NOT_AWAITING_APPROVAL }
   }
-  if (run.version !== expectedVersion) return { status: 409, run, code: 'VERSION_CONFLICT' }
-  if (decision === 'reject') {
-    addStep(run, { kind: STEP_KIND.DECISION, name: 'reject', status: STEP_STATUS.SUCCEEDED, input: { reason }, output: null, actor: 'visitor' })
+  if (run.version !== expectedVersion) return { status: 409, run, code: ERROR_CODE.VERSION_CONFLICT }
+  if (decision === OPERATOR_DECISION.REJECT) {
+    const rejectStep = {
+      kind: STEP_KIND.DECISION,
+      name: OPERATOR_DECISION.REJECT,
+      status: STEP_STATUS.SUCCEEDED,
+      input: { reason },
+      output: null,
+      actor: STEP_ACTOR.VISITOR,
+    }
+    addStep(run, rejectStep)
     run.outcome = OUTCOME.REJECTED_BY_OPERATOR
     move(run, RUN_STATUS.COMPLETED)
     return { status: 200, run }
   }
-  if (run.pendingAction && lineIds) return { status: 400, run, code: 'LINE_IDS' }
-  if (!run.pendingAction && (!lineIds || lineIds.length === 0)) return { status: 400, run, code: 'LINE_IDS' }
+  if (run.pendingAction && lineIds) return { status: 400, run, code: ERROR_CODE.LINE_IDS }
+  if (!run.pendingAction && (!lineIds || lineIds.length === 0)) return { status: 400, run, code: ERROR_CODE.LINE_IDS }
   if (!run.pendingAction && lineIds) {
     const amount = cappedAmount(run, lineIds)
     run.amountMinor = amount
@@ -281,10 +343,18 @@ export async function resume(
       idempotencyKey: `${run.disputeId}:${ACTION_TYPE.REFUND}:${run.steps.length}`,
     }
   }
-  addStep(run, { kind: STEP_KIND.DECISION, name: 'approve', status: STEP_STATUS.SUCCEEDED, input: { lineIds }, output: null, actor: 'visitor' })
+  const approveStep = {
+    kind: STEP_KIND.DECISION,
+    name: OPERATOR_DECISION.APPROVE,
+    status: STEP_STATUS.SUCCEEDED,
+    input: { lineIds },
+    output: null,
+    actor: STEP_ACTOR.VISITOR,
+  }
+  addStep(run, approveStep)
   move(run, RUN_STATUS.RUNNING)
   if (run.pendingAction) startStoredAction(run, run.pendingAction)
-  await drive(run, commerce, () => ({ type: 'invalid' }))
+  await drive(run, commerce, invalidPlan)
   return { status: 200, run }
 }
 
@@ -303,105 +373,320 @@ function succeeded(run: RunRecord, name: string, trackingId?: string): boolean {
   })
 }
 
+const GUARD_MESSAGE = {
+  ORDER_MISMATCH: 'The order id does not match the dispute.',
+  ORDER_READ: 'The order was already read.',
+  BOX_READ: 'The box was already read.',
+  USER_MISMATCH: 'The user id does not match the dispute.',
+  CUSTOMER_READ: 'The customer was already read.',
+  ORDER_MISSING: 'The order was not read.',
+  LINE_TWICE: 'A line appears twice.',
+  LINE_MISSING: 'The line is not on the order.',
+  BOX_MISSING: 'The box was not read.',
+  CUSTOMER_MISSING: 'The customer was not read.',
+  CANDIDATE_EMPTY: 'The handoff names no line.',
+  CANDIDATE_TWICE: 'A candidate line appears twice.',
+  REASON_ID: 'The reason names an order id or a tracking id.',
+  CLAIM_MISSING: 'The claim was not read.',
+  CLAIM_EMPTY: 'The claim read found no claim.',
+  CLAIM_CHANGED: 'The proposal does not match the stored claim.',
+} as const
+
 function guardOutput(run: RunRecord, output: Plan): string | null {
-  if (output.type === 'call_tool' && output.tool === READ_TOOL.GET_ORDER && output.args.orderId !== run.input.orderId) {
-    return 'The order id does not match the dispute.'
+  const tool = guardTool(run, output)
+  if (tool) return tool
+  const proposal = guardProposal(run, output)
+  if (proposal) return proposal
+  return guardHandoff(run, output)
+}
+
+function guardTool(run: RunRecord, output: Plan): string | null {
+  if (output.type !== MODEL_ANSWER.CALL_TOOL) return null
+  if (output.tool === READ_TOOL.GET_ORDER && output.args.orderId !== run.input.orderId) return GUARD_MESSAGE.ORDER_MISMATCH
+  if (output.tool === READ_TOOL.GET_ORDER && succeeded(run, READ_TOOL.GET_ORDER)) return GUARD_MESSAGE.ORDER_READ
+  if (output.tool === READ_TOOL.GET_SHIPMENT_TRACKING && succeeded(run, READ_TOOL.GET_SHIPMENT_TRACKING, output.args.trackingId)) {
+    return GUARD_MESSAGE.BOX_READ
   }
-  if (output.type === 'call_tool' && output.tool === READ_TOOL.GET_ORDER && succeeded(run, READ_TOOL.GET_ORDER)) {
-    return 'The order was already read.'
+  if (output.tool === READ_TOOL.GET_USER_RISK_PROFILE && output.args.userId !== run.input.userId) return GUARD_MESSAGE.USER_MISMATCH
+  if (output.tool === READ_TOOL.GET_USER_RISK_PROFILE && succeeded(run, READ_TOOL.GET_USER_RISK_PROFILE)) return GUARD_MESSAGE.CUSTOMER_READ
+  return null
+}
+
+function needsClaimRead(run: RunRecord): boolean {
+  if (!succeeded(run, READ_TOOL.GET_ORDER)) return false
+  if (run.claimRead != null) return false
+  if (formClaim(run)) return true
+  return run.modelMode === MODEL_MODE.LIVE
+}
+
+function formClaim(run: RunRecord): ClaimAnswer | null {
+  const items = run.input.claim?.items
+  if (!items || items.length === 0) return null
+  const claim: ClaimAnswer = {
+    type: CLAIM_READ.CLAIM,
+    remedy: run.input.claim?.remedy ?? REMEDY.REFUND,
+    items,
   }
-  if (output.type === 'call_tool' && output.tool === READ_TOOL.GET_SHIPMENT_TRACKING && succeeded(run, READ_TOOL.GET_SHIPMENT_TRACKING, output.args.trackingId)) {
-    return 'The box was already read.'
-  }
-  if (output.type === 'call_tool' && output.tool === READ_TOOL.GET_USER_RISK_PROFILE && output.args.userId !== run.input.userId) {
-    return 'The user id does not match the dispute.'
-  }
-  if (output.type === 'call_tool' && output.tool === READ_TOOL.GET_USER_RISK_PROFILE && succeeded(run, READ_TOOL.GET_USER_RISK_PROFILE)) {
-    return 'The customer was already read.'
-  }
-  if (output.type === 'propose_resolution') {
-    if (!run.order) return 'The order was not read.'
-    const seen = new Set<string>()
-    for (const item of output.items) {
-      if (seen.has(item.lineId)) return 'A line appears twice.'
-      seen.add(item.lineId)
-      const line = run.order.lines.find((entry) => entry.lineId === item.lineId)
-      if (!line) return 'The line is not on the order.'
-      if (!succeeded(run, READ_TOOL.GET_SHIPMENT_TRACKING, line.trackingId)) return 'The box was not read.'
+  return claim
+}
+
+async function takeClaimRead(run: RunRecord, readClaim: ((run: RunRecord) => ClaimAnswer | Promise<ClaimAnswer>) | undefined): Promise<void> {
+  const fromForm = formClaim(run)
+  if (fromForm && fromForm.type !== MODEL_ANSWER.INVALID) {
+    noteFormClaim(run, fromForm)
+    const guard = guardClaim(run, fromForm)
+    if (guard) {
+      noteViolation(run, guard)
+      return
     }
-    if (!succeeded(run, READ_TOOL.GET_USER_RISK_PROFILE)) return 'The customer was not read.'
+    run.claimRead = fromForm
+    return
   }
-  if (output.type === 'request_human') {
-    if (!succeeded(run, READ_TOOL.GET_ORDER)) return 'The order was not read.'
-    for (const lineId of output.candidateLineIds) {
-      const line = run.order?.lines.find((entry) => entry.lineId === lineId)
-      if (!line) return 'The line is not on the order.'
-    }
+  if (!readClaim) {
+    const missing: ClaimAnswer = { type: MODEL_ANSWER.INVALID }
+    noteClaim(run, missing)
+    rejectInvalid(run)
+    return
+  }
+  const answer = await readClaim(run)
+  noteClaim(run, answer)
+  if (answer.type === MODEL_ANSWER.INVALID) {
+    rejectInvalid(run)
+    return
+  }
+  const guard = guardClaim(run, answer)
+  if (guard) {
+    noteViolation(run, guard)
+    return
+  }
+  run.claimRead = answer
+  run.invalidStreak = 0
+}
+
+function guardClaim(run: RunRecord, answer: Exclude<ClaimAnswer, { type: typeof MODEL_ANSWER.INVALID }>): string | null {
+  if (answer.type === CLAIM_READ.NO_CLAIM) {
+    if (reasonNamesId(run, answer.reason)) return GUARD_MESSAGE.REASON_ID
+    return null
+  }
+  const seen = new Set<string>()
+  for (const item of answer.items) {
+    if (seen.has(item.lineId)) return GUARD_MESSAGE.LINE_TWICE
+    seen.add(item.lineId)
+    const line = run.order?.lines.find((entry) => entry.lineId === item.lineId)
+    if (!line) return GUARD_MESSAGE.LINE_MISSING
   }
   return null
+}
+
+function needsCommentCheck(run: RunRecord): boolean {
+  if (run.modelMode !== MODEL_MODE.LIVE) return false
+  if (run.claimRead?.type !== CLAIM_READ.CLAIM) return false
+  if (run.commentCheck != null) return false
+  return run.input.customerMessage.trim().length > 0
+}
+
+async function takeCommentCheck(
+  run: RunRecord,
+  readComment: ((run: RunRecord) => CommentAnswer | Promise<CommentAnswer>) | undefined,
+): Promise<void> {
+  if (!readComment) {
+    const missing: CommentAnswer = { type: MODEL_ANSWER.INVALID }
+    noteComment(run, missing)
+    rejectInvalid(run)
+    return
+  }
+  const answer = await readComment(run)
+  noteComment(run, answer)
+  if (answer.type === MODEL_ANSWER.INVALID) {
+    rejectInvalid(run)
+    return
+  }
+  if (answer.type === COMMENT_CHECK.CONFLICT) {
+    if (reasonNamesId(run, answer.reason)) {
+      noteViolation(run, GUARD_MESSAGE.REASON_ID)
+      return
+    }
+    run.commentCheck = answer
+    const candidateLineIds = run.claimRead?.type === CLAIM_READ.CLAIM ? run.claimRead.items.map((item) => item.lineId) : []
+    const output: Extract<Plan, { type: typeof MODEL_ANSWER.REQUEST_HUMAN }> = {
+      type: MODEL_ANSWER.REQUEST_HUMAN,
+      reason: answer.reason,
+      candidateLineIds,
+    }
+    handoff(run, output)
+    return
+  }
+  run.commentCheck = answer
+  run.invalidStreak = 0
+}
+
+function noteFormClaim(run: RunRecord, output: ClaimAnswer): void {
+  run.stepCount += 1
+  const claimStep = {
+    kind: STEP_KIND.MODEL,
+    name: STEP_NAME.CLAIM,
+    status: STEP_STATUS.SUCCEEDED,
+    input: null,
+    output,
+    actor: STEP_ACTOR.SYSTEM,
+  }
+  addStep(run, claimStep)
+}
+
+function noteComment(run: RunRecord, output: CommentAnswer): void {
+  run.stepCount += 1
+  if (run.modelMode === MODEL_MODE.LIVE) run.liveCalls += 1
+  const commentStep = {
+    kind: STEP_KIND.MODEL,
+    name: STEP_NAME.COMMENT,
+    status: STEP_STATUS.SUCCEEDED,
+    input: null,
+    output,
+    actor: STEP_ACTOR.MODEL,
+    inputTokens: run.lastUsage?.inputTokens ?? 0,
+    outputTokens: run.lastUsage?.outputTokens ?? 0,
+    costMicros: run.lastUsage?.costMicros ?? 0,
+    latencyMs: run.lastUsage?.latencyMs ?? 0,
+  }
+  addStep(run, commentStep)
+  run.lastUsage = null
+}
+
+function noteClaim(run: RunRecord, output: ClaimAnswer): void {
+  run.stepCount += 1
+  if (run.modelMode === MODEL_MODE.LIVE) run.liveCalls += 1
+  const claimStep = {
+    kind: STEP_KIND.MODEL,
+    name: STEP_NAME.CLAIM,
+    status: STEP_STATUS.SUCCEEDED,
+    input: null,
+    output,
+    actor: STEP_ACTOR.MODEL,
+    inputTokens: run.lastUsage?.inputTokens ?? 0,
+    outputTokens: run.lastUsage?.outputTokens ?? 0,
+    costMicros: run.lastUsage?.costMicros ?? 0,
+    latencyMs: run.lastUsage?.latencyMs ?? 0,
+  }
+  addStep(run, claimStep)
+  run.lastUsage = null
+}
+
+function guardProposal(run: RunRecord, output: Plan): string | null {
+  if (output.type !== MODEL_ANSWER.PROPOSE_RESOLUTION) return null
+  if (!run.order) return GUARD_MESSAGE.ORDER_MISSING
+  const locked = guardStoredClaim(run, output)
+  if (locked) return locked
+  const seen = new Set<string>()
+  for (const item of output.items) {
+    if (seen.has(item.lineId)) return GUARD_MESSAGE.LINE_TWICE
+    seen.add(item.lineId)
+    const line = run.order.lines.find((entry) => entry.lineId === item.lineId)
+    if (!line) return GUARD_MESSAGE.LINE_MISSING
+    if (!succeeded(run, READ_TOOL.GET_SHIPMENT_TRACKING, line.trackingId)) return GUARD_MESSAGE.BOX_MISSING
+  }
+  if (!succeeded(run, READ_TOOL.GET_USER_RISK_PROFILE)) return GUARD_MESSAGE.CUSTOMER_MISSING
+  return null
+}
+
+function guardStoredClaim(run: RunRecord, output: Extract<Plan, { type: typeof MODEL_ANSWER.PROPOSE_RESOLUTION }>): string | null {
+  if (run.modelMode !== MODEL_MODE.LIVE) return null
+  if (!run.claimRead) return GUARD_MESSAGE.CLAIM_MISSING
+  if (run.claimRead.type === CLAIM_READ.NO_CLAIM) return GUARD_MESSAGE.CLAIM_EMPTY
+  if (run.claimRead.type !== CLAIM_READ.CLAIM) return GUARD_MESSAGE.CLAIM_MISSING
+  if (output.remedy !== run.claimRead.remedy) return GUARD_MESSAGE.CLAIM_CHANGED
+  if (output.items.length !== run.claimRead.items.length) return GUARD_MESSAGE.CLAIM_CHANGED
+  for (const item of output.items) {
+    const stored = run.claimRead.items.find((entry) => entry.lineId === item.lineId)
+    if (!stored || stored.claimType !== item.claimType) return GUARD_MESSAGE.CLAIM_CHANGED
+  }
+  return null
+}
+
+function guardHandoff(run: RunRecord, output: Plan): string | null {
+  if (output.type !== MODEL_ANSWER.REQUEST_HUMAN) return null
+  if (!succeeded(run, READ_TOOL.GET_ORDER)) return GUARD_MESSAGE.ORDER_MISSING
+  if (output.candidateLineIds.length === 0) return GUARD_MESSAGE.CANDIDATE_EMPTY
+  const seen = new Set<string>()
+  for (const lineId of output.candidateLineIds) {
+    if (seen.has(lineId)) return GUARD_MESSAGE.CANDIDATE_TWICE
+    seen.add(lineId)
+    const line = run.order?.lines.find((entry) => entry.lineId === lineId)
+    if (!line) return GUARD_MESSAGE.LINE_MISSING
+  }
+  if (reasonNamesId(run, output.reason)) return GUARD_MESSAGE.REASON_ID
+  return null
+}
+
+function reasonNamesId(run: RunRecord, reason: string): boolean {
+  if (reason.includes(run.input.orderId)) return true
+  return (run.order?.lines ?? []).some((line) => reason.includes(line.trackingId))
 }
 
 function noteModel(run: RunRecord, output: Plan): void {
   run.stepCount += 1
   if (run.modelMode === MODEL_MODE.LIVE) run.liveCalls += 1
-  addStep(run, {
+  const modelStep = {
     kind: STEP_KIND.MODEL,
     name: output.type,
     status: STEP_STATUS.SUCCEEDED,
     input: null,
     output,
-    actor: 'model',
+    actor: STEP_ACTOR.MODEL,
     inputTokens: run.lastUsage?.inputTokens ?? 0,
     outputTokens: run.lastUsage?.outputTokens ?? 0,
     costMicros: run.lastUsage?.costMicros ?? 0,
     latencyMs: run.lastUsage?.latencyMs ?? 0,
-  })
+  }
+  addStep(run, modelStep)
   run.lastUsage = null
 }
 
 function rejectInvalid(run: RunRecord): void {
   run.invalidStreak += 1
-  addStep(run, {
+  const invalidStep = {
     kind: STEP_KIND.ERROR,
-    name: 'model',
+    name: STEP_NAME.MODEL,
     status: STEP_STATUS.FAILED,
     input: null,
     output: null,
     errorCode: FAILURE_REASON.INVALID_MODEL_OUTPUT,
-    actor: 'system',
-  })
+    actor: STEP_ACTOR.SYSTEM,
+  }
+  addStep(run, invalidStep)
   if (run.invalidStreak >= MAX_CONSECUTIVE_INVALID_OUTPUTS) fail(run, FAILURE_REASON.INVALID_MODEL_OUTPUT)
 }
 
 function noteViolation(run: RunRecord, message: string): void {
-  addStep(run, {
+  const guardStep = {
     kind: STEP_KIND.ERROR,
-    name: 'guard',
+    name: STEP_NAME.GUARD,
     status: STEP_STATUS.FAILED,
     input: null,
     output: null,
     errorCode: FAILURE_REASON.CONTRACT_VIOLATION,
     errorMessage: message,
-    actor: 'system',
-  })
+    actor: STEP_ACTOR.SYSTEM,
+  }
+  addStep(run, guardStep)
   if (run.violationRepeat === message) fail(run, FAILURE_REASON.CONTRACT_VIOLATION)
   run.violationRepeat = message
 }
 
-function startTool(run: RunRecord, output: Extract<Plan, { type: 'call_tool' }>): void {
-  addStep(run, {
+function startTool(run: RunRecord, output: Extract<Plan, { type: typeof MODEL_ANSWER.CALL_TOOL }>): void {
+  const toolStep = {
     kind: STEP_KIND.TOOL,
     name: output.tool,
     status: STEP_STATUS.STARTED,
     attempt: 1,
     input: output.args,
     output: null,
-    actor: 'system',
-  })
+    actor: STEP_ACTOR.SYSTEM,
+  }
+  addStep(run, toolStep)
 }
 
 function startStoredAction(run: RunRecord, action: PendingAction): void {
-  addStep(run, {
+  const actionStep = {
     kind: STEP_KIND.TOOL,
     name: action.actionType,
     status: STEP_STATUS.STARTED,
@@ -409,8 +694,9 @@ function startStoredAction(run: RunRecord, action: PendingAction): void {
     idempotencyKey: action.idempotencyKey,
     input: action,
     output: null,
-    actor: 'system',
-  })
+    actor: STEP_ACTOR.SYSTEM,
+  }
+  addStep(run, actionStep)
 }
 
 async function finishTool(run: RunRecord, commerce: MemoryCommerce, open: StepRecord): Promise<void> {
@@ -420,12 +706,12 @@ async function finishTool(run: RunRecord, commerce: MemoryCommerce, open: StepRe
   }
   const attempt = open.attempt
   const result = await readTool(run, commerce, open)
-  if (result.kind === 'drift') {
+  if (result.kind === CALL_RESULT.DRIFT) {
     closeStep(run, open, STEP_STATUS.FAILED, null, FAILURE_REASON.CONTRACT_VIOLATION, 'The tool result did not match the schema.')
     fail(run, FAILURE_REASON.CONTRACT_VIOLATION)
     return
   }
-  if (result.kind === 'ok') {
+  if (result.kind === CALL_RESULT.OK) {
     closeStep(run, open, STEP_STATUS.SUCCEEDED, result.data, null, null)
     remember(run, open.name, result.data)
     return
@@ -435,15 +721,16 @@ async function finishTool(run: RunRecord, commerce: MemoryCommerce, open: StepRe
     fail(run, FAILURE_REASON.RETRIES_EXHAUSTED)
     return
   }
-  addStep(run, {
+  const retryStep = {
     kind: STEP_KIND.TOOL,
     name: open.name,
     status: STEP_STATUS.STARTED,
     attempt: attempt + 1,
     input: open.input,
     output: null,
-    actor: 'system',
-  })
+    actor: STEP_ACTOR.SYSTEM,
+  }
+  addStep(run, retryStep)
 }
 
 async function finishRefund(run: RunRecord, commerce: MemoryCommerce, open: StepRecord): Promise<void> {
@@ -452,7 +739,7 @@ async function finishRefund(run: RunRecord, commerce: MemoryCommerce, open: Step
     fail(run, FAILURE_REASON.CONTRACT_VIOLATION)
     return
   }
-  const result = commerce.refund({
+  const refundInput = {
     tenantId: run.tenantId,
     orderId: run.order.orderId,
     disputeId: run.disputeId,
@@ -460,11 +747,12 @@ async function finishRefund(run: RunRecord, commerce: MemoryCommerce, open: Step
     currency: action.currency,
     idempotencyKey: action.idempotencyKey,
     now: run.now,
-  })
+  }
+  const result = commerce.refund(refundInput)
   if (!result.ok) {
     closeStep(run, open, STEP_STATUS.FAILED, null, result.error.code, result.error.message)
     if (result.error.retryable && open.attempt <= TOOL_MAX_RETRIES) {
-      addStep(run, {
+      const refundRetry = {
         kind: STEP_KIND.TOOL,
         name: open.name,
         status: STEP_STATUS.STARTED,
@@ -472,19 +760,12 @@ async function finishRefund(run: RunRecord, commerce: MemoryCommerce, open: Step
         idempotencyKey: action.idempotencyKey,
         input: action,
         output: null,
-        actor: 'system',
-      })
+        actor: STEP_ACTOR.SYSTEM,
+      }
+      addStep(run, refundRetry)
       return
     }
-    const again = commerce.refund({
-      tenantId: run.tenantId,
-      orderId: run.order.orderId,
-      disputeId: run.disputeId,
-      amountMinor: action.amountMinor,
-      currency: action.currency,
-      idempotencyKey: action.idempotencyKey,
-      now: run.now,
-    })
+    const again = commerce.refund(refundInput)
     if (again.ok) {
       closeStep(run, open, STEP_STATUS.SUCCEEDED, again.data, null, null)
       run.outcome = OUTCOME.REFUNDED
@@ -497,13 +778,14 @@ async function finishRefund(run: RunRecord, commerce: MemoryCommerce, open: Step
   if (run.crashAfterCommit) {
     run.crashAfterCommit = false
     run.hold = true
-    addStep(run, {
+    const crashStep = {
       kind: STEP_KIND.ERROR,
-      name: 'crash',
+      name: STEP_NAME.CRASH,
       status: STEP_STATUS.FAILED,
       errorMessage: 'The worker stopped after the refund.',
-      actor: 'system',
-    })
+      actor: STEP_ACTOR.SYSTEM,
+    }
+    addStep(run, crashStep)
     return
   }
   closeStep(run, open, STEP_STATUS.SUCCEEDED, { ...result.data, replayed: result.replayed }, null, null)
@@ -512,8 +794,14 @@ async function finishRefund(run: RunRecord, commerce: MemoryCommerce, open: Step
   move(run, RUN_STATUS.COMPLETED)
 }
 
+const CALL_RESULT = {
+  OK: 'ok',
+  FAIL: 'fail',
+  DRIFT: 'drift',
+} as const
+
 async function readTool(run: RunRecord, commerce: MemoryCommerce, open: StepRecord): Promise<
-  { kind: 'ok'; data: unknown } | { kind: 'fail'; code: string; message: string; retryable: boolean } | { kind: 'drift' }
+  { kind: typeof CALL_RESULT.OK; data: unknown } | { kind: typeof CALL_RESULT.FAIL; code: string; message: string; retryable: boolean } | { kind: typeof CALL_RESULT.DRIFT }
 > {
   const input = open.input as { orderId?: string; trackingId?: string; userId?: string }
   if (open.name === READ_TOOL.GET_ORDER && input.orderId) {
@@ -528,15 +816,25 @@ async function readTool(run: RunRecord, commerce: MemoryCommerce, open: StepReco
     const result = commerce.getRisk(run.tenantId, input.userId)
     return classify(result)
   }
-  return { kind: 'fail', code: TOOL_ERROR_CODE.NOT_FOUND, message: 'The tool is unknown.', retryable: false }
+  return { kind: CALL_RESULT.FAIL, code: TOOL_ERROR_CODE.NOT_FOUND, message: 'The tool is unknown.', retryable: false }
 }
 
-function classify(result: { ok: boolean; data?: unknown; error?: { code: string; message: string; retryable: boolean } }): { kind: 'ok'; data: unknown } | { kind: 'fail'; code: string; message: string; retryable: boolean } | { kind: 'drift' } {
+function classify(result: { ok: boolean; data?: unknown; error?: { code: string; message: string; retryable: boolean } }): { kind: typeof CALL_RESULT.OK; data: unknown } | { kind: typeof CALL_RESULT.FAIL; code: string; message: string; retryable: boolean } | { kind: typeof CALL_RESULT.DRIFT } {
   if (!result.ok) {
-    return { kind: 'fail', code: result.error?.code ?? TOOL_ERROR_CODE.UPSTREAM_ERROR, message: result.error?.message ?? 'The tool failed.', retryable: result.error?.retryable ?? false }
+    return { kind: CALL_RESULT.FAIL, code: result.error?.code ?? TOOL_ERROR_CODE.UPSTREAM_ERROR, message: result.error?.message ?? 'The tool failed.', retryable: result.error?.retryable ?? false }
   }
-  if (result.data && typeof result.data === 'object' && 'drifted' in result.data) return { kind: 'drift' }
-  return { kind: 'ok', data: result.data }
+  if (result.data && typeof result.data === 'object' && 'drifted' in result.data) return { kind: CALL_RESULT.DRIFT }
+  return { kind: CALL_RESULT.OK, data: result.data }
+}
+
+function readShipmentStatus(value: string | undefined): ShipmentStatus {
+  if (value && isMember(SHIPMENT_STATUS, value)) return value
+  return SHIPMENT_STATUS.IN_TRANSIT
+}
+
+function readRiskTier(value: string | null): RiskTier {
+  if (value && isMember(RISK_TIER, value)) return value
+  return RISK_TIER.LOW
 }
 
 function remember(run: RunRecord, name: string | null, data: unknown): void {
@@ -551,7 +849,7 @@ function remember(run: RunRecord, name: string | null, data: unknown): void {
   }
 }
 
-async function decide(run: RunRecord, commerce: MemoryCommerce, output: Extract<Plan, { type: 'propose_resolution' }>): Promise<void> {
+async function decide(run: RunRecord, commerce: MemoryCommerce, output: Extract<Plan, { type: typeof MODEL_ANSWER.PROPOSE_RESOLUTION }>): Promise<void> {
   if (!run.order) return
   const items = output.items.map((item) => {
     const line = run.order?.lines.find((entry) => entry.lineId === item.lineId)
@@ -561,7 +859,7 @@ async function decide(run: RunRecord, commerce: MemoryCommerce, output: Extract<
       claimType: item.claimType as ClaimType,
       amountMinor: line ? line.quantity * line.unitPriceMinor : 0,
       shipment: {
-        status: (shipment?.status ?? 'in_transit') as 'in_transit',
+        status: readShipmentStatus(shipment?.status),
         deliveredAt: shipment?.deliveredAt ?? null,
         damageReported: shipment?.damageReported ?? false,
         hasCarrierException: carrierException(shipment?.events ?? []),
@@ -572,34 +870,36 @@ async function decide(run: RunRecord, commerce: MemoryCommerce, output: Extract<
     items.reduce((sum, item) => sum + item.amountMinor, 0),
     run.order.totalMinor - run.order.refundedMinor,
   )
-  const policy = evaluatePolicy({
+  const policyInput: PolicyInput = {
     orderUserId: run.order.userId,
     disputeUserId: run.input.userId,
     refundableMinor: run.order.totalMinor - run.order.refundedMinor,
     amountMinor: amount,
     currency: run.order.currency,
-    riskTier: (run.riskTier ?? 'LOW') as 'LOW',
+    riskTier: readRiskTier(run.riskTier),
     items,
     now: run.now,
     autoApproveMaxMinor: DEMO_AUTO_APPROVE_MAX_MINOR,
-    staleDeliveryDays: 14,
+    staleDeliveryDays: DEMO_STALE_DELIVERY_DAYS,
     policyCurrency: POLICY_CURRENCY,
     policyVersion: 'demo',
-  })
+  }
+  const policy = evaluatePolicy(policyInput)
   run.amountMinor = amount
   run.currency = run.order.currency
   run.policyDecision = policy.decision
   run.policyReasons = policy.reasons
   const extracted = confirmedPolicy()
-  const clauses = extracted.status === 'confirmed' ? clausesForDecision(extracted.policy, policy.decision) : []
-  addStep(run, {
+  const clauses = extracted.status === POLICY_STATUS.CONFIRMED ? clausesForDecision(extracted.policy, policy.decision) : []
+  const policyStep = {
     kind: STEP_KIND.POLICY,
-    name: 'evaluate',
+    name: STEP_NAME.EVALUATE,
     status: STEP_STATUS.SUCCEEDED,
     input: { items },
     output: { ...policy, autoApproveMaxMinor: DEMO_AUTO_APPROVE_MAX_MINOR, clauses },
-    actor: 'system',
-  })
+    actor: STEP_ACTOR.SYSTEM,
+  }
+  addStep(run, policyStep)
   if (policy.decision === POLICY_DECISION.AUTO_DENY) {
     run.outcome = OUTCOME.DENIED
     move(run, RUN_STATUS.COMPLETED)
@@ -621,103 +921,20 @@ async function decide(run: RunRecord, commerce: MemoryCommerce, output: Extract<
   await finishTool(run, commerce, openStep(run) as StepRecord)
 }
 
-function repairPlan(run: RunRecord, output: Plan): Plan {
-  if (output.type === 'request_human') return repairHandoff(run, output)
-  if (output.type === 'propose_resolution') return repairUnreadComplaint(run, repairProposal(run, output))
-  return output
-}
-
-const CLAIM_WORDS = [
-  'lost',
-  'missing',
-  'never',
-  'came',
-  'arrived',
-  'arrive',
-  'delivered',
-  'delivery',
-  'damaged',
-  'damage',
-  'broken',
-  'broke',
-  'cracked',
-  'smashed',
-  'wrong',
-  'late',
-  'refund',
-  'replace',
-  'replacement',
-  'problem',
-  'issue',
-  'approve',
-  'stolen',
-  'gone',
-  'chipped',
-  'dented',
-  'torn',
-]
-
-function repairUnreadComplaint(run: RunRecord, output: Extract<Plan, { type: 'propose_resolution' }>): Plan {
-  if (!run.order) return output
-  if (run.input.claim?.items || run.input.claim?.handoffReason) return output
-  if (complaintNamesCase(run)) return output
-  const candidateLineIds = run.order.lines.map((line) => line.lineId)
-  const names = run.order.lines.map((line) => line.description).join(', ')
-  const reason = `The complaint does not name a problem with ${names}. A person must read it.`
-  return { type: 'request_human', reason, candidateLineIds }
-}
-
-function complaintNamesCase(run: RunRecord): boolean {
-  const message = run.input.customerMessage.toLowerCase()
-  if (CLAIM_WORDS.some((word) => message.includes(word))) return true
-  return (run.order?.lines ?? []).some((line) => lineWords(line.description).some((word) => message.includes(word)))
-}
-
-function lineWords(description: string): string[] {
-  return description
-    .toLowerCase()
-    .split(/[^a-z0-9]+/)
-    .filter((word) => word.length >= 3)
-}
-
-function repairProposal(run: RunRecord, output: Extract<Plan, { type: 'propose_resolution' }>): Extract<Plan, { type: 'propose_resolution' }> {
-  if (!run.order) return output
-  const items = output.items.map((item) => {
-    if (run.order?.lines.some((line) => line.lineId === item.lineId)) return item
-    const matches = run.order?.lines.filter((line) => line.trackingId === item.lineId) ?? []
-    const match = matches[0]
-    if (matches.length !== 1 || !match) return item
-    return { ...item, lineId: match.lineId }
-  })
-  return { ...output, items }
-}
-
-function repairHandoff(run: RunRecord, output: Extract<Plan, { type: 'request_human' }>): Extract<Plan, { type: 'request_human' }> {
-  if (!run.order) return output
-  const known = output.candidateLineIds.filter((lineId) => run.order?.lines.some((line) => line.lineId === lineId))
-  const unique = [...new Set(known)]
-  const candidateLineIds = unique.length > 0 ? unique : run.order.lines.map((line) => line.lineId)
-  return { type: 'request_human', reason: cleanReason(run, output.reason), candidateLineIds }
-}
-
-function cleanReason(run: RunRecord, reason: string): string {
-  const named = (run.order?.lines ?? []).reduce((text, line) => text.replaceAll(line.trackingId, line.description), reason)
-  return named.replaceAll(run.input.orderId, 'the order').slice(0, 300)
-}
-
-function handoff(run: RunRecord, output: Extract<Plan, { type: 'request_human' }>): void {
+function handoff(run: RunRecord, output: Extract<Plan, { type: typeof MODEL_ANSWER.REQUEST_HUMAN }>): void {
   run.handoff = { reason: output.reason, candidateLineIds: output.candidateLineIds }
   run.policyDecision = POLICY_DECISION.REQUIRE_APPROVAL
   run.policyReasons = [POLICY_REASON.AGENT_REQUESTED_HUMAN]
   run.pendingAction = null
-  addStep(run, {
+  const handoffStep = {
     kind: STEP_KIND.POLICY,
-    name: 'handoff',
+    name: STEP_NAME.HANDOFF,
     status: STEP_STATUS.SUCCEEDED,
     input: output,
     output: { decision: POLICY_DECISION.REQUIRE_APPROVAL, reasons: [POLICY_REASON.AGENT_REQUESTED_HUMAN] },
-    actor: 'system',
-  })
+    actor: STEP_ACTOR.SYSTEM,
+  }
+  addStep(run, handoffStep)
   move(run, RUN_STATUS.AWAITING_APPROVAL)
 }
 
@@ -753,11 +970,11 @@ async function writeReviewerBrief(run: RunRecord, client: BriefClient | undefine
 function briefMessages(run: RunRecord): { role: string; content: string }[] {
   return [
     {
-      role: 'system',
+      role: MESSAGE_ROLE.SYSTEM,
       content:
         'Write the reviewer brief. Reply with one JSON object and no other text. Use {"sentences":[{"text":"...","sourceSeqs":[1]}],"recommendation":"approve","recommendationReason":{"text":"...","sourceSeqs":[1]}}. recommendation is approve, reject, or unsure. Cite only seq values from the data. Copy each dollar amount from a cited step. When you write the $100.00 limit, cite the policy step. When two lines share a description and the complaint does not name one line, the plan already handed off. Do not invent a line.',
     },
-    { role: 'user', content: JSON.stringify(briefSources(run.steps)) },
+    { role: MESSAGE_ROLE.USER, content: JSON.stringify(briefSources(run.steps)) },
   ]
 }
 
@@ -780,15 +997,16 @@ function storeBrief(run: RunRecord, brief: ReviewerBrief, reason: string | null)
   run.brief = brief
   run.briefGrounded = brief.grounded
   run.briefText = brief.sentences.map((sentence) => sentence.text).join(' ')
-  addStep(run, {
+  const briefStep = {
     kind: STEP_KIND.BRIEF,
-    name: brief.grounded ? 'model' : 'template',
+    name: brief.grounded ? STEP_NAME.MODEL : STEP_NAME.TEMPLATE,
     status: STEP_STATUS.SUCCEEDED,
     input: null,
     output: { grounded: brief.grounded },
     errorMessage: reason,
-    actor: 'system',
-  })
+    actor: STEP_ACTOR.SYSTEM,
+  }
+  addStep(run, briefStep)
 }
 
 function cappedAmount(run: RunRecord, lineIds: string[]): number {
@@ -808,7 +1026,7 @@ function openStep(run: RunRecord): StepRecord | undefined {
 }
 
 function closeStep(run: RunRecord, open: StepRecord, status: string, output: unknown, errorCode: string | null, errorMessage: string | null): void {
-  addStep(run, {
+  const close = {
     kind: STEP_KIND.TOOL,
     name: open.name,
     status,
@@ -819,8 +1037,9 @@ function closeStep(run: RunRecord, open: StepRecord, status: string, output: unk
     output,
     errorCode,
     errorMessage,
-    actor: 'system',
-  })
+    actor: STEP_ACTOR.SYSTEM,
+  }
+  addStep(run, close)
 }
 
 function fail(run: RunRecord, reason: FailureReason): void {
@@ -832,11 +1051,13 @@ function fail(run: RunRecord, reason: FailureReason): void {
 function move(run: RunRecord, status: RunStatus): void {
   run.status = status
   run.version += 1
-  addStep(run, { kind: STEP_KIND.TRANSITION, name: status, status: STEP_STATUS.SUCCEEDED, input: null, output: { version: run.version }, actor: 'system' })
+  const version = { version: run.version }
+  const transition = { kind: STEP_KIND.TRANSITION, name: status, status: STEP_STATUS.SUCCEEDED, input: null, output: version, actor: STEP_ACTOR.SYSTEM }
+  addStep(run, transition)
 }
 
 function addStep(run: RunRecord, step: Partial<StepRecord> & { kind: string; status: string; actor: string }): void {
-  run.steps.push({
+  const record: StepRecord = {
     seq: run.steps.length + 1,
     refSeq: step.refSeq ?? null,
     kind: step.kind,
@@ -853,5 +1074,6 @@ function addStep(run: RunRecord, step: Partial<StepRecord> & { kind: string; sta
     outputTokens: step.outputTokens ?? null,
     costMicros: step.costMicros ?? null,
     latencyMs: step.latencyMs ?? null,
-  })
+  }
+  run.steps.push(record)
 }

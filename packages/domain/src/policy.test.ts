@@ -40,86 +40,92 @@ function base(overrides: Partial<PolicyInput> = {}): PolicyInput {
 
 describe('evaluatePolicy', () => {
   it('when the order belongs to another user, then the decision denies the claim', () => {
-    const decision = evaluatePolicy(base({ disputeUserId: 'user-2' }))
+    const otherUser = { disputeUserId: 'user-2' }
+    const decision = evaluatePolicy(base(otherUser))
     assert.equal(decision.decision, POLICY_DECISION.AUTO_DENY)
     assert.deepEqual(decision.reasons, [POLICY_REASON.ORDER_USER_MISMATCH])
   })
 
   it('when the order has no refundable balance, then the decision denies the claim', () => {
-    const decision = evaluatePolicy(base({ refundableMinor: 0 }))
+    const emptyBalance = { refundableMinor: 0 }
+    const decision = evaluatePolicy(base(emptyBalance))
     assert.equal(decision.decision, POLICY_DECISION.AUTO_DENY)
     assert.deepEqual(decision.reasons, [POLICY_REASON.NOTHING_REFUNDABLE])
   })
 
   it('when a high-risk claim was delivered exactly at the window, then it is not stale', () => {
     const deliveredAt = NOW - DEMO_STALE_DELIVERY_DAYS * DAY_MS
-    const decision = evaluatePolicy(
-      base({
-        riskTier: RISK_TIER.HIGH,
-        items: [item(CLAIM_TYPE.DAMAGED, 4_200, { status: SHIPMENT_STATUS.DELIVERED, deliveredAt, damageReported: true, hasCarrierException: false })],
-      }),
-    )
+    const shipment = { status: SHIPMENT_STATUS.DELIVERED, deliveredAt, damageReported: true, hasCarrierException: false }
+    const staleItem = item(CLAIM_TYPE.DAMAGED, 4_200, shipment)
+    const highRisk = { riskTier: RISK_TIER.HIGH, items: [staleItem] }
+    const decision = evaluatePolicy(base(highRisk))
     assert.equal(decision.decision, POLICY_DECISION.REQUIRE_APPROVAL)
     assert.deepEqual(decision.reasons, [POLICY_REASON.HIGH_RISK])
   })
 
   it('when a high-risk claim is one millisecond past the window, then the decision denies it', () => {
     const deliveredAt = NOW - DEMO_STALE_DELIVERY_DAYS * DAY_MS - 1
-    const decision = evaluatePolicy(
-      base({
-        riskTier: RISK_TIER.HIGH,
-        items: [item(CLAIM_TYPE.DAMAGED, 4_200, { status: SHIPMENT_STATUS.DELIVERED, deliveredAt, damageReported: true, hasCarrierException: false })],
-      }),
-    )
+    const shipment = { status: SHIPMENT_STATUS.DELIVERED, deliveredAt, damageReported: true, hasCarrierException: false }
+    const staleItem = item(CLAIM_TYPE.DAMAGED, 4_200, shipment)
+    const highRisk = { riskTier: RISK_TIER.HIGH, items: [staleItem] }
+    const decision = evaluatePolicy(base(highRisk))
     assert.equal(decision.decision, POLICY_DECISION.AUTO_DENY)
     assert.deepEqual(decision.reasons, [POLICY_REASON.HIGH_RISK_STALE_CLAIM])
   })
 
   it('when the currency is not the policy currency, then a person must decide', () => {
-    const decision = evaluatePolicy(base({ currency: 'EUR' }))
+    const euro = { currency: 'EUR' }
+    const decision = evaluatePolicy(base(euro))
     assert.equal(decision.decision, POLICY_DECISION.REQUIRE_APPROVAL)
     assert.deepEqual(decision.reasons, [POLICY_REASON.UNSUPPORTED_CURRENCY])
   })
 
   it('when the amount is the limit and the risk is low and every item has evidence, then the decision approves', () => {
-    const decision = evaluatePolicy(base({ amountMinor: DEMO_AUTO_APPROVE_MAX_MINOR, refundableMinor: DEMO_AUTO_APPROVE_MAX_MINOR }))
+    const atLimit = { amountMinor: DEMO_AUTO_APPROVE_MAX_MINOR, refundableMinor: DEMO_AUTO_APPROVE_MAX_MINOR }
+    const decision = evaluatePolicy(base(atLimit))
     assert.equal(decision.decision, POLICY_DECISION.AUTO_APPROVE)
     assert.deepEqual(decision.reasons, [POLICY_REASON.EVIDENCE_AND_LOW_RISK])
   })
 
   it('when the amount is one cent over the limit, then a person must decide', () => {
-    const decision = evaluatePolicy(base({ amountMinor: DEMO_AUTO_APPROVE_MAX_MINOR + 1, refundableMinor: DEMO_AUTO_APPROVE_MAX_MINOR + 1 }))
+    const overLimit = { amountMinor: DEMO_AUTO_APPROVE_MAX_MINOR + 1, refundableMinor: DEMO_AUTO_APPROVE_MAX_MINOR + 1 }
+    const decision = evaluatePolicy(base(overLimit))
     assert.equal(decision.decision, POLICY_DECISION.REQUIRE_APPROVAL)
     assert.deepEqual(decision.reasons, [POLICY_REASON.AMOUNT_OVER_LIMIT])
   })
 
   it('when one of two items lacks evidence, then a person must decide', () => {
-    const backed = item(CLAIM_TYPE.DAMAGED, 5_000, {
+    const backedBox = {
       status: SHIPMENT_STATUS.DELIVERED,
       deliveredAt: NOW,
       damageReported: true,
       hasCarrierException: false,
-    })
-    const bare = item(CLAIM_TYPE.LOST, 5_000, {
+    }
+    const bareBox = {
       status: SHIPMENT_STATUS.DELIVERED,
       deliveredAt: NOW,
       damageReported: false,
       hasCarrierException: false,
-    })
-    const decision = evaluatePolicy(base({ amountMinor: 10_000, items: [backed, bare] }))
+    }
+    const backed = item(CLAIM_TYPE.DAMAGED, 5_000, backedBox)
+    const bare = item(CLAIM_TYPE.LOST, 5_000, bareBox)
+    const mixed = { amountMinor: 10_000, items: [backed, bare] }
+    const decision = evaluatePolicy(base(mixed))
     assert.equal(decision.decision, POLICY_DECISION.REQUIRE_APPROVAL)
     assert.deepEqual(decision.reasons, [POLICY_REASON.NO_EVIDENCE])
   })
 
   it('when both items have evidence from their own boxes and the total is the limit, then the decision approves', () => {
-    const damaged = item(CLAIM_TYPE.DAMAGED, 4_000, {
+    const damagedBox = {
       status: SHIPMENT_STATUS.DELIVERED,
       deliveredAt: NOW,
       damageReported: true,
       hasCarrierException: false,
-    })
+    }
+    const damaged = item(CLAIM_TYPE.DAMAGED, 4_000, damagedBox)
     const lost = item(CLAIM_TYPE.LOST, 6_000, lostBox(null))
-    const decision = evaluatePolicy(base({ amountMinor: 10_000, items: [damaged, lost] }))
+    const both = { amountMinor: 10_000, items: [damaged, lost] }
+    const decision = evaluatePolicy(base(both))
     assert.equal(decision.decision, POLICY_DECISION.AUTO_APPROVE)
   })
 })

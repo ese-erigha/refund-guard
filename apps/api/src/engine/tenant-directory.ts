@@ -1,9 +1,6 @@
-export const POLICY_ROW_STATUS = {
-  CONFIRMED: 'confirmed',
-  NEEDS_REVIEW: 'needs_review',
-} as const
+import type { PolicyStatus } from 'refund-guard-domain'
 
-export type PolicyRowStatus = (typeof POLICY_ROW_STATUS)[keyof typeof POLICY_ROW_STATUS]
+export type PolicyRowStatus = PolicyStatus
 
 export type TenantRow = {
   id: string
@@ -16,7 +13,7 @@ export type TenantRow = {
 
 export type PolicyRow = {
   pdf: Uint8Array
-  status: PolicyRowStatus
+  status: PolicyStatus
   policyJson: string | null
   reviewReason: string | null
 }

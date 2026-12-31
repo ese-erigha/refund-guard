@@ -1,4 +1,4 @@
-import { CHAOS_MODE, MODEL_MODE, READ_TOOL } from 'refund-guard-domain'
+import { CHAOS_MODE, HTTP_METHOD, MODEL_MODE, READ_TOOL } from 'refund-guard-domain'
 
 import type { ApiResult } from './http-client.ts'
 import { requestWithSandbox } from './sandboxes.service.ts'
@@ -8,7 +8,7 @@ type ComplaintInput = {
   orderId: string
   userId: string
   customerMessage: string
-  claim?: FileComplaint['claim']
+  claim: NonNullable<FileComplaint['claim']>
   chaos?: FileComplaint['chaos']
 }
 
@@ -18,7 +18,8 @@ export async function sendComplaint(input: ComplaintInput): Promise<ApiResult<Cr
 
 export async function sendComplaintWithFault(input: ComplaintInput): Promise<ApiResult<CreatedDispute>> {
   const chaos = { tool: READ_TOOL.GET_ORDER, mode: CHAOS_MODE.TIMEOUT, count: 1, ...input.chaos }
-  return postDispute(complaintBody({ ...input, chaos }))
+  const faultInput = { ...input, chaos }
+  return postDispute(complaintBody(faultInput))
 }
 
 function complaintBody(input: ComplaintInput): FileComplaint {
@@ -44,11 +45,11 @@ export async function listDisputes(): Promise<ApiResult<DisputeList>> {
 }
 
 export async function resumeDispute(disputeId: string, body: ResumeBody): Promise<ApiResult<DisputeDetail>> {
-  const request = { path: `/api/v1/disputes/${disputeId}/resume`, method: 'POST', body }
+  const request = { path: `/api/v1/disputes/${disputeId}/resume`, method: HTTP_METHOD.POST, body }
   return requestWithSandbox<DisputeDetail>(request)
 }
 
 async function postDispute(body: FileComplaint): Promise<ApiResult<CreatedDispute>> {
-  const request = { path: '/api/v1/disputes', method: 'POST', body }
+  const request = { path: '/api/v1/disputes', method: HTTP_METHOD.POST, body }
   return requestWithSandbox<CreatedDispute>(request)
 }

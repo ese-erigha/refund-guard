@@ -15,7 +15,7 @@ This file is the live product spec. It says what the product does and why.
 
 Repository description: "Deterministic state-machine workflow engine for e-commerce refund disputes, with bounded tool execution, step-level checkpoints, idempotent refunds, and human approval gates."
 
-RefundGuard resolves e-commerce order disputes with a bounded agent and a deterministic state machine. A customer writes a complaint in plain words. The agent matches the complaint to the right items on the order, follows each item to the box it shipped in, and reads the customer risk profile. Fixed policy rules then decide the result. A low-risk claim of $100 or less with matching delivery records gets an automatic refund or replacement. A larger or riskier claim stops and waits for a person, with a short brief that the agent writes. A claim that the rules deny closes with no side effect. When the agent cannot tell which items the customer means, it hands the case to a person instead of guessing.
+RefundGuard resolves e-commerce order disputes with a bounded agent and a deterministic state machine. The visitor picks the item and the reason. A comment is optional. The agent follows each claimed item to the box it shipped in, and reads the customer risk profile. Fixed policy rules then decide the result. A low-risk claim of $100 or less with matching delivery records gets an automatic refund or replacement. A larger or riskier claim stops and waits for a person, with a short brief that the agent writes. A claim that the rules deny closes with no side effect. When the agent cannot tell which items the customer means, it hands the case to a person instead of guessing.
 
 RefundGuard is a workflow engine, not a chat bot and not a storefront. A language model understands the complaint and plans the lookups. Code makes every decision that moves money.
 
@@ -146,7 +146,7 @@ A run never reports `FAILED` while the result of a refund or a replacement is un
 
 One web app serves the demo. The visitor files the complaint and reviews it. There is no second site for approval. The web app is separate from the API. It has no storefront screens.
 
-- **Orders.** The order history. Each row shows the items, the placed date, the total, and the status. The columns are Item, Placed, Total, and Status. A delivered box shows Delivered, a vertical bar, and the date. A lost box shows Lost. When the boxes differ, each item keeps its own status. A damage report stays on the shipping note. The list does not mark the order damaged. The visitor writes that in the complaint. The whole row opens the order. The internal order id is not shown. A **Start over** button creates a fresh sandbox. Your old cases are gone.
+- **Orders.** The order history. Each row shows the items, the placed date, the total, and the status. The columns are Item, Placed, Total, and Status. A delivered box shows Delivered, a vertical bar, and the date. A lost box shows Lost. When the boxes differ, each item keeps its own status. A damage report stays on the shipping note. The list does not mark the order damaged. The visitor picks Damaged as the reason. The whole row opens the order. The internal order id is not shown. A **Start over** button creates a fresh sandbox. Your old cases are gone.
 - **Orders after a complaint.** When an order already has a case, opening that row opens the case. A waiting case is already on the review.
 - **Dispute.** One dispute on one screen. Submit leaves the visitor here. The screen has two stages.
   - **Working**, while the status is `PENDING` or `RUNNING`. The trace grows. Approve and Reject stay hidden.
@@ -161,7 +161,7 @@ One web app serves the demo. The visitor files the complaint and reviews it. The
   - After a handoff: the agent's reason, the order lines with checkboxes, the candidate lines checked, and **Approve selected** and **Reject**.
   - The trace refreshes every 2 seconds while the status is `PENDING` or `RUNNING`.
   - **Budget banner.** When the run uses the scripted planner because the demo budget is spent, the screen shows: "Live model budget reached for today. This run uses the scripted planner. The engine, policy, and ledger are the same."
-- **Custom dispute.** A seeded order picker, a message box, and a start button.
+- **Custom dispute.** The visitor picks the item and the reason. A comment is optional.
 - **Policy.** A link that opens the sandbox policy PDF on the clause that the current decision used.
 
 ## 6. User stories
@@ -292,7 +292,7 @@ The evaluation suite prints these numbers. The README quotes them.
 3. **Phase 3: Idempotency and faults.** Retries, fault injection, crash recovery, and the ledger check before a failure.
 4. **Phase 4: Approval and console.** The approval gate, resume, the handoff, the reviewer brief, and the console screens.
 5. **Phase 5: Public demo.** The bot check, the scenario launcher, reset, abuse and cost guards, the budget banner, and sandbox cleanup.
-6. **Phase 6: Evaluation.** The golden set of 30 disputes, the evaluation command, and the CI gate.
+6. **Phase 6: Evaluation.** The golden set of 32 disputes, the evaluation command, and the CI gate.
 
 ## 10. Open decisions
 

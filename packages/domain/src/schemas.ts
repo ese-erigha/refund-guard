@@ -8,7 +8,10 @@ import {
   MAX_CLAIM_ITEMS,
 } from './constants.ts'
 import {
+  CLAIM_READ,
+  COMMENT_CHECK,
   CLAIM_TYPE,
+  MODEL_ANSWER,
   READ_TOOL,
   RECOMMENDATION,
   REMEDY,
@@ -58,11 +61,11 @@ export const DisputeInput = z
     disputeId: z.string().regex(DISPUTE_ID_PATTERN),
     orderId: z.string().min(1).max(64),
     userId: z.string().min(1).max(64),
-    customerMessage: z.string().min(1).max(CUSTOMER_MESSAGE_MAX_CHARS),
+    customerMessage: z.string().max(CUSTOMER_MESSAGE_MAX_CHARS),
     claim: z
       .object({
         remedy: z.enum(remedies).optional(),
-        items: z.array(claimItem).max(MAX_CLAIM_ITEMS).optional(),
+        items: z.array(claimItem).min(1).max(MAX_CLAIM_ITEMS).optional(),
         handoffReason: z.string().max(HANDOFF_REASON_MAX_CHARS).optional(),
       })
       .strict()
@@ -72,7 +75,7 @@ export const DisputeInput = z
 
 const CallGetOrder = z
   .object({
-    type: z.literal('call_tool'),
+    type: z.literal(MODEL_ANSWER.CALL_TOOL),
     tool: z.literal(READ_TOOL.GET_ORDER),
     args: z.object({ orderId: z.string() }).strict(),
   })
@@ -80,7 +83,7 @@ const CallGetOrder = z
 
 const CallGetShipment = z
   .object({
-    type: z.literal('call_tool'),
+    type: z.literal(MODEL_ANSWER.CALL_TOOL),
     tool: z.literal(READ_TOOL.GET_SHIPMENT_TRACKING),
     args: z.object({ trackingId: z.string() }).strict(),
   })
@@ -88,7 +91,7 @@ const CallGetShipment = z
 
 const CallGetRisk = z
   .object({
-    type: z.literal('call_tool'),
+    type: z.literal(MODEL_ANSWER.CALL_TOOL),
     tool: z.literal(READ_TOOL.GET_USER_RISK_PROFILE),
     args: z.object({ userId: z.string() }).strict(),
   })
@@ -96,7 +99,7 @@ const CallGetRisk = z
 
 export const ProposeResolution = z
   .object({
-    type: z.literal('propose_resolution'),
+    type: z.literal(MODEL_ANSWER.PROPOSE_RESOLUTION),
     remedy: z.enum(remedies),
     items: z.array(claimItem).min(1).max(MAX_CLAIM_ITEMS),
     rationale: z.string().max(500),
@@ -108,13 +111,48 @@ export const ProposeResolution = z
 
 const RequestHuman = z
   .object({
-    type: z.literal('request_human'),
+    type: z.literal(MODEL_ANSWER.REQUEST_HUMAN),
     reason: z.string().min(1).max(HANDOFF_REASON_MAX_CHARS),
-    candidateLineIds: z.array(z.string()).max(MAX_CLAIM_ITEMS),
+    candidateLineIds: z.array(z.string()).min(1).max(MAX_CLAIM_ITEMS),
   })
   .strict()
 
 export const ModelOutput = z.union([CallGetOrder, CallGetShipment, CallGetRisk, ProposeResolution, RequestHuman])
+
+const ClaimFound = z
+  .object({
+    type: z.literal(CLAIM_READ.CLAIM),
+    remedy: z.enum(remedies),
+    items: z.array(claimItem).min(1).max(MAX_CLAIM_ITEMS),
+  })
+  .strict()
+  .superRefine((value, context) => {
+    uniqueLineIds(value.items, context)
+  })
+
+const NoClaim = z
+  .object({
+    type: z.literal(CLAIM_READ.NO_CLAIM),
+    reason: z.string().min(1).max(HANDOFF_REASON_MAX_CHARS),
+  })
+  .strict()
+
+export const ClaimRead = z.union([ClaimFound, NoClaim])
+
+const CommentMatch = z
+  .object({
+    type: z.literal(COMMENT_CHECK.MATCH),
+  })
+  .strict()
+
+const CommentConflict = z
+  .object({
+    type: z.literal(COMMENT_CHECK.CONFLICT),
+    reason: z.string().min(1).max(HANDOFF_REASON_MAX_CHARS),
+  })
+  .strict()
+
+export const CommentCheck = z.union([CommentMatch, CommentConflict])
 
 const BriefSentence = z
   .object({

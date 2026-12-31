@@ -62,7 +62,7 @@ This file lists each feature, its phase, and the checks that prove it. Each chec
 - **F-12: Bounded agent loop with the scripted planner.** The alarm handler runs the loop. The scripted planner drives it first.
   - Check: the same input gives the same trace on every run.
   - Check: a scripted run on a one-box order reaches `COMPLETED` with three reads, one policy step, and one refund.
-  - Check: a planner that never proposes fails with `MAX_STEPS_EXCEEDED` after 8 model steps.
+  - Check: a planner that never proposes fails with `MAX_STEPS_EXCEEDED` after 9 model steps.
   - Check: a planner that asks for another order records `CONTRACT_VIOLATION` and reads nothing.
 - **F-13: Claims about several items in several boxes.** The agent proposes one entry per item, and reads the box of each one.
   - Check: a scripted run on a two-box order reads both boxes before it proposes.
@@ -155,12 +155,12 @@ This file lists each feature, its phase, and the checks that prove it. Each chec
 
 ## 6. Phase 6: Evaluation
 
-- **F-30: Golden disputes and the evaluation command.** `apps/evals/disputes.jsonl` holds 30 disputes, written before the prompt is tuned.
+- **F-30: Golden disputes and the evaluation command.** `apps/evals/disputes.jsonl` holds 32 disputes, written before the prompt is tuned.
   - Check: the set includes boundary, high-value, fraud, malformed, fault, and prompt-injection lines.
   - Check: the set includes multi-item, multi-box, and ambiguous lines, each with `expected.items` or `expected.handoff`.
   - Check: `pnpm --filter evals eval` prints every metric in [prd.md](prd.md), section 8, and follows the gate in [tech-spec.md](tech-spec.md), section 13.1.
   - Check: the evaluation sandbox uses the live model even when the demo budget is spent.
-- **F-31: CI gate and nightly evaluation.** A pull request deploys a preview and sends the 30 disputes to that API. The nightly job sends the same 30 disputes to staging.
+- **F-31: CI gate and nightly evaluation.** A pull request deploys a preview and sends the 32 disputes to that API. The nightly job sends the same 32 disputes to staging.
   - Check: a score that drops by more than 0.02 below `baseline.json` fails the job.
   - Check: a rise in the duplicate refund count fails the job.
   - Check: `AGENT_MODEL_ID` is `anthropic/claude-haiku-5.5`. The evaluation report records how that model scored.
