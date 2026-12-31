@@ -15,7 +15,7 @@ When this file and the architecture disagree, fix one of them in the same pull r
 - **HTTP.** Hono.
 - **Validation.** Zod 4.5 or later. Earlier Zod versions use much more memory per schema, and a Worker isolate has 128 MB.
 - **D1 access.** Drizzle for the engine database and the commerce database. Raw `sql.exec` inside the Durable Object.
-- **Screens.** React and Vite in `apps/web`, served by its own Worker as static assets. Vite dev answers `/api/v1` from fixtures.
+- **Screens.** React and Vite in `apps/web`, served by its own Worker as static assets. Vite dev answers `/api/v1` and `/mcp` from fixtures.
 - **API.** `apps/api` is its own Worker. It serves no screens.
 - **Workspace.** pnpm and Turborepo, copied from https://github.com/ese-erigha/cloudflare-app in stage 3 of [delivery.md](delivery.md). Never npm or yarn. Do not add a second workspace by hand.
 - **Lint and types.** oxlint and `tsc --noEmit`.
@@ -782,12 +782,17 @@ Every route except `POST /api/v1/sandboxes` and `GET /health` needs `Authorizati
 - `POST /api/v1/sandboxes/reset`. `201` with a new `sandboxToken` for a new sandbox.
 - `GET /api/v1/policy/document`. The demo policy PDF. No token.
 
-### 7.2 Scenario routes
+### 7.2 Order routes
+
+- `GET /api/v1/orders`. The visitor orders in the sandbox. Each order includes the lines and the box status.
+- `GET /api/v1/orders/:orderId`. One visitor order. An unknown order returns `404`.
+
+### 7.3 Scenario routes
 
 - `GET /api/v1/scenarios`. The preset list: id, title, description, and the fault toggles it supports.
 - `POST /api/v1/scenarios/:scenarioId/runs`. Body: `{ "chaos"?: { "tool", "mode", "count" } | { "crashAfterCommit": true } }`. `202` with `{ "disputeId" }`.
 
-### 7.3 Dispute routes
+### 7.4 Dispute routes
 
 - `POST /api/v1/disputes`. Body: `DisputeInput`. The custom dispute form and the evaluation job use it.
   - `202` for a new run: `{ "disputeId", "status": "PENDING", "version": 1 }`. The object saves the run, sets the alarm, and returns. The alarm runs the loop.
@@ -833,7 +838,7 @@ Summary shape:
 }
 ```
 
-### 7.4 Status codes
+### 7.5 Status codes
 
 - `200` read, repeat, or resume.
 - `201` sandbox created.
@@ -947,7 +952,7 @@ const config = {
       TURNSTILE_SECRET_KEY: bindings.secret(),
       EVAL_TOKEN: bindings.secret(),
       MCP_TOKEN: bindings.secret(),
-      MCP_PUBLIC_TOKEN: bindings.text('<public token>'),
+      MCP_PUBLIC_TOKEN: bindings.secret(),
     },
   },
 }
@@ -993,7 +998,7 @@ Set each secret on the API Worker. Never commit one. Never log one.
 - `TURNSTILE_SECRET_KEY`: from the Turnstile widget.
 - `EVAL_TOKEN`: 32 random bytes. Stage 7 sets it on the API Worker. Stage 21 also adds it as a GitHub Actions secret for `eval.yml`.
 - `MCP_TOKEN`: 32 random bytes. Set it on the API Worker. Do not publish it.
-- `MCP_PUBLIC_TOKEN`: the public bearer in the README. The API config holds the same value.
+- `MCP_PUBLIC_TOKEN`: the public bearer in the README. Set the same value as a secret on the API Worker. Do not put the value in `cloudflare.config.ts`.
 
 `cf` cannot set a single secret yet. Use `npx wrangler secret put <NAME> --name refund-guard-staging-api`, or pass `--secrets-file` to `cf deploy`.
 

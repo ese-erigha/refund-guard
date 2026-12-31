@@ -6,6 +6,7 @@ import type { Shop } from '../shop.ts'
 export const MCP_TOOL = {
   START_SANDBOX: 'start_sandbox',
   LIST_ORDERS: 'list_orders',
+  READ_ORDER: 'read_order',
   FILE_CLAIM: 'file_claim',
   READ_CASE: 'read_case',
   LIST_CASES: 'list_cases',
@@ -16,6 +17,7 @@ export type McpToolResult = {
   answer: string
   sandboxToken: string | null
   orders: unknown[]
+  order: unknown
   cases: unknown[]
   dispute: unknown
 }
@@ -66,6 +68,7 @@ export async function dispatchMcp(input: {
 export async function callMcpTool(input: ToolInput): Promise<McpCallResult> {
   if (input.name === MCP_TOOL.START_SANDBOX) return startSandbox(input)
   if (input.name === MCP_TOOL.LIST_ORDERS) return listOrders(input)
+  if (input.name === MCP_TOOL.READ_ORDER) return readOrder(input)
   if (input.name === MCP_TOOL.FILE_CLAIM) return fileClaim(input)
   if (input.name === MCP_TOOL.READ_CASE) return readCase(input)
   if (input.name === MCP_TOOL.LIST_CASES) return listCases(input)
@@ -82,6 +85,7 @@ async function startSandbox(input: ToolInput): Promise<McpCallResult> {
     answer: 'The sandbox is ready.',
     sandboxToken,
     orders: NO_ORDERS,
+    order: null,
     cases: NO_CASES,
     dispute: null,
   }
@@ -98,6 +102,24 @@ async function listOrders(input: ToolInput): Promise<McpCallResult> {
     answer: 'The orders are ready.',
     sandboxToken: token,
     orders,
+    order: null,
+    cases: NO_CASES,
+    dispute: null,
+  }
+  return wrap(toolResult)
+}
+
+async function readOrder(input: ToolInput): Promise<McpCallResult> {
+  const token = textField(input.args, 'sandboxToken')
+  const orderId = textField(input.args, 'orderId')
+  if (token === '' || orderId === '') return wrap(stopResult('The request is invalid.'), true)
+  const result = await input.shop.getOrder(token, orderId, input.now)
+  if (result.status !== 200) return wrap(stopResult(errorMessage(result.body)), true)
+  const toolResult: McpToolResult = {
+    answer: 'The order is ready.',
+    sandboxToken: token,
+    orders: NO_ORDERS,
+    order: result.body,
     cases: NO_CASES,
     dispute: null,
   }
@@ -125,6 +147,7 @@ async function fileClaim(input: ToolInput): Promise<McpCallResult> {
     answer: 'The claim is accepted.',
     sandboxToken: token,
     orders: NO_ORDERS,
+    order: null,
     cases: NO_CASES,
     dispute: result.body,
   }
@@ -142,6 +165,7 @@ async function readCase(input: ToolInput): Promise<McpCallResult> {
     answer: status === '' ? 'The case is ready.' : status,
     sandboxToken: token,
     orders: NO_ORDERS,
+    order: null,
     cases: NO_CASES,
     dispute: result.body,
   }
@@ -158,6 +182,7 @@ async function listCases(input: ToolInput): Promise<McpCallResult> {
     answer: 'The cases are ready.',
     sandboxToken: token,
     orders: NO_ORDERS,
+    order: null,
     cases,
     dispute: null,
   }
@@ -188,6 +213,7 @@ async function decideCase(input: ToolInput): Promise<McpCallResult> {
     answer: 'The decision is stored.',
     sandboxToken: token,
     orders: NO_ORDERS,
+    order: null,
     cases: NO_CASES,
     dispute: result.body,
   }
@@ -213,6 +239,7 @@ function stopResult(answer: string): McpToolResult {
     answer,
     sandboxToken: null,
     orders: NO_ORDERS,
+    order: null,
     cases: NO_CASES,
     dispute: null,
   }
@@ -237,6 +264,7 @@ function toolList(): Record<string, unknown> {
   const tools = [
     toolSpec(MCP_TOOL.START_SANDBOX, {}, []),
     toolSpec(MCP_TOOL.LIST_ORDERS, { sandboxToken: { type: 'string' } }, ['sandboxToken']),
+    toolSpec(MCP_TOOL.READ_ORDER, { sandboxToken: { type: 'string' }, orderId: { type: 'string' } }, ['sandboxToken', 'orderId']),
     toolSpec(
       MCP_TOOL.FILE_CLAIM,
       {

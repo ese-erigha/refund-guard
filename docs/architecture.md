@@ -13,7 +13,7 @@ RefundGuard runs on Cloudflare. Every component is a Worker, a Durable Object, o
 - **API Worker.** It serves the sandbox and dispute routes, checks the sandbox token, and applies rate limits. It also serves `POST /mcp`, consumes the events queue, and runs the scheduled jobs. It serves no screens.
 - **Web Worker.** It serves the console and the demo screens as static assets. The browser calls the API Worker from this origin. It holds no business rules and no data.
 - **`DisputeRun` Durable Object.** One object per dispute. It owns the state machine, the step log, and the outbox for that dispute. It drives itself with alarms.
-- **Commerce Worker.** The mock downstream system. It owns orders, shipments, risk profiles, the refund ledger, and the replacement records. Only a service binding reaches it.
+- **Commerce database.** D1 `refund-guard-staging-commerce-db` holds orders, shipments, risk profiles, the refund ledger, and the replacement records. The API Worker and each `DisputeRun` read and write that database.
 - **Engine database.** One D1 database. It holds the sandboxes, the policy document, and the dispute index.
 - **Events queue.** It carries state events from each `DisputeRun` to the dispute index.
 - **AI Gateway.** Every model call goes through it.
@@ -60,12 +60,11 @@ These rules hold in every component.
 └──┬─────────┬───────┘                  │
    │         └── outbox ──> [ Queue refund-guard-staging-events ] ──> projector
    │
-   ├── service binding RPC ──> ┌──────────────────────────────────────────────┐
-   │                           │ refund-guard-staging-commerce (Worker)       │
-   │                           │ D1 refund-guard-staging-commerce-db          │
-   │                           │ orders, shipments, risk, refund_ledger,      │
-   │                           │ replacement, idempotency_key, chaos_rule     │
-   │                           └──────────────────────────────────────────────┘
+   └── SQL ──> ┌──────────────────────────────────────────────┐
+               │ D1 refund-guard-staging-commerce-db          │
+               │ orders, shipments, risk, refund_ledger,      │
+               │ replacement, idempotency_key, chaos_rule     │
+               └──────────────────────────────────────────────┘
    │
    └── HTTPS ──> [ AI Gateway refund-guard-staging-ai-gateway ] ──> model provider
 ```
@@ -96,11 +95,13 @@ The object name is `{tenantId}:{disputeId}`. The same dispute always reaches the
 - **Serialization.** A Durable Object handles one event at a time for its storage. A resume, an alarm, and a status read cannot interleave inside one storage transaction.
 - **Scheduling.** The object has one alarm. The alarm time is the earliest due item: the next loop pass, a retry, an outbox retry, or the purge deadline.
 
-### 4.4 Commerce Worker
+### 4.4 Commerce database
 
-- The commerce Worker exports `CommerceService`, a `WorkerEntrypoint` class. The API Worker calls it through a service binding. It has no public route.
-- It enforces idempotency on `executeRefund` and `createReplacement`. The key table and the ledger row commit in one D1 batch.
-- It applies fault rules from `chaos_rule`. The demo needs them, so they stay on.
+- D1 database `refund-guard-staging-commerce-db` owns the shop rows.
+- Sandbox creation seeds the orders, lines, shipments, and risk rows for that tenant.
+- `GET /api/v1/orders` and MCP `list_orders` read the visitor orders from those rows. A dispute reads the same rows.
+- `executeRefund` writes the ledger row and the idempotency key in one D1 batch.
+- Fault rules live in `chaos_rule`.
 
 ### 4.5 Engine database
 
@@ -309,8 +310,8 @@ A mutating call that exhausts its retries does not fail the run at once.
 - **MCP.** `POST /mcp` accepts `Authorization: Bearer` with `MCP_TOKEN` or `MCP_PUBLIC_TOKEN`. A wrong token returns 401. When both values are empty, `/mcp` returns 401 and the website stays up. `MCP_PUBLIC_TOKEN` allows 30 tool calls an hour. `tools/list` and `initialize` do not count. `MCP_TOKEN` does not use that cap. The README prints `MCP_PUBLIC_TOKEN`. Do not publish `MCP_TOKEN`. The tools call the same sandbox and dispute paths as the website. `start_sandbox` skips Turnstile because the MCP token already admits the caller.
 - **Prompt injection.** The model has no tool that moves money. An injection can change the plan but not the decision.
 - **Tool arguments.** The engine checks every argument against the dispute. The model cannot read another order or another user.
-- **Secrets.** They live in Worker secrets. The repository and the build hold none. `MCP_PUBLIC_TOKEN` is a public text binding.
-- **Logs.** They carry ids, codes, and timings. They never carry the customer message, a token, or a secret. Logs omit `MCP_TOKEN`.
+- **Secrets.** They live in Worker secrets. The repository and the build hold none.
+- **Logs.** They carry ids, codes, and timings. They never carry the customer message, a token, or a secret. Logs omit `MCP_TOKEN` and `MCP_PUBLIC_TOKEN`.
 - **Content Security Policy.** The web Worker sets a strict policy. `connect-src` allows the web origin and the API origin only.
 
 ## 14. Scalability

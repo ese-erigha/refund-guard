@@ -28,6 +28,7 @@ describe('handleMcp', () => {
       [
         MCP_TOOL.START_SANDBOX,
         MCP_TOOL.LIST_ORDERS,
+        MCP_TOOL.READ_ORDER,
         MCP_TOOL.FILE_CLAIM,
         MCP_TOOL.READ_CASE,
         MCP_TOOL.LIST_CASES,
@@ -45,6 +46,19 @@ describe('handleMcp', () => {
     assert.equal(body.result.isError, false)
     assert.equal(typeof body.result.sandboxToken, 'string')
     assert.equal(body.result.content[0]?.text, 'The sandbox is ready.')
+  })
+
+  it('when the public token lists orders, then the result comes from the seeded shop', async () => {
+    const runtime = runtimeWith(new Shop('eval-token', 'signing-key'), tokens.mcpToken, tokens.mcpPublicToken)
+    const started = await postMcp(runtime, tokens.mcpPublicToken, 'tools/call', { name: MCP_TOOL.START_SANDBOX, arguments: {} })
+    const startBody = (await started.json()) as { result: { sandboxToken: string } }
+    const params = { name: MCP_TOOL.LIST_ORDERS, arguments: { sandboxToken: startBody.result.sandboxToken } }
+    const response = await postMcp(runtime, tokens.mcpPublicToken, 'tools/call', params)
+    const body = (await response.json()) as { result: { isError: boolean; orders: { orderId: string }[] } }
+    assert.equal(response.status, 200)
+    assert.equal(body.result.isError, false)
+    assert.equal(body.result.orders.some((order) => order.orderId === 'order-lost-mug'), true)
+    assert.equal(body.result.orders.length, 7)
   })
 
   it('when the public token is over the hourly cap, then the response is 429', async () => {

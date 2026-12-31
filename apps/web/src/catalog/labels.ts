@@ -10,7 +10,6 @@ import {
 } from 'refund-guard-domain'
 
 import { formatPlaced } from './money.ts'
-import type { CatalogOrder } from './orders.ts'
 
 export const DELIVERY_LABEL = {
   DELIVERED: 'Delivered',
@@ -73,14 +72,14 @@ export function lineStatusLabel(line: { boxStatus: ShipmentStatus; deliveredAt: 
   return `${DELIVERY_LABEL.DELIVERED} | ${formatPlaced(line.deliveredAt)}`
 }
 
-export function orderStatusLabel(item: CatalogOrder): string {
+export function orderStatusLabel(item: { lines: { lineId: string; description: string; boxStatus: ShipmentStatus; deliveredAt: number | null }[] }): string {
   const labels = item.lines.map((entry) => lineStatusLabel(entry))
   const unique = [...new Set(labels)]
   if (unique.length === 1) return unique[0] ?? DELIVERY_LABEL.DELIVERED
   return item.lines.map((entry) => `${lineListName(item.lines, entry)}: ${lineStatusLabel(entry)}`).join('\n')
 }
 
-export function orderItemLabel(item: CatalogOrder): string {
+export function orderItemLabel(item: { lines: { lineId: string; description: string }[] }): string {
   return item.lines.map((entry) => lineListName(item.lines, entry)).join(', ')
 }
 

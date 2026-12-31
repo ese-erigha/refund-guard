@@ -31,8 +31,12 @@ export type ResumeInput = {
 }
 
 export class MemoryRunDirectory implements RunDirectory {
-  private readonly commerce = new MemoryCommerce()
+  readonly commerce: MemoryCommerce
   private readonly runs = new Map<string, RunRecord>()
+
+  constructor(commerce = new MemoryCommerce()) {
+    this.commerce = commerce
+  }
 
   launch(input: LaunchInput): Promise<ActionResult> {
     return performLaunch(this.slot(input.tenantId), input)

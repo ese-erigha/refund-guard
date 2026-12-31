@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers'
-import { MemoryCommerce } from 'commerce'
+import { D1Commerce, MemoryCommerce, type Commerce, type SqlDatabase } from 'commerce'
 import { MODEL_MODE } from 'refund-guard-domain'
 import { GatewayModelClient, planLive, readClaimLive, readCommentLive, type GatewayConfig } from './model-client.ts'
 import { messageFromRun, type DisputeMessage } from './project-dispute.ts'
@@ -24,7 +24,7 @@ type DurableState = {
 
 export class DisputeRun extends DurableObject {
   private readonly state: DurableState
-  private readonly commerce = new MemoryCommerce()
+  private readonly commerce: Commerce
   private readonly gateway: GatewayConfig
 
   constructor(
@@ -35,9 +35,11 @@ export class DisputeRun extends DurableObject {
       AI_GATEWAY_TOKEN?: string
       OPENROUTER_API_KEY?: string
       AGENT_MODEL_ID?: string
+      COMMERCE_DB?: SqlDatabase
     },
   ) {
     super(ctx, env)
+    this.commerce = env.COMMERCE_DB ? new D1Commerce(env.COMMERCE_DB) : new MemoryCommerce()
     this.state = ctx as DurableState
     this.gateway = {
       accountId: env.AI_GATEWAY_ACCOUNT_ID ?? '',

@@ -1,4 +1,4 @@
-import { MemoryCommerce, STALE_REFERENCE_NOW } from 'commerce'
+import { STALE_REFERENCE_NOW, type Commerce } from 'commerce'
 import { CUSTOMER_MESSAGE_MAX_CHARS, ERROR_CODE, MODEL_MODE, RUN_STATUS } from 'refund-guard-domain'
 import { notFound, runSummary, type ActionResult } from './run-summary.ts'
 import { createRun, drive, requestHash, resume, type BriefClient, type ClaimAnswer, type CommentAnswer, type DisputeBody, type Plan, type RunRecord } from './run.ts'
@@ -11,7 +11,7 @@ export type ChaosInput = {
 }
 
 export type RunSlot = {
-  commerce: MemoryCommerce
+  commerce: Commerce
   load(disputeId: string): Promise<RunRecord | null>
   save(run: RunRecord): Promise<void>
 }
@@ -20,9 +20,10 @@ export function scenarioDisputeId(scenarioId: string, runNumber: number): string
   return `${scenarioId}-${runNumber}`
 }
 
-export function ensureSeed(commerce: MemoryCommerce, tenantId: string): void {
-  if (commerce.listScenarios(tenantId).length > 0) return
-  commerce.seedSandbox(tenantId)
+export async function ensureSeed(commerce: Commerce, tenantId: string): Promise<void> {
+  const scenarios = await commerce.listScenarios(tenantId)
+  if (scenarios.length > 0) return
+  await commerce.seedSandbox(tenantId)
 }
 
 export async function performLaunch(
@@ -33,13 +34,13 @@ export async function performLaunch(
   readClaim?: (run: RunRecord) => ClaimAnswer | Promise<ClaimAnswer>,
   readComment?: (run: RunRecord) => CommentAnswer | Promise<CommentAnswer>,
 ): Promise<ActionResult> {
-  ensureSeed(slot.commerce, input.tenantId)
+  await ensureSeed(slot.commerce, input.tenantId)
   const disputeId = scenarioDisputeId(input.scenarioId, input.runNumber)
   const existing = await slot.load(disputeId)
   if (existing) return { status: 202, body: { disputeId } }
-  const scenario = slot.commerce.scenario(input.tenantId, input.scenarioId)
+  const scenario = await slot.commerce.scenario(input.tenantId, input.scenarioId)
   if (!scenario) return notFound('The scenario was not found.')
-  applyChaos(slot.commerce, input.tenantId, input.chaos)
+  await applyChaos(slot.commerce, input.tenantId, input.chaos)
   const body: DisputeBody = {
     disputeId,
     orderId: scenario.orderId,
@@ -76,7 +77,7 @@ export async function performPost(
   slot: RunSlot,
   input: { tenantId: string; body: DisputeBody; now: number; modelMode?: string; chaos?: ChaosInput; budgetSpent?: boolean },
 ): Promise<ActionResult> {
-  ensureSeed(slot.commerce, input.tenantId)
+  await ensureSeed(slot.commerce, input.tenantId)
   if (!input.body.disputeId) {
     return { status: 400, body: { error: { code: ERROR_CODE.BAD_REQUEST, message: 'The dispute id is required.' } } }
   }
@@ -86,7 +87,7 @@ export async function performPost(
   if (input.body.customerMessage.length > CUSTOMER_MESSAGE_MAX_CHARS) {
     return { status: 400, body: { error: { code: ERROR_CODE.BAD_REQUEST, message: 'The message is too long.' } } }
   }
-  applyChaos(slot.commerce, input.tenantId, input.chaos)
+  await applyChaos(slot.commerce, input.tenantId, input.chaos)
   const existing = await slot.load(input.body.disputeId)
   if (existing && existing.requestHash === requestHash(input.body)) return { status: 200, body: runSummary(existing) }
   if (existing) return { status: 409, body: { error: { code: ERROR_CODE.DISPUTE_ID_CONFLICT, message: 'The dispute id was reused.' } } }
@@ -115,8 +116,8 @@ export async function continueRun(
   const run = await slot.load(disputeId)
   if (!run) return
   if (run.status !== RUN_STATUS.PENDING && run.status !== RUN_STATUS.RUNNING) return
-  ensureSeed(slot.commerce, run.tenantId)
-  applyChaos(slot.commerce, run.tenantId, run.chaos ?? undefined)
+  await ensureSeed(slot.commerce, run.tenantId)
+  await applyChaos(slot.commerce, run.tenantId, run.chaos ?? undefined)
   const save = (next: RunRecord) => slot.save(next)
   await drive(run, slot.commerce, plan, client, save, readClaim, readComment)
   if (run.hold && run.status === RUN_STATUS.RUNNING) await drive(run, slot.commerce, plan, client, save, readClaim, readComment)
@@ -135,7 +136,7 @@ export async function performResume(
 ): Promise<ActionResult> {
   const run = await slot.load(input.disputeId)
   if (!run) return notFound('The dispute was not found.')
-  ensureSeed(slot.commerce, run.tenantId)
+  await ensureSeed(slot.commerce, run.tenantId)
   const result = await resume(run, slot.commerce, input.decision, input.expectedVersion, input.reason, input.lineIds)
   if (result.status !== 200) {
     return {
@@ -147,7 +148,7 @@ export async function performResume(
   return { status: 200, body: runSummary(run) }
 }
 
-function applyChaos(commerce: MemoryCommerce, tenantId: string, chaos: ChaosInput | undefined): void {
+async function applyChaos(commerce: Commerce, tenantId: string, chaos: ChaosInput | undefined): Promise<void> {
   if (!chaos?.tool || !chaos.mode || !chaos.count) return
-  commerce.setChaosRule(tenantId, chaos.tool, chaos.mode, chaos.count)
+  await commerce.setChaosRule(tenantId, chaos.tool, chaos.mode, chaos.count)
 }

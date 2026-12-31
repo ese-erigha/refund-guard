@@ -1,5 +1,15 @@
 import { CLAIM_TYPE, REMEDY, RISK_TIER, SHIPMENT_EVENT, SHIPMENT_STATUS } from 'refund-guard-domain'
 
+export const SHOP_ORDER = {
+  MUG: 'order-lost-mug',
+  LAMP: 'order-lamp',
+  TWO_BOX: 'order-two-box',
+  CUPS: 'order-two-cups',
+  STALE: 'order-stale',
+  CRASH: 'order-crash',
+  BUDGET: 'order-budget',
+} as const
+
 export type ScenarioLine = {
   id: string
   sku: string

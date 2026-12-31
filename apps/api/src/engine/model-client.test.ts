@@ -23,8 +23,8 @@ class StubModel implements ModelClient {
 describe('live model client', () => {
   it('when the model replies with invalid JSON twice, then the run fails', async () => {
     const commerce = new MemoryCommerce()
-    commerce.seedSandbox('tenant-1')
-    const scenario = commerce.scenario('tenant-1', 'lost-mug')
+    await commerce.seedSandbox('tenant-1')
+    const scenario = await commerce.scenario('tenant-1', 'lost-mug')
     if (!scenario) throw new Error('missing scenario')
     const body = {
       disputeId: 'd-live',
@@ -57,10 +57,10 @@ describe('live model client', () => {
     assert.equal(plan.type === MODEL_ANSWER.REQUEST_HUMAN ? plan.reason.length : 0, 300)
   })
 
-  it('when the planner prompt is read, then it asks for order line ids and a short investigation summary', () => {
+  it('when the planner prompt is read, then it asks for order line ids and a short investigation summary', async () => {
     const commerce = new MemoryCommerce()
-    commerce.seedSandbox('tenant-1')
-    const scenario = commerce.scenario('tenant-1', 'lost-mug')
+    await commerce.seedSandbox('tenant-1')
+    const scenario = await commerce.scenario('tenant-1', 'lost-mug')
     if (!scenario) throw new Error('missing scenario')
     const body = {
       disputeId: 'd-prompt',
@@ -90,8 +90,8 @@ describe('live model client', () => {
 
   it('when the claim prompt is read, then it sees the complaint and the line names only', async () => {
     const commerce = new MemoryCommerce()
-    commerce.seedSandbox('tenant-1')
-    const scenario = commerce.scenario('tenant-1', 'lost-mug')
+    await commerce.seedSandbox('tenant-1')
+    const scenario = await commerce.scenario('tenant-1', 'lost-mug')
     if (!scenario) throw new Error('missing scenario')
     const body = {
       disputeId: 'd-claim-prompt',
@@ -108,7 +108,7 @@ describe('live model client', () => {
       crashAfterCommit: false,
     }
     const run = createRun(runInput)
-    const order = commerce.getOrder('tenant-1', scenario.orderId)
+    const order = await commerce.getOrder('tenant-1', scenario.orderId)
     if (!order.ok) throw new Error('missing order')
     run.order = order.data
     const prompt = claimPromptFor(run)
@@ -120,8 +120,8 @@ describe('live model client', () => {
 
   it('when the comment prompt is read, then a time is not a conflict', async () => {
     const commerce = new MemoryCommerce()
-    commerce.seedSandbox('tenant-1')
-    const scenario = commerce.scenario('tenant-1', 'stale-fraud')
+    await commerce.seedSandbox('tenant-1')
+    const scenario = await commerce.scenario('tenant-1', 'stale-fraud')
     if (!scenario) throw new Error('missing scenario')
     const body = {
       disputeId: 'd-comment-prompt',
@@ -145,8 +145,8 @@ describe('live model client', () => {
 
   it('when a two-box run has finished its reads, then the prompt still names the order lines', async () => {
     const commerce = new MemoryCommerce()
-    commerce.seedSandbox('tenant-1')
-    const scenario = commerce.scenario('tenant-1', 'two-box')
+    await commerce.seedSandbox('tenant-1')
+    const scenario = await commerce.scenario('tenant-1', 'two-box')
     if (!scenario) throw new Error('missing scenario')
     const body = {
       disputeId: 'd-history',

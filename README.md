@@ -34,7 +34,7 @@ The saved report is:
 
 MCP lets an agent use the same shop as the website. The endpoint is `POST /mcp` on the API. The website does not call it.
 
-The public token is `42c95d0fff7a4dda81393bf299cdc61a42453df78d685268dd878f6b2da566b5`. Send it as `Authorization: Bearer` and that value. Every caller of this token shares one cap of 30 tool calls an hour. `tools/list` and `initialize` do not count. A call over the cap returns 429.
+The public token is `42c95d0fff7a4dda81393bf299cdc61a42453df78d685268dd878f6b2da566b5`. Send it as `Authorization: Bearer` and that value. Every caller of this token shares one cap of 30 tool calls an hour. `tools/list` and `initialize` do not count. A call over the cap returns 429. Set the same value as the `MCP_PUBLIC_TOKEN` secret on the API Worker.
 
 The whole system uses MCP in this order.
 
@@ -49,6 +49,7 @@ POST /mcp
   +-- tools/list
   +-- tools/call  start_sandbox
   +-- tools/call  list_orders     sandboxToken
+  +-- tools/call  read_order      sandboxToken, orderId
   +-- tools/call  file_claim      sandboxToken, orderId, userId, claim
   +-- tools/call  read_case       sandboxToken, disputeId
   +-- tools/call  decide_case     sandboxToken, disputeId, decision, expectedVersion
@@ -67,7 +68,7 @@ curl -sS https://refund-guard-staging-api.ese-erigha.workers.dev/mcp \
 
 The body is JSON-RPC 2.0. The methods are `initialize`, `tools/list`, and `tools/call`. This server accepts `POST` JSON. It does not open a stdio process.
 
-Each tool result includes `content` with the answer text. It also includes `sandboxToken`, `orders`, `cases`, and `dispute`. A bad request sets `isError` to true.
+Each tool result includes `content` with the answer text. It also includes `sandboxToken`, `orders`, `order`, `cases`, and `dispute`. A bad request sets `isError` to true.
 
 A missing or wrong bearer token returns 401 and "The MCP token is wrong." When both MCP values are empty, the response is 401 and "The MCP token is not set." The public site stays up. `MCP_TOKEN` is the operator token. It does not use the public cap. It is not in this repo.
 

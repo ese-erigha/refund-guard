@@ -41,6 +41,47 @@ describe('fixture routes', () => {
     assert.equal(String.fromCharCode(bytes[0] ?? 0, bytes[1] ?? 0, bytes[2] ?? 0, bytes[3] ?? 0), '%PDF')
   })
 
+  it('when the orders route is called, then the fixture returns the seven shop orders', async () => {
+    const response = call(HTTP_METHOD.GET, '/api/v1/orders', undefined, 0)
+    const body = (await response.json()) as { orders: { orderId: string }[] }
+    assert.equal(response.status, 200)
+    assert.equal(body.orders.length, 7)
+    assert.equal(body.orders[0]?.orderId, ORDER_ID.MUG)
+  })
+
+  it('when one order route is called, then the fixture returns that order', async () => {
+    const response = call(HTTP_METHOD.GET, `/api/v1/orders/${ORDER_ID.MUG}`, undefined, 0)
+    const body = (await response.json()) as { orderId: string; lines: { boxStatus: string }[] }
+    assert.equal(response.status, 200)
+    assert.equal(body.orderId, ORDER_ID.MUG)
+    assert.equal(body.lines.length, 1)
+  })
+
+  it('when a scenario run is posted, then the fixture returns a new dispute id', async () => {
+    const response = call(HTTP_METHOD.POST, '/api/v1/scenarios/lost-mug/runs', {}, 0)
+    const body = (await response.json()) as { disputeId: string }
+    assert.equal(response.status, 202)
+    assert.match(body.disputeId, /^d_/)
+  })
+
+  it('when MCP lists tools with the public token, then the fixture returns the same tool names', async () => {
+    const fixtureCall = {
+      method: HTTP_METHOD.POST,
+      pathname: '/mcp',
+      search: '',
+      body: { jsonrpc: '2.0', id: 1, method: 'tools/list' },
+      now: 0,
+      authorization: 'Bearer 42c95d0fff7a4dda81393bf299cdc61a42453df78d685268dd878f6b2da566b5',
+    }
+    const response = answerRequest(fixtureCall)
+    const body = (await response.json()) as { result: { tools: { name: string }[] } }
+    assert.equal(response.status, 200)
+    assert.deepEqual(
+      body.result.tools.map((tool) => tool.name),
+      ['start_sandbox', 'list_orders', 'read_order', 'file_claim', 'read_case', 'list_cases', 'decide_case'],
+    )
+  })
+
   it('when the visitor sends mug is cracked, then the fixture returns a new dispute id', async () => {
     const claim = { items: [{ lineId: 'mug', claimType: CLAIM_TYPE.DAMAGED }] }
     const response = call(HTTP_METHOD.POST, '/api/v1/disputes', { orderId: ORDER_ID.MUG, customerMessage: 'mug is cracked', claim }, 0)

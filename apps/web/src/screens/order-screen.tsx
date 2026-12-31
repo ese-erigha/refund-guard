@@ -4,9 +4,10 @@ import { CHAOS_MODE, CLAIM_TYPE, READ_TOOL, REMEDY, type ClaimType } from 'refun
 import { claimLabel, lineListName, lineStatusLabel, orderItemLabel } from '../catalog/labels.ts'
 import type { FileComplaint, WaitingRow } from '../services/api/dispute-types.ts'
 import { formatMinor } from '../catalog/money.ts'
-import { lineAmount, orderById, type CatalogLine } from '../catalog/orders.ts'
 import { navigate } from '../routing/navigate.ts'
 import { listDisputes, sendComplaint, sendComplaintWithFault } from '../services/api/disputes.service.ts'
+import type { ShopLine, ShopOrder } from '../services/api/order-types.ts'
+import { getOrder } from '../services/api/orders.service.ts'
 import { BackLink } from '../ui/back-link.tsx'
 import { Button } from '../ui/button.tsx'
 import { EmptyState } from '../ui/empty-state.tsx'
@@ -19,37 +20,46 @@ type LineDraft = {
 }
 
 export function OrderScreen({ orderId }: { orderId: string }) {
-  const order = orderById(orderId)
+  const [order, setOrder] = useState<ShopOrder | null>(null)
   const [draft, setDraft] = useState('')
-  const [lines, setLines] = useState<Record<string, LineDraft>>(() => emptyDrafts(order?.lines ?? []))
+  const [lines, setLines] = useState<Record<string, LineDraft>>({})
   const [fault, setFault] = useState(false)
-  const [crash, setCrash] = useState(order?.crashAfterCommit === true)
+  const [crash, setCrash] = useState(false)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [ready, setReady] = useState(false)
+  const [missing, setMissing] = useState(false)
 
   useEffect(() => {
     let stopped = false
-    async function openExisting(): Promise<void> {
-      const result = await listDisputes()
+    async function openOrder(): Promise<void> {
+      const [caseResult, orderResult] = await Promise.all([listDisputes(), getOrder(orderId)])
       if (stopped) return
-      if (result.ok) {
-        const latest = latestCase(orderId, result.body.disputes)
+      if (caseResult.ok) {
+        const latest = latestCase(orderId, caseResult.body.disputes)
         if (latest) {
           navigate(`/cases/${latest.disputeId}`)
           return
         }
       }
+      if (!orderResult.ok) {
+        setMissing(true)
+        setReady(true)
+        return
+      }
+      setOrder(orderResult.body)
+      setLines(emptyDrafts(orderResult.body.lines))
+      setCrash(orderResult.body.crashAfterCommit)
       setReady(true)
     }
-    void openExisting()
+    void openOrder()
     return () => {
       stopped = true
     }
   }, [orderId])
 
-  if (!order) return <EmptyState title="This order was not found." />
   if (!ready) return <ListSkeleton />
+  if (missing || !order) return <EmptyState title="This order was not found." />
 
   const items = selectedItems(lines)
   const canSend = items.length > 0 && items.every((item) => item.claimType !== '')
@@ -159,8 +169,8 @@ function ClaimRow({
   draft,
   onChange,
 }: {
-  line: CatalogLine
-  lines: CatalogLine[]
+  line: ShopLine
+  lines: ShopLine[]
   currency: string
   draft: LineDraft
   onChange: (next: LineDraft) => void
@@ -178,7 +188,7 @@ function ClaimRow({
         </label>
       </td>
       <td className="px-5 py-4 text-ink">{line.quantity}</td>
-      <td className="px-5 py-4 font-mono text-ink">{formatMinor(lineAmount(line), currency)}</td>
+      <td className="px-5 py-4 font-mono text-ink">{formatMinor(line.quantity * line.unitPriceMinor, currency)}</td>
       <td className="px-5 py-4 text-ink">{lineStatusLabel(line)}</td>
       <td className="px-5 py-4 text-ink">
         <select
@@ -197,7 +207,7 @@ function ClaimRow({
   )
 }
 
-function emptyDrafts(lines: CatalogLine[]): Record<string, LineDraft> {
+function emptyDrafts(lines: ShopLine[]): Record<string, LineDraft> {
   const drafts: Record<string, LineDraft> = {}
   for (const line of lines) drafts[line.lineId] = { checked: false, claimType: '' }
   return drafts

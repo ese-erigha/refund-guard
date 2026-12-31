@@ -1,9 +1,14 @@
 import { CHAOS_MODE, READ_TOOL, SHIPMENT_EVENT, SHIPMENT_STATUS, TOOL_ERROR_CODE } from 'refund-guard-domain'
-import { buildScenarios, STALE_REFERENCE_NOW, type Scenario } from './catalog.ts'
+import { buildScenarios, type Scenario } from './catalog.ts'
 
-export { STALE_REFERENCE_NOW, buildScenarios }
+export { STALE_REFERENCE_NOW, buildScenarios, SHOP_ORDER } from './catalog.ts'
+export type { Commerce } from './commerce.ts'
+export { D1Commerce, type SqlDatabase } from './d1.ts'
+export type { ShopLine, ShopOrder } from './shop-order.ts'
+import type { Commerce } from './commerce.ts'
 import { createMemoryStore } from './memory-store.ts'
 import { executeRefund, type RefundRequest } from './refund.ts'
+import { isShopOrder, shopOrderFromScenario, type ShopOrder } from './shop-order.ts'
 
 export type OrderView = {
   orderId: string
@@ -45,61 +50,59 @@ export type ToolResponse<T> = ToolOk<T> | ToolFail
 
 type Chaos = { tool: string; mode: string; remaining: number }
 
-export class MemoryCommerce {
+export class MemoryCommerce implements Commerce {
   private readonly scenarios = new Map<string, Scenario[]>()
   private readonly ledgers = new Map<string, ReturnType<typeof createMemoryStore>>()
   private readonly chaos = new Map<string, Chaos>()
 
-  seedSandbox(tenantId: string): void {
+  async seedSandbox(tenantId: string): Promise<void> {
     this.scenarios.set(tenantId, buildScenarios())
     this.ledgers.set(tenantId, createMemoryStore(0))
   }
 
-  deleteTenant(tenantId: string): void {
+  async deleteTenant(tenantId: string): Promise<void> {
     this.scenarios.delete(tenantId)
     this.ledgers.delete(tenantId)
   }
 
-  setChaosRule(tenantId: string, tool: string, mode: string, remaining: number): void {
+  async setChaosRule(tenantId: string, tool: string, mode: string, remaining: number): Promise<void> {
     this.chaos.set(`${tenantId}:${tool}`, { tool, mode, remaining })
   }
 
-  scenario(tenantId: string, scenarioId: string): Scenario | null {
+  async scenario(tenantId: string, scenarioId: string): Promise<Scenario | null> {
     return this.scenarios.get(tenantId)?.find((item) => item.id === scenarioId) ?? null
   }
 
-  listScenarios(tenantId: string): Scenario[] {
+  async listScenarios(tenantId: string): Promise<Scenario[]> {
     return this.scenarios.get(tenantId) ?? []
   }
 
-  getOrder(tenantId: string, orderId: string): ToolResponse<OrderView> {
+  async listOrders(tenantId: string): Promise<OrderView[]> {
+    const scenarios = this.scenarios.get(tenantId) ?? []
+    return scenarios.map((scenario) => this.orderView(tenantId, scenario))
+  }
+
+  async listShopOrders(tenantId: string): Promise<ShopOrder[]> {
+    const scenarios = this.scenarios.get(tenantId) ?? []
+    return scenarios.filter((scenario) => isShopOrder(scenario.orderId)).map((scenario) => shopOrderFromScenario(scenario, this.refunded(tenantId, scenario.orderId)))
+  }
+
+  async getShopOrder(tenantId: string, orderId: string): Promise<ShopOrder | null> {
+    if (!isShopOrder(orderId)) return null
+    const scenario = this.findOrder(tenantId, orderId)
+    if (!scenario) return null
+    return shopOrderFromScenario(scenario, this.refunded(tenantId, orderId))
+  }
+
+  async getOrder(tenantId: string, orderId: string): Promise<ToolResponse<OrderView>> {
     const blocked = this.takeChaos(tenantId, READ_TOOL.GET_ORDER)
     if (blocked) return blocked as ToolResponse<OrderView>
     const scenario = this.findOrder(tenantId, orderId)
     if (!scenario) return missing('The order was not found.')
-    const refundedMinor = this.refunded(tenantId, orderId)
-    return {
-      ok: true,
-      data: {
-        orderId: scenario.orderId,
-        userId: scenario.userId,
-        currency: scenario.currency,
-        placedAt: scenario.placedAt,
-        totalMinor: total(scenario),
-        refundedMinor,
-        lines: scenario.lines.map((item) => ({
-          lineId: item.id,
-          sku: item.sku,
-          description: item.description,
-          quantity: item.quantity,
-          unitPriceMinor: item.unitPriceMinor,
-          trackingId: item.trackingId,
-        })),
-      },
-    }
+    return { ok: true, data: this.orderView(tenantId, scenario) }
   }
 
-  getShipment(tenantId: string, trackingId: string): ToolResponse<ShipmentView> {
+  async getShipment(tenantId: string, trackingId: string): Promise<ToolResponse<ShipmentView>> {
     const blocked = this.takeChaos(tenantId, READ_TOOL.GET_SHIPMENT_TRACKING)
     if (blocked) return blocked as ToolResponse<ShipmentView>
     const scenario = this.findBox(tenantId, trackingId)
@@ -119,7 +122,7 @@ export class MemoryCommerce {
     }
   }
 
-  getRisk(tenantId: string, userId: string): ToolResponse<RiskView> {
+  async getRisk(tenantId: string, userId: string): Promise<ToolResponse<RiskView>> {
     const blocked = this.takeChaos(tenantId, READ_TOOL.GET_USER_RISK_PROFILE)
     if (blocked) return blocked as ToolResponse<RiskView>
     const scenario = this.scenarios.get(tenantId)?.find((item) => item.userId === userId)
@@ -135,7 +138,7 @@ export class MemoryCommerce {
     }
   }
 
-  refund(input: RefundRequest): ToolResponse<{ refundId: string; amountMinor: number; currency: string; idempotencyKey: string; createdAt: number }> {
+  async refund(input: RefundRequest): Promise<ToolResponse<{ refundId: string; amountMinor: number; currency: string; idempotencyKey: string; createdAt: number }>> {
     const blocked = this.takeChaos(input.tenantId, 'execute_refund')
     if (blocked) return blocked as ToolResponse<{ refundId: string; amountMinor: number; currency: string; idempotencyKey: string; createdAt: number }>
     const order = this.findOrder(input.tenantId, input.orderId)
@@ -151,6 +154,25 @@ export class MemoryCommerce {
     const result = executeRefund(store, input)
     if (!result.ok) return result
     return { ok: true, data: result.data, replayed: result.replayed }
+  }
+
+  private orderView(tenantId: string, scenario: Scenario): OrderView {
+    return {
+      orderId: scenario.orderId,
+      userId: scenario.userId,
+      currency: scenario.currency,
+      placedAt: scenario.placedAt,
+      totalMinor: total(scenario),
+      refundedMinor: this.refunded(tenantId, scenario.orderId),
+      lines: scenario.lines.map((item) => ({
+        lineId: item.id,
+        sku: item.sku,
+        description: item.description,
+        quantity: item.quantity,
+        unitPriceMinor: item.unitPriceMinor,
+        trackingId: item.trackingId,
+      })),
+    }
   }
 
   private ledger(tenantId: string): ReturnType<typeof createMemoryStore> {

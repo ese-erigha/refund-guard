@@ -32,14 +32,14 @@ const BRIEF_STUB = {
   GROUND: 'ground',
 } as const
 
-function world() {
+async function world() {
   const commerce = new MemoryCommerce()
-  commerce.seedSandbox('tenant-1')
+  await commerce.seedSandbox('tenant-1')
   return commerce
 }
 
-function bodyFor(commerce: MemoryCommerce, scenarioId: string, disputeId: string) {
-  const scenario = commerce.scenario('tenant-1', scenarioId)
+async function bodyFor(commerce: MemoryCommerce, scenarioId: string, disputeId: string) {
+  const scenario = await commerce.scenario('tenant-1', scenarioId)
   if (!scenario) throw new Error('missing scenario')
   return {
     disputeId,
@@ -58,7 +58,7 @@ async function launch(
 ) {
   const runInput = {
     tenantId: 'tenant-1',
-    body: bodyFor(commerce, scenarioId, disputeId),
+    body: await bodyFor(commerce, scenarioId, disputeId),
     now: STALE_REFERENCE_NOW,
     modelMode: extras.mode === MODEL_MODE.LIVE ? MODEL_MODE.LIVE : MODEL_MODE.SCRIPTED,
     budgetSpent: false,
@@ -206,7 +206,7 @@ function reply(text: string): ModelReply {
 
 describe('scripted runs', () => {
   it('when a lost mug is scripted, then the run refunds after three reads', async () => {
-    const commerce = world()
+    const commerce = await world()
     const run = await launch(commerce, 'lost-mug', 'd-mug')
     assert.equal(run.status, RUN_STATUS.COMPLETED)
     assert.equal(run.outcome, OUTCOME.REFUNDED)
@@ -216,7 +216,7 @@ describe('scripted runs', () => {
   })
 
   it('when the lamp is over the limit, then the run waits and the ledger is empty', async () => {
-    const commerce = world()
+    const commerce = await world()
     const run = await launch(commerce, 'lamp', 'd-lamp')
     assert.equal(run.status, RUN_STATUS.AWAITING_APPROVAL)
     assert.equal(run.policyReasons.includes(POLICY_REASON.AMOUNT_OVER_LIMIT), true)
@@ -228,10 +228,10 @@ describe('scripted runs', () => {
   })
 
   it('when a waiting run is saved, then the brief is already stored', async () => {
-    const commerce = world()
+    const commerce = await world()
     const runInput = {
       tenantId: 'tenant-1',
-      body: bodyFor(commerce, 'lamp', 'd-lamp-brief'),
+      body: await bodyFor(commerce, 'lamp', 'd-lamp-brief'),
       now: STALE_REFERENCE_NOW,
       modelMode: MODEL_MODE.SCRIPTED,
       budgetSpent: false,
@@ -250,14 +250,14 @@ describe('scripted runs', () => {
   })
 
   it('when the claim is stale and high risk, then the run denies it', async () => {
-    const commerce = world()
+    const commerce = await world()
     const run = await launch(commerce, 'stale-fraud', 'd-stale')
     assert.equal(run.outcome, OUTCOME.DENIED)
     assert.equal(run.policyDecision, POLICY_DECISION.AUTO_DENY)
   })
 
   it('when the planner never proposes, then the run fails after a repeated bad order id', async () => {
-    const commerce = world()
+    const commerce = await world()
     const plan = (run: RunRecord): Plan => {
       if (!run.order) return { type: MODEL_ANSWER.CALL_TOOL, tool: READ_TOOL.GET_ORDER, args: { orderId: 'order-lost-mug' } }
       if (!run.shipments['box-mug']) return { type: MODEL_ANSWER.CALL_TOOL, tool: READ_TOOL.GET_SHIPMENT_TRACKING, args: { trackingId: 'box-mug' } }
@@ -269,7 +269,7 @@ describe('scripted runs', () => {
   })
 
   it('when the planner reads the order again, then the second read is refused', async () => {
-    const commerce = world()
+    const commerce = await world()
     const plan = (run: RunRecord): Plan => {
       if (!run.order) return { type: MODEL_ANSWER.CALL_TOOL, tool: READ_TOOL.GET_ORDER, args: { orderId: 'order-lost-mug' } }
       return { type: MODEL_ANSWER.CALL_TOOL, tool: READ_TOOL.GET_ORDER, args: { orderId: 'order-lost-mug' } }
@@ -279,7 +279,7 @@ describe('scripted runs', () => {
   })
 
   it('when the planner asks for another order, then nothing is read', async () => {
-    const commerce = world()
+    const commerce = await world()
     const plan = (): Plan => {
       const args = { orderId: 'other-order' }
       const next: Plan = { type: MODEL_ANSWER.CALL_TOOL, tool: READ_TOOL.GET_ORDER, args }
@@ -291,14 +291,14 @@ describe('scripted runs', () => {
   })
 
   it('when two boxes are claimed, then both boxes are read', async () => {
-    const commerce = world()
+    const commerce = await world()
     const run = await launch(commerce, 'two-box', 'd-two')
     const boxes = run.steps.filter((step) => step.name === READ_TOOL.GET_SHIPMENT_TRACKING && step.status === STEP_STATUS.SUCCEEDED)
     assert.equal(boxes.length, 2)
   })
 
   it('when a proposal names the box, then the proposal is refused', async () => {
-    const commerce = world()
+    const commerce = await world()
     const plan = (run: RunRecord): Plan => {
       if (!run.order) {
         const args = { orderId: run.input.orderId }
@@ -329,7 +329,7 @@ describe('scripted runs', () => {
   })
 
   it('when a refused box proposal is followed by the line id, then the run refunds', async () => {
-    const commerce = world()
+    const commerce = await world()
     const plan = (run: RunRecord): Plan => {
       if (!run.order) {
         const args = { orderId: run.input.orderId }
@@ -359,7 +359,7 @@ describe('scripted runs', () => {
   })
 
   it('when the complaint is gibberish and the model hands off, then the run waits for a person', async () => {
-    const commerce = world()
+    const commerce = await world()
     const plan = (run: RunRecord): Plan => {
       if (!run.order) {
         const args = { orderId: run.input.orderId }
@@ -408,7 +408,7 @@ describe('scripted runs', () => {
   })
 
   it('when a live claim read finds no claim, then a later proposal is refused', async () => {
-    const commerce = world()
+    const commerce = await world()
     const stub = new GibberishStub()
     const body = {
       disputeId: 'd-live-gibberish',
@@ -435,7 +435,7 @@ describe('scripted runs', () => {
   })
 
   it('when a live proposal changes the stored claim, then the proposal is refused', async () => {
-    const commerce = world()
+    const commerce = await world()
     const stub = new ChangedClaimStub()
     const run = await launch(commerce, 'lost-mug', 'd-claim-lock', {
       mode: MODEL_MODE.LIVE,
@@ -449,7 +449,7 @@ describe('scripted runs', () => {
   })
 
   it('when a live comment conflicts with the claim, then the box is read before the handoff', async () => {
-    const commerce = world()
+    const commerce = await world()
     const stub = new ConflictStub()
     const body = {
       disputeId: 'd-comment-conflict',
@@ -480,7 +480,7 @@ describe('scripted runs', () => {
   })
 
   it('when a handoff reason names a tracking id, then the handoff is refused', async () => {
-    const commerce = world()
+    const commerce = await world()
     const plan = (run: RunRecord): Plan => {
       if (!run.order) {
         const args = { orderId: run.input.orderId }
@@ -502,7 +502,7 @@ describe('scripted runs', () => {
   })
 
   it('when a handoff names a line that is not on the order, then the handoff is refused', async () => {
-    const commerce = world()
+    const commerce = await world()
     const plan = (run: RunRecord): Plan => {
       if (!run.order) {
         const args = { orderId: run.input.orderId }
@@ -524,7 +524,7 @@ describe('scripted runs', () => {
   })
 
   it('when the cups are ambiguous, then the run hands off without a pending action', async () => {
-    const commerce = world()
+    const commerce = await world()
     const run = await launch(commerce, 'two-cups', 'd-cups')
     assert.equal(run.status, RUN_STATUS.AWAITING_APPROVAL)
     assert.equal(run.policyReasons.includes(POLICY_REASON.AGENT_REQUESTED_HUMAN), true)
@@ -537,8 +537,8 @@ describe('scripted runs', () => {
   })
 
   it('when two reads time out and the third works, then the trace shows three attempts', async () => {
-    const commerce = world()
-    commerce.setChaosRule('tenant-1', READ_TOOL.GET_ORDER, CHAOS_MODE.TIMEOUT, 2)
+    const commerce = await world()
+    await commerce.setChaosRule('tenant-1', READ_TOOL.GET_ORDER, CHAOS_MODE.TIMEOUT, 2)
     const run = await launch(commerce, 'lost-mug', 'd-retry')
     const attempts = run.steps.filter((step) => step.name === READ_TOOL.GET_ORDER && step.status === STEP_STATUS.FAILED)
     assert.equal(attempts.length, 2)
@@ -546,7 +546,7 @@ describe('scripted runs', () => {
   })
 
   it('when a refund commits and the run crashes, then the replay has one ledger row', async () => {
-    const commerce = world()
+    const commerce = await world()
     const run = await launch(commerce, 'lost-mug', 'd-crash', { crash: true })
     assert.equal(run.status, RUN_STATUS.RUNNING)
     await drive(run, commerce, planScripted)
@@ -556,7 +556,7 @@ describe('scripted runs', () => {
   })
 
   it('when a crash happens inside one launch, then the replay finishes the refund', async () => {
-    const commerce = world()
+    const commerce = await world()
     const saved: { run: RunRecord | null } = { run: null }
     const result = await performLaunch(
       {
@@ -573,7 +573,7 @@ describe('scripted runs', () => {
   })
 
   it('when a custom complaint crashes after the refund, then the replay finishes it', async () => {
-    const commerce = world()
+    const commerce = await world()
     const saved: { run: RunRecord | null } = { run: null }
     const claim = { remedy: REMEDY.REFUND, items: [{ lineId: 'mug', claimType: CLAIM_TYPE.LOST }] }
     const slot = {
@@ -605,7 +605,7 @@ describe('scripted runs', () => {
   })
 
   it('when a complaint is posted, then the saved run is still pending', async () => {
-    const commerce = world()
+    const commerce = await world()
     const saved: { run: RunRecord | null } = { run: null }
     const result = await performPost(
       {
@@ -633,7 +633,7 @@ describe('scripted runs', () => {
   })
 
   it('when a paused lamp is approved, then one refund is stored', async () => {
-    const commerce = world()
+    const commerce = await world()
     const run = await launch(commerce, 'lamp', 'd-approve')
     const version = run.version
     const result = await resume(run, commerce, OPERATOR_DECISION.APPROVE, version, undefined, undefined)
@@ -642,7 +642,7 @@ describe('scripted runs', () => {
   })
 
   it('when a paused lamp is rejected, then the ledger stays empty', async () => {
-    const commerce = world()
+    const commerce = await world()
     const run = await launch(commerce, 'lamp', 'd-reject')
     const result = await resume(run, commerce, OPERATOR_DECISION.REJECT, run.version, 'No', undefined)
     assert.equal(result.status, 200)
@@ -650,7 +650,7 @@ describe('scripted runs', () => {
   })
 
   it('when a handoff is approved without a line, then the call returns 400', async () => {
-    const commerce = world()
+    const commerce = await world()
     const run = await launch(commerce, 'two-cups', 'd-cups-empty')
     const result = await resume(run, commerce, OPERATOR_DECISION.APPROVE, run.version, undefined, undefined)
     assert.equal(result.status, 400)
@@ -658,7 +658,7 @@ describe('scripted runs', () => {
   })
 
   it('when a handoff is approved with one cup, then one refund is stored', async () => {
-    const commerce = world()
+    const commerce = await world()
     const run = await launch(commerce, 'two-cups', 'd-cups-one')
     const result = await resume(run, commerce, OPERATOR_DECISION.APPROVE, run.version, undefined, ['cup-a'])
     assert.equal(result.status, 200)
@@ -671,7 +671,7 @@ describe('scripted runs', () => {
   })
 
   it('when a live brief call fails, then the template is stored and the step count stays the same', async () => {
-    const commerce = world()
+    const commerce = await world()
     const stub = new CupStub(BRIEF_STUB.FAIL)
     const run = await launch(commerce, 'two-cups', 'd-brief-fail', { mode: MODEL_MODE.LIVE, plan: (record) => planLive(record, stub), client: stub })
     assert.equal(run.status, RUN_STATUS.AWAITING_APPROVAL)
@@ -680,7 +680,7 @@ describe('scripted runs', () => {
   })
 
   it('when a live brief cites the cup price, then the brief is grounded and the step count stays the same', async () => {
-    const commerce = world()
+    const commerce = await world()
     const stub = new CupStub(BRIEF_STUB.GROUND)
     const run = await launch(commerce, 'two-cups', 'd-brief-ok', { mode: MODEL_MODE.LIVE, plan: (record) => planLive(record, stub), client: stub })
     assert.equal(run.status, RUN_STATUS.AWAITING_APPROVAL)
@@ -689,12 +689,12 @@ describe('scripted runs', () => {
   })
 
   it('when the budget is spent, then a live run uses the scripted planner', async () => {
-    const commerce = world()
-    const scenario = commerce.scenario('tenant-1', 'lost-mug')
+    const commerce = await world()
+    const scenario = await commerce.scenario('tenant-1', 'lost-mug')
     if (!scenario) throw new Error('missing')
     const runInput = {
       tenantId: 'tenant-1',
-      body: bodyFor(commerce, 'lost-mug', 'd-budget'),
+      body: await bodyFor(commerce, 'lost-mug', 'd-budget'),
       now: STALE_REFERENCE_NOW,
       modelMode: MODEL_MODE.LIVE,
       budgetSpent: true,

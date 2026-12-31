@@ -6,6 +6,7 @@ import { DurableSpendClient, type SpendNamespace } from './engine/spend-guard.ts
 import { projectDispute, type DisputeMessage } from './engine/project-dispute.ts'
 import { DurableRunDirectory, type DisputeRunNamespace, type EventQueue } from './engine/run-directory.ts'
 import { D1TenantDirectory, type SqlDatabase } from './engine/tenant-directory.ts'
+import { D1Commerce } from 'commerce'
 import { Shop } from './shop.ts'
 
 export { DisputeRun, SpendGuard }
@@ -59,6 +60,7 @@ function openShop(env: WorkerEnv): Shop {
     tenants: new D1TenantDirectory(env.ENGINE_DB),
     runs: new DurableRunDirectory(env.DISPUTE_RUN, env.EVENTS ?? null),
     index: env.ENGINE_DB,
+    commerce: env.COMMERCE_DB ? new D1Commerce(env.COMMERCE_DB) : undefined,
   }
   const budget = Number(env.MODEL_DAILY_BUDGET_MICROS_DEMO ?? '0')
   return new Shop(env.EVAL_TOKEN ?? '', env.SESSION_SIGNING_KEY ?? '', stores, {

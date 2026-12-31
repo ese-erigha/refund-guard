@@ -1,5 +1,5 @@
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
-import { buildScenarios } from 'commerce'
+import { MemoryCommerce, type Commerce } from 'commerce'
 import { ERROR_CODE, HTTP_METHOD, MODEL_MODE, POLICY_PROSE, POLICY_STATUS, SANDBOX_MAX_RUNS, SANDBOX_TTL_HOURS, extractPolicy, readPolicyText, renderPolicyPdf } from 'refund-guard-domain'
 import { LIST_LIMIT, listDisputes } from './engine/project-dispute.ts'
 import { MemoryTenantDirectory, type PolicyRow, type SqlDatabase, type TenantDirectory, type TenantRow } from './engine/tenant-directory.ts'
@@ -12,6 +12,7 @@ type ShopStores = {
   tenants: TenantDirectory
   runs: RunDirectory
   index?: SqlDatabase
+  commerce?: Commerce
 }
 
 type CreateLimiter = {
@@ -39,13 +40,15 @@ export class Shop {
   private readonly tenants: TenantDirectory
   private readonly runs: RunDirectory
   private readonly index: SqlDatabase | null
+  private readonly commerce: Commerce
   private readonly guards: ShopGuards
 
   constructor(evalToken: string, signingKey: string, stores?: ShopStores, guards?: ShopGuards) {
     this.evalToken = evalToken
     this.signingKey = signingKey
+    this.commerce = stores?.commerce ?? commerceFrom(stores?.runs)
     this.tenants = stores?.tenants ?? new MemoryTenantDirectory()
-    this.runs = stores?.runs ?? new MemoryRunDirectory()
+    this.runs = stores?.runs ?? new MemoryRunDirectory(memoryCommerce(this.commerce))
     this.index = stores?.index ?? null
     this.guards = guards ?? {}
   }
@@ -70,7 +73,23 @@ export class Shop {
   async listOrders(token: string, now: number): Promise<{ status: number; body: unknown }> {
     const sandbox = await this.readTenant(token, now)
     if (!sandbox.ok) return sandbox
-    return { status: 200, body: { orders: demoOrders() } }
+    await this.ensureShop(sandbox.tenant.id)
+    const orders = await this.commerce.listShopOrders(sandbox.tenant.id)
+    return { status: 200, body: { orders } }
+  }
+
+  async getOrder(token: string, orderId: string, now: number): Promise<{ status: number; body: unknown }> {
+    const sandbox = await this.readTenant(token, now)
+    if (!sandbox.ok) return sandbox
+    await this.ensureShop(sandbox.tenant.id)
+    const order = await this.commerce.getShopOrder(sandbox.tenant.id, orderId)
+    if (!order) return fail(404, ERROR_CODE.NOT_FOUND, 'The order was not found.')
+    return { status: 200, body: order }
+  }
+
+  private async ensureShop(tenantId: string): Promise<void> {
+    const seeded = await this.commerce.listScenarios(tenantId)
+    if (seeded.length === 0) await this.commerce.seedSandbox(tenantId)
   }
 
   async consumePublicMcpCall(now: number): Promise<{ allowed: true } | { allowed: false; retryAfterSeconds: number }> {
@@ -102,6 +121,7 @@ export class Shop {
       reviewReason: null,
     }
     await this.tenants.insert(row, policy)
+    await this.commerce.seedSandbox(id)
     return { status: 201, body: { sandboxToken: signToken(id, expiresAt, this.signingKey), expiresAt } }
   }
 
@@ -233,6 +253,16 @@ export class Shop {
   }
 }
 
+function commerceFrom(runs: RunDirectory | undefined): Commerce {
+  if (runs instanceof MemoryRunDirectory) return runs.commerce
+  return new MemoryCommerce()
+}
+
+function memoryCommerce(commerce: Commerce): MemoryCommerce {
+  if (commerce instanceof MemoryCommerce) return commerce
+  return new MemoryCommerce()
+}
+
 function parseCursor(cursor: string | null): { updatedAt: number; disputeId: string } | null {
   if (cursor === null || cursor.length === 0) return null
   const split = cursor.indexOf('|')
@@ -263,40 +293,6 @@ async function verifyTurnstileToken(token: string, secret: string): Promise<bool
 
 function fail(status: number, code: string, message: string): { status: number; body: unknown } {
   return { status, body: { error: { code, message } } }
-}
-
-const DEMO_ORDER = {
-  MUG: 'order-lost-mug',
-  LAMP: 'order-lamp',
-  TWO_BOX: 'order-two-box',
-  CUPS: 'order-two-cups',
-  STALE: 'order-stale',
-  CRASH: 'order-crash',
-  BUDGET: 'order-budget',
-} as const
-
-function demoOrders(): {
-  orderId: string
-  userId: string
-  currency: string
-  placedAt: number
-  lines: { lineId: string; description: string; quantity: number; unitPriceMinor: number }[]
-}[] {
-  const wanted = new Set<string>(Object.values(DEMO_ORDER))
-  return buildScenarios()
-    .filter((scenario) => wanted.has(scenario.orderId))
-    .map((scenario) => ({
-      orderId: scenario.orderId,
-      userId: scenario.userId,
-      currency: scenario.currency,
-      placedAt: scenario.placedAt,
-      lines: scenario.lines.map((line) => ({
-        lineId: line.id,
-        description: line.description,
-        quantity: line.quantity,
-        unitPriceMinor: line.unitPriceMinor,
-      })),
-    }))
 }
 
 function signToken(id: string, expiresAt: number, signingKey: string): string {

@@ -5,14 +5,14 @@ import { HTTP_METHOD } from 'refund-guard-domain'
 
 import { answerRequest } from './fixture-routes.ts'
 
-/** Serves /health and /api/v1 from fixtures so the screens need no API process. */
+/** Serves /health, /api/v1, and /mcp from fixtures so the screens need no API process. */
 export function fixtureApi(): Plugin {
   return {
     name: 'fixture-api',
     configureServer(server) {
       server.middlewares.use((request, response, next) => {
         const path = request.url ?? '/'
-        if (path !== '/health' && !path.startsWith('/api/v1') && !path.startsWith('/health?')) {
+        if (path !== '/health' && path !== '/mcp' && !path.startsWith('/api/v1') && !path.startsWith('/health?') && !path.startsWith('/mcp?')) {
           next()
           return
         }
@@ -31,6 +31,7 @@ async function serveFixture(request: IncomingMessage, response: ServerResponse):
     search: url.search,
     body,
     now: Date.now(),
+    authorization: request.headers.authorization,
   }
   const fixtureResponse = answerRequest(call)
   const headers: Record<string, string> = {}

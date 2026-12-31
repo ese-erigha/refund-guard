@@ -83,6 +83,16 @@ function mountShop(app: Hono, shop: Shop): void {
     if (result.status === 429) c.header('Retry-After', '60')
     return c.json(result.body, result.status as 201)
   })
+  app.get('/api/v1/orders', async (c) => {
+    const token = bearer(c.req.header('Authorization'))
+    const result = await shop.listOrders(token, Date.now())
+    return c.json(result.body, result.status as 200)
+  })
+  app.get('/api/v1/orders/:orderId', async (c) => {
+    const token = bearer(c.req.header('Authorization'))
+    const result = await shop.getOrder(token, c.req.param('orderId'), Date.now())
+    return c.json(result.body, result.status as 200)
+  })
   app.post('/api/v1/scenarios/:scenarioId/runs', async (c) => {
     const token = bearer(c.req.header('Authorization'))
     const body = await readJson(c.req)

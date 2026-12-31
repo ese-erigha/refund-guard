@@ -48,7 +48,7 @@ import {
   type RunStatus,
   isMember,
 } from 'refund-guard-domain'
-import { carrierException, type MemoryCommerce, type OrderView, type ShipmentView } from 'commerce'
+import { carrierException, type Commerce, type OrderView, type ShipmentView } from 'commerce'
 import { briefSources, groundingFailure, parseBrief, templateBrief, type ReviewerBrief } from './brief.ts'
 
 export type BriefClient = {
@@ -209,7 +209,7 @@ export function createRun(input: {
 
 export async function drive(
   run: RunRecord,
-  commerce: MemoryCommerce,
+  commerce: Commerce,
   plan: (run: RunRecord) => Plan | Promise<Plan> = (record) => planScripted(record),
   client?: BriefClient,
   onProgress?: (run: RunRecord) => Promise<void>,
@@ -306,7 +306,7 @@ function invalidPlan(): Plan {
 
 export async function resume(
   run: RunRecord,
-  commerce: MemoryCommerce,
+  commerce: Commerce,
   decision: string,
   expectedVersion: number,
   reason: string | undefined,
@@ -707,7 +707,7 @@ function startStoredAction(run: RunRecord, action: PendingAction): void {
   addStep(run, actionStep)
 }
 
-async function finishTool(run: RunRecord, commerce: MemoryCommerce, open: StepRecord): Promise<void> {
+async function finishTool(run: RunRecord, commerce: Commerce, open: StepRecord): Promise<void> {
   if (open.name === ACTION_TYPE.REFUND || open.name === REMEDY.REFUND) {
     await finishRefund(run, commerce, open)
     return
@@ -741,7 +741,7 @@ async function finishTool(run: RunRecord, commerce: MemoryCommerce, open: StepRe
   addStep(run, retryStep)
 }
 
-async function finishRefund(run: RunRecord, commerce: MemoryCommerce, open: StepRecord): Promise<void> {
+async function finishRefund(run: RunRecord, commerce: Commerce, open: StepRecord): Promise<void> {
   const action = run.pendingAction
   if (!action || !run.order) {
     fail(run, FAILURE_REASON.CONTRACT_VIOLATION)
@@ -756,7 +756,7 @@ async function finishRefund(run: RunRecord, commerce: MemoryCommerce, open: Step
     idempotencyKey: action.idempotencyKey,
     now: run.now,
   }
-  const result = commerce.refund(refundInput)
+  const result = await commerce.refund(refundInput)
   if (!result.ok) {
     closeStep(run, open, STEP_STATUS.FAILED, null, result.error.code, result.error.message)
     if (result.error.retryable && open.attempt <= TOOL_MAX_RETRIES) {
@@ -773,7 +773,7 @@ async function finishRefund(run: RunRecord, commerce: MemoryCommerce, open: Step
       addStep(run, refundRetry)
       return
     }
-    const again = commerce.refund(refundInput)
+    const again = await commerce.refund(refundInput)
     if (again.ok) {
       closeStep(run, open, STEP_STATUS.SUCCEEDED, again.data, null, null)
       run.outcome = OUTCOME.REFUNDED
@@ -808,20 +808,20 @@ const CALL_RESULT = {
   DRIFT: 'drift',
 } as const
 
-async function readTool(run: RunRecord, commerce: MemoryCommerce, open: StepRecord): Promise<
+async function readTool(run: RunRecord, commerce: Commerce, open: StepRecord): Promise<
   { kind: typeof CALL_RESULT.OK; data: unknown } | { kind: typeof CALL_RESULT.FAIL; code: string; message: string; retryable: boolean } | { kind: typeof CALL_RESULT.DRIFT }
 > {
   const input = open.input as { orderId?: string; trackingId?: string; userId?: string }
   if (open.name === READ_TOOL.GET_ORDER && input.orderId) {
-    const result = commerce.getOrder(run.tenantId, input.orderId)
+    const result = await commerce.getOrder(run.tenantId, input.orderId)
     return classify(result)
   }
   if (open.name === READ_TOOL.GET_SHIPMENT_TRACKING && input.trackingId) {
-    const result = commerce.getShipment(run.tenantId, input.trackingId)
+    const result = await commerce.getShipment(run.tenantId, input.trackingId)
     return classify(result)
   }
   if (open.name === READ_TOOL.GET_USER_RISK_PROFILE && input.userId) {
-    const result = commerce.getRisk(run.tenantId, input.userId)
+    const result = await commerce.getRisk(run.tenantId, input.userId)
     return classify(result)
   }
   return { kind: CALL_RESULT.FAIL, code: TOOL_ERROR_CODE.NOT_FOUND, message: 'The tool is unknown.', retryable: false }
@@ -857,7 +857,7 @@ function remember(run: RunRecord, name: string | null, data: unknown): void {
   }
 }
 
-async function decide(run: RunRecord, commerce: MemoryCommerce, output: Extract<Plan, { type: typeof MODEL_ANSWER.PROPOSE_RESOLUTION }>): Promise<void> {
+async function decide(run: RunRecord, commerce: Commerce, output: Extract<Plan, { type: typeof MODEL_ANSWER.PROPOSE_RESOLUTION }>): Promise<void> {
   if (!run.order) return
   const items = output.items.map((item) => {
     const line = run.order?.lines.find((entry) => entry.lineId === item.lineId)

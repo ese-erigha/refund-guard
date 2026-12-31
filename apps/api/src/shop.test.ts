@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { CLAIM_TYPE, HTTP_METHOD, MODEL_MODE, OUTCOME, RUN_STATUS } from 'refund-guard-domain'
+import { CLAIM_TYPE, HTTP_METHOD, MODEL_MODE, OUTCOME, RUN_STATUS, SHIPMENT_STATUS } from 'refund-guard-domain'
 import { MemorySpendGuard } from './engine/spend-guard.ts'
 import { MemoryRunDirectory } from './engine/run-directory.ts'
 import { MemoryTenantDirectory } from './engine/tenant-directory.ts'
@@ -172,6 +172,28 @@ describe('sandbox routes', () => {
     const body = read.body as { outcome: string; budgetFallback: boolean }
     assert.equal(body.outcome, OUTCOME.REFUNDED)
     assert.equal(body.budgetFallback, true)
+  })
+
+  it('when a sandbox lists orders, then the visitor sees the seven shop orders', async () => {
+    const app = createApp(ORIGIN, shop())
+    const created = await app.request('http://localhost/api/v1/sandboxes', { method: HTTP_METHOD.POST, headers: { 'X-Eval-Token': 'eval-token' } })
+    const token = ((await created.json()) as { sandboxToken: string }).sandboxToken
+    const response = await app.request('http://localhost/api/v1/orders', { headers: { Authorization: `Bearer ${token}` } })
+    const body = (await response.json()) as { orders: { orderId: string }[] }
+    assert.equal(response.status, 200)
+    assert.equal(body.orders.length, 7)
+    assert.equal(body.orders.some((order) => order.orderId === 'order-lost-mug'), true)
+  })
+
+  it('when a sandbox reads one order, then the lines include the box status', async () => {
+    const app = createApp(ORIGIN, shop())
+    const created = await app.request('http://localhost/api/v1/sandboxes', { method: HTTP_METHOD.POST, headers: { 'X-Eval-Token': 'eval-token' } })
+    const token = ((await created.json()) as { sandboxToken: string }).sandboxToken
+    const response = await app.request('http://localhost/api/v1/orders/order-lost-mug', { headers: { Authorization: `Bearer ${token}` } })
+    const body = (await response.json()) as { orderId: string; lines: { boxStatus: string }[] }
+    assert.equal(response.status, 200)
+    assert.equal(body.orderId, 'order-lost-mug')
+    assert.equal(body.lines[0]?.boxStatus, SHIPMENT_STATUS.LOST)
   })
 
   it('when the token is forged, then the dispute route returns 401', async () => {
