@@ -8,6 +8,7 @@
     "types": ["vite/client", "node"],
     "strict": true,
     "skipLibCheck": true,
+    "resolveJsonModule": true,
     "verbatimModuleSyntax": true,
     "moduleDetection": "force",
     "erasableSyntaxOnly": true,
@@ -18,5 +19,5 @@
     "noFallthroughCasesInSwitch": true,
     "noEmit": true
   },
-  "include": ["src", "fixtures", "vite.config.ts"]
+  "include": ["src", "fixtures", "vite.config.ts", "../evals/baseline.json"]
 }

@@ -2,6 +2,10 @@
 
 The 32 disputes run against the API before a merge. Code checks stay apart from model checks. One average does not decide the job by itself.
 
+The longer order is in [agent-evaluation-playbook.md](agent-evaluation-playbook.md).
+
+Each dispute runs in its own sandbox. The saved case file lists the same ids as `disputes.jsonl`. The scores page reads `baseline.json`.
+
 ## The two checks
 
 A code check is stable. The job fails on a code break.
