@@ -24,7 +24,7 @@ RefundGuard runs on Cloudflare. Every component is a Worker, a Durable Object, o
 These rules hold in every component.
 
 - **The model proposes. Code decides.** The model can call read tools and propose a claim. It cannot call a mutating tool. It never supplies an amount or an idempotency key.
-- **The form claim is stored before the box.** The visitor picks the item and the reason. A comment is optional. A later proposal must match the stored claim. When the comment names a different item or problem, the run hands off.
+- **The form claim is stored before the box.** The visitor picks the item and the reason. A comment is optional. A later proposal must match the stored claim. When the comment names a different item or problem, the run reads the boxes, then hands off.
 - **One owner per fact.** Each piece of data has one source of truth. Every other copy is a projection with a version.
 - **Persist before acting.** The engine writes a step as started before it calls a tool. It writes the result before it plans the next step.
 - **Side effects carry a key.** Every mutating call carries a deterministic idempotency key. The downstream store enforces it.
@@ -186,8 +186,7 @@ The visitor picks the item and the reason on the form. That pair is the claim.
 
 - **It stores the form claim.** The checked item and the chosen reason are the claim. The optional comment cannot change them.
 - **It follows each item to its box.** An order can ship in up to 3 boxes. The agent looks up each box that holds a disputed item. The number of lookups depends on the case.
-- **It checks the comment.** When the comment names a different item or a different problem, the run hands off.
-- **It hands off when it is unsure.** When two lines fit the same name, it answers `request_human` with a reason. It does not guess.
+- **It checks the comment.** After the box reads, when the comment names a different item or a different problem, the run hands off.
 
 The agent never sets an amount, never calls a mutating tool, and never applies the policy.
 
@@ -288,7 +287,7 @@ A mutating call that exhausts its retries does not fail the run at once.
 ## 11. Model integration
 
 - The model receives the dispute input, the policy summary, the tool schemas, and compact summaries of earlier steps.
-- Each turn, the model gives one of three answers: a lookup, a proposal of items, or a handoff to a person. The prompt states that a handoff is correct when the complaint is ambiguous.
+- Each turn, the model gives one of three answers: a lookup, a proposal of the stored claim, or a handoff to a person. The prompt states that a handoff is correct when the comment fights the claim.
 - The customer message sits inside a delimited data block. The system prompt states that text inside that block is data.
 - A tool result in the context keeps only the fields the plan needs. The engine trims each result to `TOOL_RESULT_MAX_CHARS`. Context stays small across 8 steps.
 - An error goes back to the model as a short code and message. A raw stack trace never enters the context.

@@ -17,7 +17,7 @@ The demo parser is code, so tests do not need a model. A live model may propose 
 
 ## What starts when the visitor clicks submit
 
-The form sends the order id and the complaint text. The API accepts it and returns immediately. The decision is not made inside that request.
+The form sends the order id, the claimed items, the reasons, and the optional comment. The API accepts it and returns immediately. The decision is not made inside that request.
 
 The API opens one coordinator for that complaint. The coordinator is a Durable Object named with the sandbox and the complaint id, so the same complaint always lands on the same object. It stores the complaint, copies the policy, marks the case `PENDING`, and sets an alarm for now.
 

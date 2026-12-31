@@ -482,7 +482,14 @@ function needsCommentCheck(run: RunRecord): boolean {
   if (run.modelMode !== MODEL_MODE.LIVE) return false
   if (run.claimRead?.type !== CLAIM_READ.CLAIM) return false
   if (run.commentCheck != null) return false
-  return run.input.customerMessage.trim().length > 0
+  if (run.input.customerMessage.trim().length === 0) return false
+  return readsFinished(run)
+}
+
+function readsFinished(run: RunRecord): boolean {
+  if (!succeeded(run, READ_TOOL.GET_ORDER)) return false
+  if (!succeeded(run, READ_TOOL.GET_USER_RISK_PROFILE)) return false
+  return boxesToRead(run).every((trackingId) => succeeded(run, READ_TOOL.GET_SHIPMENT_TRACKING, trackingId))
 }
 
 async function takeCommentCheck(

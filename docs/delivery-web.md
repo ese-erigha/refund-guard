@@ -33,12 +33,12 @@ Status colors: working is accent, waiting is warning, refunded is success, denie
 
 One site. The visitor files the complaint and reviews it. Submit does not open a second app.
 
-- **Orders `/`.** The seeded orders, in the shape of an order history. The columns are Item, Placed, Total, and Status. A delivered box shows Delivered, a vertical bar, and the date. A lost box shows Lost. When the boxes differ, each item keeps its own status. Two items with the same name show First and Second. After a complaint, Status shows Working, Waiting for your decision, Refunded, Denied, Rejected, or Failed. A damage report stays on the shipping note. The visitor names that in the complaint. The whole row opens the order. When that order already has a case, the row opens the case. The internal order id is not shown. Start over is in the header.
+- **Orders `/`.** The seeded orders, in the shape of an order history. The columns are Item, Placed, Total, and Status. A delivered box shows Delivered, a vertical bar, and the date. A lost box shows Lost. When the boxes differ, each item keeps its own status. Two items with the same name show First and Second. After a complaint, Status shows Working, Waiting for your decision, Refunded, Denied, Rejected, or Failed. A damage report stays on the shipping note. The visitor picks Damaged as the reason. The whole row opens the order. When that order already has a case, the row opens the case. The internal order id is not shown. Start over is in the header.
 - **Compare `/compare`.** Two saved traces of the same complaint. The left trace is a recording in which the model was allowed to refund. The right trace is the governed run. Neither trace calls the model.
-- **Eval `/evals`.** The last saved API scores and the disputes that changed. This page is not part of the short visit.
-- **Order `/orders/:orderId`.** Back to orders sits at the top. The columns are Item, Qty, Price, Status, and Reason. Each item has a checkbox. A checked item needs a reason: Lost, Damaged, or Other. Under the table is an optional comment and Send. A closed demo section explains a lookup failure. Leave it off for a normal complaint.
+- **Eval `/evals`.** The last saved API scores and the disputes that changed.
+- **Order `/orders/:orderId`.** When that order already has a case, this link opens the case. Otherwise Back to orders sits at the top. The columns are Item, Qty, Price, Status, and Reason. Each item has a checkbox. A checked item needs a reason: Lost, Damaged, or Other. Under the table is an optional comment and Send. A closed demo section explains a lookup failure. Leave it off for a normal complaint.
 - **Case `/cases/:disputeId`.** Back to orders sits at the top. The title is the item.
-  - The complaint is what the customer wrote.
+  - The claim is the item and the reason the visitor picked. The comment is optional.
   - The shipping note is what the delivery company recorded about the box. The table columns are Item, Claim, Amount, and Shipping note.
   - Why is the policy sentence.
   - What the system did is the trace. Each finished action is one line. The line names the item, the amount, and the result. A waiting case ends with why it waits and that you approve or reject. Attempt counts, timings, token counts, and the refund key stay off the lines.
@@ -81,23 +81,23 @@ Stage 3 of [delivery.md](delivery.md) copies the template, which already has thi
 - **Build:** Reset in the header. A fault toggle on the order page, passed through on submit. The budget banner when `budgetFallback` is true: "Live model budget reached for today. This run uses the scripted planner. The engine, policy, and ledger are the same."
 - **Local check:** reset clears the fixture sandbox and returns to the order list. The banner shows only for the fallback fixture.
 
-### W7. Shortcuts and saved traces
+### W7. Saved traces
 
-Stage 22 of [delivery.md](delivery.md). The complaint form stays. This stage is the short visit.
+Stage 22 of [delivery.md](delivery.md). The claim form stays.
 
-- **Build:** the first screen shows Refund, Pause, Denial, and Unclear cups above the order list. Each link opens a saved trace that is already finished. The cases are the lost mug refund, the lamp pause, the stale coat denial, and the two white cups. The case page shows every step with no model call.
-- **Local check:** the first screen shows the four links. Each link opens a finished trace. The complaint form still posts.
+- **Build:** `/traces/:id` opens a saved trace that is already finished. The cases are the lost mug refund, the lamp pause, the stale coat denial, and the two white cups. The case page shows every step with no model call.
+- **Local check:** each saved trace opens. The claim form still posts.
 
 ### W8. Two traces side by side
 
 Stage 23 of [delivery.md](delivery.md).
 
-- **Build:** a link on the first screen opens `/compare`. The page shows two recorded traces of the same complaint. The left trace is a recording in which the model was allowed to refund. The right trace is the governed run. The left trace is a file. It is not a live mode.
+- **Build:** `/compare` shows two recorded traces of the same complaint. The left trace is a recording in which the model was allowed to refund. The right trace is the governed run. The left trace is a file. It is not a live mode.
 - **Local check:** the page shows both traces. The left trace pays. The right trace does not pay until the code allows it.
 
 ### W9. Eval page
 
-Stage 24 of [delivery.md](delivery.md). This page is not part of the short visit.
+Stage 24 of [delivery.md](delivery.md).
 
 - **Build:** a page that shows the last saved API scores and the disputes that changed. The page reads a file in the web app. Show the real numbers. Do not write that all 32 disputes passed.
 - **Local check:** the page shows the seven scores and the change lines from the saved report.
@@ -109,7 +109,7 @@ Ship these recorded cases with W3 through W6. Each one is a list of steps the ca
 - Mug, $28, box damaged, trusted customer. Ends refunded. No review buttons.
 - Lamp, $450, box lost. Pauses with a note. Approve and Reject appear on that page.
 - Mug and lamp in two boxes. Pauses with both items listed.
-- Two cups, complaint "the cup broke." Pauses with a handoff and both cups checked.
+- Two cups. The visitor picks one cup as Damaged. Ends refunded.
 - High-risk late complaint. Ends denied. No review buttons.
 - Refund, then a crash, then the same refund result. Ends refunded. The step list shows one payment.
 - `budgetFallback: true`. Shows the banner. The steps still play.

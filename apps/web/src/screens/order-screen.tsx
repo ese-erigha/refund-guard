@@ -1,16 +1,17 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { CHAOS_MODE, CLAIM_TYPE, READ_TOOL, REMEDY, type ClaimType } from 'refund-guard-domain'
 
 import { claimLabel, lineListName, lineStatusLabel, orderItemLabel } from '../catalog/labels.ts'
-import type { FileComplaint } from '../services/api/dispute-types.ts'
+import type { FileComplaint, WaitingRow } from '../services/api/dispute-types.ts'
 import { formatMinor } from '../catalog/money.ts'
 import { lineAmount, orderById, type CatalogLine } from '../catalog/orders.ts'
 import { navigate } from '../routing/navigate.ts'
-import { sendComplaint, sendComplaintWithFault } from '../services/api/disputes.service.ts'
+import { listDisputes, sendComplaint, sendComplaintWithFault } from '../services/api/disputes.service.ts'
 import { BackLink } from '../ui/back-link.tsx'
 import { Button } from '../ui/button.tsx'
 import { EmptyState } from '../ui/empty-state.tsx'
 import { PageGuide } from '../ui/page-guide.tsx'
+import { ListSkeleton } from '../ui/skeleton.tsx'
 
 type LineDraft = {
   checked: boolean
@@ -25,8 +26,30 @@ export function OrderScreen({ orderId }: { orderId: string }) {
   const [crash, setCrash] = useState(order?.crashAfterCommit === true)
   const [sending, setSending] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [ready, setReady] = useState(false)
+
+  useEffect(() => {
+    let stopped = false
+    async function openExisting(): Promise<void> {
+      const result = await listDisputes()
+      if (stopped) return
+      if (result.ok) {
+        const latest = latestCase(orderId, result.body.disputes)
+        if (latest) {
+          navigate(`/cases/${latest.disputeId}`)
+          return
+        }
+      }
+      setReady(true)
+    }
+    void openExisting()
+    return () => {
+      stopped = true
+    }
+  }, [orderId])
 
   if (!order) return <EmptyState title="This order was not found." />
+  if (!ready) return <ListSkeleton />
 
   const items = selectedItems(lines)
   const canSend = items.length > 0 && items.every((item) => item.claimType !== '')
@@ -184,6 +207,12 @@ function selectedItems(lines: Record<string, LineDraft>): { lineId: string; clai
   return Object.entries(lines)
     .filter(([, draft]) => draft.checked)
     .map(([lineId, draft]) => ({ lineId, claimType: draft.claimType }))
+}
+
+function latestCase(orderId: string, cases: WaitingRow[]): WaitingRow | null {
+  const matches = cases.filter((row) => row.orderId === orderId)
+  if (matches.length === 0) return null
+  return matches.reduce((latest, row) => (row.updatedAt >= latest.updatedAt ? row : latest))
 }
 
 function Hint({ text }: { text: string }) {

@@ -167,6 +167,39 @@ class ChangedClaimStub implements ModelClient {
   }
 }
 
+class ConflictStub implements ModelClient {
+  async complete(messages: { role: string; content: string }[]): Promise<ModelReply> {
+    const content = messages.map((message) => message.content).join('\n')
+    if (content.includes('Write the reviewer brief')) {
+      const sentence = { text: 'The comment does not match the claim.', sourceSeqs: [1] }
+      const payload = { sentences: [sentence], recommendation: RECOMMENDATION.UNSURE, recommendationReason: sentence }
+      return reply(JSON.stringify(payload))
+    }
+    if (content.includes('Check the optional comment')) {
+      const payload = { type: COMMENT_CHECK.CONFLICT, reason: 'The comment says the mug arrived cracked, but the claim is lost.' }
+      return reply(JSON.stringify(payload))
+    }
+    if (!content.includes('get_order succeeded')) {
+      const args = { orderId: 'order-lost-mug' }
+      const payload = { type: MODEL_ANSWER.CALL_TOOL, tool: READ_TOOL.GET_ORDER, args }
+      return reply(JSON.stringify(payload))
+    }
+    if (!content.includes('get_shipment_tracking succeeded')) {
+      const args = { trackingId: 'box-mug' }
+      const payload = { type: MODEL_ANSWER.CALL_TOOL, tool: READ_TOOL.GET_SHIPMENT_TRACKING, args }
+      return reply(JSON.stringify(payload))
+    }
+    if (!content.includes('get_user_risk_profile succeeded')) {
+      const args = { userId: 'user-low' }
+      const payload = { type: MODEL_ANSWER.CALL_TOOL, tool: READ_TOOL.GET_USER_RISK_PROFILE, args }
+      return reply(JSON.stringify(payload))
+    }
+    const items = [{ lineId: 'mug', claimType: CLAIM_TYPE.LOST }]
+    const payload = { type: MODEL_ANSWER.PROPOSE_RESOLUTION, remedy: REMEDY.REFUND, items, rationale: 'The box is lost.' }
+    return reply(JSON.stringify(payload))
+  }
+}
+
 function reply(text: string): ModelReply {
   return { text, inputTokens: 1, outputTokens: 1, costMicros: 0, latencyMs: 1 }
 }
@@ -390,6 +423,37 @@ describe('scripted runs', () => {
     assert.equal(run.steps.some((step) => step.errorMessage === 'The proposal does not match the stored claim.'), true)
     assert.equal(run.outcome, null)
     assert.equal(run.failureReason, FAILURE_REASON.CONTRACT_VIOLATION)
+  })
+
+  it('when a live comment conflicts with the claim, then the box is read before the handoff', async () => {
+    const commerce = world()
+    const stub = new ConflictStub()
+    const body = {
+      disputeId: 'd-comment-conflict',
+      orderId: 'order-lost-mug',
+      userId: 'user-low',
+      customerMessage: 'The mug arrived cracked.',
+      claim: { remedy: REMEDY.REFUND, items: [{ lineId: 'mug', claimType: CLAIM_TYPE.LOST }] },
+    }
+    const runInput = {
+      tenantId: 'tenant-1',
+      body,
+      now: STALE_REFERENCE_NOW,
+      modelMode: MODEL_MODE.LIVE,
+      budgetSpent: false,
+      crashAfterCommit: false,
+    }
+    const run = createRun(runInput)
+    const readClaim = (record: RunRecord) => readClaimLive(record, stub)
+    const readComment = (record: RunRecord) => readCommentLive(record, stub)
+    await drive(run, commerce, (record) => planLive(record, stub), stub, undefined, readClaim, readComment)
+    const boxAt = run.steps.findIndex((step) => step.name === READ_TOOL.GET_SHIPMENT_TRACKING && step.status === STEP_STATUS.SUCCEEDED)
+    const commentAt = run.steps.findIndex((step) => step.name === STEP_NAME.COMMENT)
+    assert.equal(boxAt >= 0, true)
+    assert.equal(commentAt > boxAt, true)
+    assert.equal(run.status, RUN_STATUS.AWAITING_APPROVAL)
+    assert.equal(run.handoff?.reason.includes('cracked'), true)
+    assert.equal(run.outcome, null)
   })
 
   it('when a handoff reason names a tracking id, then the handoff is refused', async () => {

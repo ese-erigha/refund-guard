@@ -15,9 +15,9 @@ This file is the live product spec. It says what the product does and why.
 
 Repository description: "Deterministic state-machine workflow engine for e-commerce refund disputes, with bounded tool execution, step-level checkpoints, idempotent refunds, and human approval gates."
 
-RefundGuard resolves e-commerce order disputes with a bounded agent and a deterministic state machine. The visitor picks the item and the reason. A comment is optional. The agent follows each claimed item to the box it shipped in, and reads the customer risk profile. Fixed policy rules then decide the result. A low-risk claim of $100 or less with matching delivery records gets an automatic refund or replacement. A larger or riskier claim stops and waits for a person, with a short brief that the agent writes. A claim that the rules deny closes with no side effect. When the agent cannot tell which items the customer means, it hands the case to a person instead of guessing.
+RefundGuard resolves e-commerce order disputes with a bounded agent and a deterministic state machine. The visitor picks the item and the reason. A comment is optional. The agent follows each claimed item to the box it shipped in, and reads the customer risk profile. Fixed policy rules then decide the result. A low-risk claim of $100 or less with matching delivery records gets an automatic refund. A larger or riskier claim stops and waits for a person, with a short brief that the agent writes. A claim that the rules deny closes with no side effect. When the comment names a different item or a different problem, the case goes to a person.
 
-RefundGuard is a workflow engine, not a chat bot and not a storefront. A language model understands the complaint and plans the lookups. Code makes every decision that moves money.
+RefundGuard is a workflow engine, not a chat bot and not a storefront. A language model checks the comment and plans the lookups. Code makes every decision that moves money.
 
 The product is a public demo of agent orchestration. A visitor opens one URL, gets a private sandbox, launches preset scenarios, and watches each run step by step.
 
@@ -84,9 +84,9 @@ The demo document sets a $100.00 limit and a 14-day window. Those numbers are fa
 
 ### 2.1 Inputs
 
-- **Items.** The order lines in the claim, one entry per line. The model matches them from the customer message. Each line must exist on the order.
-- **Claim type, per item.** `LOST`, `DAMAGED`, or `OTHER`. One complaint can hold different types for different items. A closed set validates each one.
-- **Remedy.** `REFUND` or `REPLACEMENT`, for the whole dispute. The model reads it from the message. The default is `REFUND`.
+- **Items.** The order lines in the claim, one entry per line. The form names each line. Each line must exist on the order.
+- **Claim type, per item.** `LOST`, `DAMAGED`, or `OTHER`. One claim can hold different types for different items. A closed set validates each one.
+- **Remedy.** The form asks for `REFUND`.
 - **Amount.** Code computes each item amount from the stored order line. The dispute amount is the sum, capped at the refundable balance of the order. No amount comes from the model or from the customer message.
 - **Risk tier.** `LOW`, `MEDIUM`, or `HIGH`, from the risk profile.
 - **Evidence, per item.** From the record of the box that the item shipped in.
@@ -147,7 +147,7 @@ A run never reports `FAILED` while the result of a refund or a replacement is un
 One web app serves the demo. The visitor files the complaint and reviews it. There is no second site for approval. The web app is separate from the API. It has no storefront screens.
 
 - **Orders.** The order history. Each row shows the items, the placed date, the total, and the status. The columns are Item, Placed, Total, and Status. A delivered box shows Delivered, a vertical bar, and the date. A lost box shows Lost. When the boxes differ, each item keeps its own status. A damage report stays on the shipping note. The list does not mark the order damaged. The visitor picks Damaged as the reason. The whole row opens the order. The internal order id is not shown. A **Start over** button creates a fresh sandbox. Your old cases are gone.
-- **Orders after a complaint.** When an order already has a case, opening that row opens the case. A waiting case is already on the review.
+- **Orders after a complaint.** When an order already has a case, opening that row or the order link opens the case. A waiting case is already on the review.
 - **Dispute.** One dispute on one screen. Submit leaves the visitor here. The screen has two stages.
   - **Working**, while the status is `PENDING` or `RUNNING`. The trace grows. Approve and Reject stay hidden.
   - **Your decision**, when the status becomes `AWAITING_APPROVAL`. The same screen asks you to approve or reject the complaint. The brief and the decision controls appear after the complaint and the shipping note.
@@ -190,15 +190,14 @@ One web app serves the demo. The visitor files the complaint and reviews it. The
 - **US-2.5:** As a visitor, I want the refund amount from the order data only.
   - Done when a customer message that asks for $5,000 on a $42.00 line produces a $42.00 refund.
 
-### Epic 3: Understand messy complaints
+### Epic 3: Check the form claim
 
-- **US-3.1:** As a visitor, I want one complaint about two items to become two checked claims.
-  - Done when "the blue mug arrived cracked and the lamp never came" produces a `DAMAGED` mug and a `LOST` lamp, and the agent reads both boxes.
+- **US-3.1:** As a visitor, I want one claim about two items to check both items.
+  - Done when the form names a `DAMAGED` mug and a `LOST` lamp, and the agent reads both boxes.
 - **US-3.2:** As a visitor, I want each item checked against its own box.
   - Done when a damaged mug in a box with a damage report, and a lost lamp in a box marked delivered, goes to a person with reason `NO_EVIDENCE`.
-- **US-3.3:** As a visitor, I want the agent to hand off instead of guessing.
-  - Done when "the cup broke" on an order with two cups pauses with a handoff reason and both cups as candidates, and no pending action.
-  - Done when the complaint and the carrier record disagree, the case pauses for a person, and the handoff reason names both.
+- **US-3.3:** As a visitor, I want a comment that fights the claim to go to a person.
+  - Done when the form claims the mug is lost, the comment says the mug arrived cracked, the boxes are read, and the case pauses for a person.
 - **US-3.4:** As a reviewer, I want a short brief I can trust.
   - Done when every brief sentence links to steps that hold its amounts and item names, and a brief that fails that check shows the plain summary instead.
 
@@ -275,7 +274,7 @@ The evaluation suite prints these numbers. The README quotes them.
 - Duplicate side effects. Target: 0.
 - Schema validity rate of model outputs.
 - Item-matching accuracy: proposals whose items and claim types exactly match the golden line.
-- Handoff accuracy: ambiguous complaints handed off, and clear complaints not handed off.
+- Handoff accuracy: a comment that fights the claim is handed off, and a matching comment is not.
 - Brief grounding rate: briefs that pass the grounding check on the first try.
 - Policy extraction agreement: extracted limits and windows that match the demo document. Target: 100% on the demo PDF. A `needs_review` result is a success when the PDF omits a required sentence.
 - Retry recovery rate: runs with a transient fault that still reached the correct terminal status.

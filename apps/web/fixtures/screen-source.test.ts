@@ -32,6 +32,8 @@ describe('screen source', () => {
     assert.equal(source.includes('<select'), true)
     assert.equal(source.includes('CLAIM_TYPE'), true)
     assert.equal(source.includes('Comment (optional)'), true)
+    assert.equal(source.includes('listDisputes'), true)
+    assert.match(source, /navigate\(`\/cases\/\$\{latest\.disputeId\}`\)/)
     assert.match(source, /navigate\(`\/cases\/\$\{result\.body\.disputeId\}`\)/)
   })
 })

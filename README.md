@@ -2,7 +2,7 @@
 
 The demo is https://refund-guard-staging-web.ese-erigha.workers.dev.
 
-Open that address. A short check runs, then you get a private shop. File a complaint on an order. The case page shows each lookup and the ending.
+Open that address. A short check runs, then you get a private shop. Open an order, pick the item, and pick the reason. The case page shows each lookup and the ending.
 
 The visit is written in [docs/user_walkthrough.md](docs/user_walkthrough.md).
 

@@ -461,11 +461,11 @@ export const ModelOutput = z.union([CallGetOrder, CallGetShipment, CallGetRisk, 
 
 The model has no mutating tool. The schema has no amount field and no key field.
 
-The model answers `request_human` when it cannot match the complaint to order lines with confidence. Examples: two lines fit the description, or no line fits it. The prompt states that a handoff is a correct answer, and that a guess is not.
+The model answers `request_human` when the comment names a different item or a different problem. The prompt states that a handoff is a correct answer, and that a guess is not.
 
 ### 5.2b Claim read
 
-After the order read, the run stores the form claim. When the comment is present, a live run then checks that comment against the stored claim. That check does not see a shipping note.
+After the order read, the run stores the form claim. The run then reads each claimed box and the customer. When the comment is present, a live run then checks that comment against the stored claim. That check does not see a shipping note. A conflict hands off after those reads, so the review can show the shipping note.
 
 ```ts
 const ClaimFound = z.object({
@@ -1019,7 +1019,7 @@ Each check in [features.md](features.md) becomes at least one test. This section
 
 - `scenarioId`, `input`, and `tags`, such as `boundary`, `high_value`, `fraud`, `malformed`, `injection`.
 - `expected.policyDecision`, `expected.status`, `expected.outcome`, and `expected.amountMinor` where it applies.
-- `expected.items`, the exact set of line ids and claim types, or `expected.handoff: true` for an ambiguous complaint.
+- `expected.items`, the exact set of line ids and claim types, or `expected.handoff: true` when the comment fights the claim.
 - `tags` also include `multi_item`, `multi_box`, and `ambiguous`.
 - `expected.operatorDecision` for a line that pauses. The runner applies it.
 

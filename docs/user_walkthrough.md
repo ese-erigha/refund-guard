@@ -11,7 +11,7 @@ The app then builds a private copy of a small shop, just for you. That copy is c
 During this setup the app fills the shop records:
 
 - A set of orders, with items, prices, and which box each item shipped in.
-- A delivery record for each box. The order list shows Delivered with the date, or Lost. A damage report stays on the record. The list does not call the order damaged. The visitor says that in the complaint.
+- A delivery record for each box. The order list shows Delivered with the date, or Lost. A damage report stays on the record. The list does not call the order damaged. The visitor picks Damaged as the reason.
 - A trust rating for each customer: low risk, medium risk, or high risk.
 - A short refund policy, written as an ordinary document and saved as a PDF.
 
@@ -29,7 +29,7 @@ You check the item. You pick a reason: Lost, Damaged, or Other. A comment is opt
 
 ## 3. You send the complaint
 
-You submit the form. The app receives two things: which order this is, and the text you wrote.
+You submit the form. The app receives the order, the items you checked, the reasons, and the optional comment.
 
 It answers right away that the claim was accepted. The decision is not finished yet. A case opens and the work starts in the background.
 
@@ -41,12 +41,12 @@ You stay on that case. There is one site, and this page is where both parts of t
 
 A coordinator runs the case from start to finish. It saves each step, so a crash does not lose the work or pay the customer twice.
 
-An assistant reads your words and decides what to look up. It can:
+An assistant looks up the records for the claim. It can:
 
-- Match what you named, such as "blue mug", to a line on the order.
-- Read the delivery record for the box that line shipped in.
+- Read the order.
+- Read the delivery record for the box that each claimed line shipped in.
 - Read the customer's trust rating.
-- Say when it is not sure, instead of guessing.
+- Say when the comment fights the claim, instead of changing the claim.
 
 The assistant does not choose the refund amount and does not send the money. The amount comes from the price on the order.
 
@@ -72,7 +72,7 @@ Try the $450 order. The assistant gathers the same kind of facts, but the policy
 
 The note says what the customer said, what the records show, and a recommendation. Each sentence points at the record or the policy page it came from. If a sentence mentions something those records do not show, the app replaces the note with a plain summary.
 
-The case page shows Back to orders at the top. If you leave a waiting case, open that order again. The row opens the case, already on the review.
+The case page shows Back to orders at the top. If you leave a waiting case, open that order again. The row or the order link opens the case, already on the review.
 
 You choose:
 
@@ -83,15 +83,15 @@ The case waits until you choose. It does not expire on a timer.
 
 ## 7. One complaint names two items
 
-Try the order where the mug and the lamp shipped in different boxes. Write: "The blue mug arrived cracked and the lamp never came."
+Try the order where the mug and the lamp shipped in different boxes. Check the mug as Damaged and the lamp as Lost.
 
-The assistant matches the mug and the lamp, then reads both boxes. The mug's box has a damage report. The lamp's box is marked lost. The rules check each item against its own box. The total is over $100, so the case waits for you, with a note that covers both items.
+The assistant reads both boxes. The mug's box has a damage report. The lamp's box is marked lost. The rules check each item against its own box. The total is over $100, so the case waits for you, with a note that covers both items.
 
-## 8. The assistant is not sure
+## 8. The comment fights the claim
 
-Try the order that has two white cups. Write: "The cup broke."
+Open the lost mug. Check the mug as Lost. Write: "The mug arrived cracked."
 
-The assistant does not pick a cup. The case waits, with the reason "two items match", and both cups marked as possible. You untick the wrong one and approve the one you mean. The refund uses that cup's real price.
+The assistant reads the box, then sees that the comment names a different problem. The case waits for you. The review shows the claim, the comment, and the shipping note.
 
 ## 9. The rules say no
 

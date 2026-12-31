@@ -107,8 +107,8 @@ This file lists each feature, its phase, and the checks that prove it. Each chec
   - Check: a paused run stays `AWAITING_APPROVAL` with no alarm until a decision arrives.
   - Check: an approval after a reject returns `409`, and the outcome stays `REJECTED_BY_OPERATOR`.
   - Check: `lineIds` on a run with a pending action returns `400`.
-- **F-23: Handoff when the agent is unsure.** The agent answers `request_human` with a reason and candidate lines. A person picks the lines.
-  - Check: "the cup broke" on an order with two cups pauses with reason `AGENT_REQUESTED_HUMAN`, both cups as candidates, and no pending action.
+- **F-23: Handoff when the comment fights the claim.** The agent answers `request_human` with a reason and candidate lines. A person picks the lines.
+  - Check: a lost mug claim with the comment "The mug arrived cracked." pauses with reason `AGENT_REQUESTED_HUMAN` after the box is read, and no pending action.
   - Check: the policy does not run on a handoff.
   - Check: an approve after a handoff without `lineIds` returns `400`.
   - Check: an approve with `lineIds` refunds the sum of those lines, capped at the refundable balance, and the ledger holds one row.
