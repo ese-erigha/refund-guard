@@ -195,13 +195,29 @@ function printNamedMetrics(prefix: string, metrics: Metrics): void {
 
 async function readDispute(sandboxToken: string, disputeId: string): Promise<MetricResult> {
   let body: MetricResult = {}
+  let lastResponse = 'no response'
   for (let attempt = 0; attempt < POLL_LIMIT; attempt += 1) {
     const response = await request(`/api/v1/disputes/${disputeId}`, { headers: { Authorization: `Bearer ${sandboxToken}` } })
-    body = (await response.json()) as MetricResult
+    const contentType = response.headers.get('content-type') ?? 'missing content type'
+    lastResponse = `${response.status} ${contentType}`
+    const text = await response.text()
+    if (!response.ok || !contentType.toLowerCase().includes('application/json')) {
+      if (response.status >= 500 || contentType === 'missing content type' || !contentType.toLowerCase().includes('application/json')) {
+        await delay(1000)
+        continue
+      }
+      throw new Error(`Dispute ${disputeId} read failed with ${lastResponse}.`)
+    }
+    try {
+      body = JSON.parse(text) as MetricResult
+    } catch {
+      await delay(1000)
+      continue
+    }
     if (body.status !== RUN_STATUS.PENDING && body.status !== RUN_STATUS.RUNNING) return body
     await delay(1000)
   }
-  return body
+  throw new Error(`Dispute ${disputeId} did not return a completed JSON response after ${POLL_LIMIT} attempts (last response: ${lastResponse}).`)
 }
 
 function request(path: string, init: RequestInit): Promise<Response> {
