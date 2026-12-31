@@ -295,8 +295,8 @@ The scores page shows one saved check. The check sent 32 disputes to the API.
 The evaluation process has three parts.
 
 - The golden set is `apps/evals/disputes.jsonl`. It holds 32 disputes. Each line stores the order, the claim, and the expected decision. A handoff means the system stops and a person must choose the items.
-- The baseline is `apps/evals/baseline.json`. It stores the seven averages. `apps/evals/baseline-cases.jsonl` stores one row per dispute.
-- A pull request deploys a copy of the API and sends the 32 disputes to that copy. The job fails when a score drops by more than 0.02 below the saved report. The saved report is the lowest score from the API runs of this code.
+- The baseline is `apps/evals/baseline.json`. It stores the median for each score and the measured A/A fail lines. `apps/evals/baseline-cases.jsonl` stores one representative row per dispute.
+- A pull request deploys a copy of the API and sends the 32 disputes to that copy. The job gates regression scores against the measured A/A fail lines and fails when a passing regression case fails. Capability scores and flips stay visible but do not fail the job by themselves.
 
 The longer method is in [docs/evaluation.md](docs/evaluation.md) and [docs/agent-evaluation-playbook.md](docs/agent-evaluation-playbook.md).
 
@@ -304,17 +304,23 @@ The dispute file is here:
 
 - https://github.com/ese-erigha/refund-guard/blob/develop/apps/evals/disputes.jsonl
 
-Read the newest saved run first.
+The values below come from the saved median baseline after five live staging A/A runs. Read [the full A/A report](apps/evals/aa-report.json) for all five runs, score ranges, and case flips.
 
-- Policy compliance is 0.96875. The decision matched the expected rule on 31 of 32 disputes.
-- Duplicate side effects is 0. No dispute sent two refunds.
-- Schema validity is 1. The reply had the right shape on every dispute.
-- Item match is 0.59375. The proposed lines matched the claim on that share.
-- Handoff is 0.625. Unclear complaints went to a person on that share.
-- Brief grounding is 0.3. The review note matched the records on 30 percent of the waiting cases.
-- Policy extraction is 1. The policy PDF was read correctly.
+| Overall score | Result | Meaning |
+| --- | ---: | --- |
+| Policy compliance | 96.9% (31/32) | The decision matched the expected rule. |
+| Duplicate refunds | 0 | No dispute sent two refunds. |
+| Schema validity | 100% (32/32) | Every reply had the required shape. |
+| Item match | 59.4% (19/32) | The proposed items matched the claim. |
+| Handoff | 62.5% (20/32) | The case went to a person when expected. |
+| Brief grounding | 18.2% | The review note matched the shop records. |
+| Policy extraction | 100% | The policy PDF was read correctly. |
 
-The scores page shows the last saved API run. It does not update from a pull request check.
+The regression suite is the pull request gate. It has 10 disputes. Policy compliance is 100%, duplicate refunds are 0, schema validity is 100%, item match is 90%, handoff is 100%, and policy extraction is 100%.
+
+The capability suite has 22 disputes. Policy compliance is 95.5%, duplicate refunds are 0, schema validity is 100%, item match is 45.5%, and handoff is 45.5%. These scores show current gaps. They do not block a pull request by themselves.
+
+The scores page shows the saved median baseline. It does not update from a pull request check. The regression target is 100% policy compliance and 0 duplicate refunds.
 
 A model flip does not fail the job unless that dispute is marked must-pass. The pull request comment lists each dispute that changed. A code check still fails the job. A dispute that sends two refunds is a code check.
 
