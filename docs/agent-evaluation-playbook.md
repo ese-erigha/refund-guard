@@ -72,11 +72,13 @@ Done when the eval job uses that gate, and the pull request comment lists each f
 
 ### Stage 6. Raise the regression scores
 
-Status: open
+Status: done
 
 Fix the agent until the regression suite meets the product target. The product target is 100 percent policy compliance on that suite, and 0 duplicate refunds.
 
 A weak baseline does not make a low policy score acceptable.
+
+Live staging after PR #7 merged scored 1 on regression policy compliance and 0 on duplicate refunds.
 
 Done when a live staging run scores 1 on policy compliance for the regression suite, and 0 on duplicate refunds.
 
