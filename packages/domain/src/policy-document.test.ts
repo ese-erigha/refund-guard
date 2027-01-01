@@ -46,6 +46,13 @@ describe('policy document', () => {
     assert.equal(confirmed.status, POLICY_STATUS.NEEDS_REVIEW)
   })
 
+  it('when the live evidence clauses differ, then the extraction needs review', () => {
+    const scripted = extractPolicy(POLICY_PROSE)
+    const live = extractPolicy(POLICY_PROSE.replace(POLICY_SENTENCE.EVIDENCE_LOST, 'A lost item has evidence when the carrier logged an exception.'))
+    const confirmed = confirmExtraction(scripted, live)
+    assert.equal(confirmed.status, POLICY_STATUS.NEEDS_REVIEW)
+  })
+
   it('when the decision approves, then the citations include the limit and the evidence clauses', () => {
     const extracted = extractPolicy(POLICY_PROSE)
     assert.equal(extracted.status, POLICY_STATUS.CONFIRMED)

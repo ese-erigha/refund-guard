@@ -37,10 +37,9 @@ const regressionFailLines = Object.fromEntries(regressionMetricNames.map((name) 
   return [name, Math.min(...values)]
 })) as RegressionMetrics
 regressionFailLines.duplicateSideEffects = 0
-regressionFailLines.policyExtraction = 1
 const suites = {
-  regression: summarizeSuite(representative.cases, EVAL_SUITE.REGRESSION, median.policyExtraction),
-  capability: summarizeSuite(representative.cases, EVAL_SUITE.CAPABILITY, median.policyExtraction),
+  regression: summarizeSuite(representative.cases, EVAL_SUITE.REGRESSION),
+  capability: summarizeSuite(representative.cases, EVAL_SUITE.CAPABILITY),
 }
 
 writeFileSync(new URL('./baseline.json', import.meta.url), `${JSON.stringify({
@@ -63,11 +62,11 @@ function summarizeRegression(cases: CaseResult[]): RegressionMetrics {
     schemaValidity: rows.filter((row) => row.valid).length / count,
     itemMatch: rows.filter((row) => row.itemMatch).length / count,
     handoff: rows.filter((row) => row.handoff).length / count,
-    policyExtraction: 1,
+    policyExtraction: rows.filter((row) => row.policyExtraction).length / count,
   }
 }
 
-function summarizeSuite(cases: CaseResult[], suite: EvalSuite, policyExtraction: number): SavedSuite {
+function summarizeSuite(cases: CaseResult[], suite: EvalSuite): SavedSuite {
   const rows = cases.filter((row) => row.suite === suite)
   const count = rows.length || 1
   const metrics: SuiteMetrics = {
@@ -76,7 +75,7 @@ function summarizeSuite(cases: CaseResult[], suite: EvalSuite, policyExtraction:
     schemaValidity: rows.filter((row) => row.valid).length / count,
     itemMatch: rows.filter((row) => row.itemMatch).length / count,
     handoff: rows.filter((row) => row.handoff).length / count,
-    policyExtraction,
+    policyExtraction: rows.filter((row) => row.policyExtraction).length / count,
   }
   return { cases: rows.length, metrics }
 }
