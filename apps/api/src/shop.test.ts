@@ -50,8 +50,12 @@ describe('sandbox routes', () => {
     const app = createApp(ORIGIN, shop())
     const response = await app.request('http://localhost/api/v1/sandboxes', { method: HTTP_METHOD.POST, headers: { 'X-Eval-Token': 'eval-token' } })
     assert.equal(response.status, 201)
-    const body = (await response.json()) as { sandboxToken: string }
+    const body = (await response.json()) as { sandboxToken: string; policyExtraction?: { status: string; policy?: { autoApproveMaxMinor: number; staleDeliveryDays: number; clauses: unknown[] } } }
     assert.equal(body.sandboxToken.includes('.'), true)
+    assert.equal(body.policyExtraction?.status, 'confirmed')
+    assert.equal(body.policyExtraction?.policy?.autoApproveMaxMinor, 10_000)
+    assert.equal(body.policyExtraction?.policy?.staleDeliveryDays, 14)
+    assert.equal(body.policyExtraction?.policy?.clauses.length, 5)
   })
 
   it('when the message is the same dispute again, then the second call returns 200', async () => {
@@ -106,6 +110,8 @@ describe('sandbox routes', () => {
     const init = { method: HTTP_METHOD.POST, headers, body: JSON.stringify(payload) }
     const response = await app.request('http://localhost/api/v1/sandboxes', init)
     assert.equal(response.status, 201)
+    const body = (await response.json()) as Record<string, unknown>
+    assert.equal('policyExtraction' in body, false)
   })
 
   it('when one address starts 30 sandboxes, then each start returns 201', async () => {

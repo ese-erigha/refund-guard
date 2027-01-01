@@ -36,7 +36,7 @@ describe('evaluation score', () => {
       brief: { grounded: false },
     }
     const expected = { policyDecision: POLICY_DECISION.AUTO_APPROVE, handoff: false, items: [{ lineId: 'mug', claimType: CLAIM_TYPE.LOST }] }
-    const row = scoreRun(actual, expected)
+    const row = scoreRun(actual, expected, true)
     const metrics = summarize([row])
     assert.equal(metrics.policyCompliance, 1)
     assert.equal(metrics.duplicateSideEffects, 0)
@@ -53,15 +53,21 @@ describe('evaluation score', () => {
       steps: [{ name: MODEL_ANSWER.PROPOSE_RESOLUTION, status: STEP_STATUS.SUCCEEDED, output: proposal }],
     }
     const expected = { policyDecision: POLICY_DECISION.AUTO_APPROVE, handoff: false, items: [{ lineId: 'mug', claimType: CLAIM_TYPE.LOST }] }
-    const row = scoreRun(actual, expected)
+    const row = scoreRun(actual, expected, true)
     assert.equal(summarize([row]).itemMatch, 0)
   })
 
   it('when the model output is invalid, then schema validity is 0', () => {
     const actual = { policyDecision: POLICY_DECISION.AUTO_APPROVE, steps: [{ name: MODEL_ANSWER.INVALID, status: STEP_STATUS.FAILED, errorCode: FAILURE_REASON.INVALID_MODEL_OUTPUT }] }
     const expected = { policyDecision: POLICY_DECISION.AUTO_APPROVE, handoff: false }
-    const row = scoreRun(actual, expected)
+    const row = scoreRun(actual, expected, true)
     assert.equal(summarize([row]).schemaValidity, 0)
+  })
+
+  it('when policy extraction mismatches, then the measured score is 0', () => {
+    const actual = { policyDecision: POLICY_DECISION.AUTO_APPROVE }
+    const expected = { policyDecision: POLICY_DECISION.AUTO_APPROVE, handoff: false }
+    assert.equal(summarize([scoreRun(actual, expected, false)]).policyExtraction, 0)
   })
 
   it('when duplicate refunds rise above the baseline, then the exit code is 1', () => {
@@ -128,6 +134,6 @@ function passedCase(id: string): CaseResult {
     steps: [{ name: MODEL_ANSWER.PROPOSE_RESOLUTION, status: STEP_STATUS.SUCCEEDED, output: proposal }],
   }
   const expected = { policyDecision: POLICY_DECISION.AUTO_APPROVE, handoff: false, items: [{ lineId: 'mug', claimType: CLAIM_TYPE.LOST }] }
-  const score = scoreRun(actual, expected)
+  const score = scoreRun(actual, expected, true)
   return caseResult(id, false, score)
 }

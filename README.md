@@ -314,9 +314,9 @@ The values below come from the saved median baseline after five live staging A/A
 | Item match | 59.4% (19/32) | The proposed items matched the claim. |
 | Handoff | 62.5% (20/32) | The case went to a person when expected. |
 | Brief grounding | 18.2% | The review note matched the shop records. |
-| Policy extraction | 100% | The policy PDF was read correctly. |
+| Policy extraction | Recomputed by the live evaluator | The API extraction is compared with the canonical policy for each sandbox. |
 
-The regression suite is the pull request gate. It has 10 disputes. Policy compliance is 100%, duplicate refunds are 0, schema validity is 100%, item match is 90%, handoff is 100%, and policy extraction is 100%.
+The regression suite is the pull request gate. It has 10 disputes. Policy compliance is 100%, duplicate refunds are 0, schema validity is 100%, item match is 90%, and handoff is 100%. Policy extraction will be shown from the next live A/A baseline refresh; its earlier 100% was hardcoded and should not be treated as a measured score.
 
 The capability suite has 22 disputes. Policy compliance is 95.5%, duplicate refunds are 0, schema validity is 100%, item match is 45.5%, and handoff is 45.5%. These scores show current gaps. They do not block a pull request by themselves.
 

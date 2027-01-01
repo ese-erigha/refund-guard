@@ -92,7 +92,7 @@ A range is the lowest and highest observed value for one score. A case flip mean
 
 A baseline is the saved score of the accepted system. Run `pnpm --filter evals baseline` after the A/A report exists.
 
-`apps/evals/baseline.json` stores the per-score medians and fail lines. The median is the middle value. Overall fail lines use the measured A/A lows. Duplicate refunds stay at zero. Policy extraction stays at one.
+`apps/evals/baseline.json` stores the per-score medians and fail lines. The median is the middle value. Fail lines use the measured A/A lows. Duplicate refunds stay at zero.
 
 The baseline also stores regression fail lines and suite scores. `apps/evals/baseline-cases.jsonl` stores one representative A/A row per dispute from the run closest to the median score vector.
 
@@ -122,9 +122,11 @@ Tag the case as regression when a known money path must remain stable. Tag it as
 
 Run A/A before changing the baseline. Mark a case must-pass only after it passed in every saved A/A run. Store case ids and scores in reports. Do not store customer messages or credentials.
 
-## 14. Current measurement limits
+## 14. Policy extraction measurement
 
-The `policyExtraction` score is currently passed to the score summary as the constant `1`. The live eval does not independently test policy extraction. Its displayed 100% is an assumption, not a measured result.
+Each evaluation sandbox is created by the API. While reading the generated policy PDF, the API returns the extraction result only for requests authenticated with the evaluation token. The evaluator compares its status, currency, approval limit, stale-delivery window, and every extracted clause with the canonical policy. A missing, failed, or different extraction scores zero for that case. The API also fails closed and does not create a sandbox when extraction is not confirmed against the canonical policy.
+
+The policy extraction score is the fraction of cases whose API extraction matches the canonical policy. It is included in the overall and suite scores, saved case rows, A/A ranges, and regression gate. The gate has no extraction slack: any regression extraction miss fails the score gate.
 
 The evaluator does not compare expected status, outcome, or amount. It does not calculate item-level precision or recall. It does not use a judge model for answer correctness or faithfulness.
 
@@ -140,4 +142,4 @@ Suppose one dispute sends two successful refunds. Duplicate refunds is 1. The jo
 
 Suppose three disputes return briefs and two pass the grounding check. Brief grounding is 2 / 3, or about 0.67. Disputes without a brief do not enter that calculation.
 
-Policy extraction displays 1 in this example because the evaluator supplies that constant. It does not mean the eval checked the PDF.
+Policy extraction is scored from each API sandbox creation. If four of five API extractions match the canonical policy, the score is 4 / 5 = 0.8 and the regression gate fails when that case is in the regression suite.

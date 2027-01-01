@@ -94,6 +94,15 @@ export function confirmExtraction(scripted: PolicyExtraction, live: PolicyExtrac
   if (scripted.policy.staleDeliveryDays !== live.policy.staleDeliveryDays) {
     return { status: POLICY_STATUS.NEEDS_REVIEW, reason: 'The live extraction does not match the scripted extraction.' }
   }
+  if (scripted.policy.currency !== live.policy.currency || scripted.policy.clauses.length !== live.policy.clauses.length) {
+    return { status: POLICY_STATUS.NEEDS_REVIEW, reason: 'The live extraction does not match the scripted extraction.' }
+  }
+  for (const [index, clause] of scripted.policy.clauses.entries()) {
+    const liveClause = live.policy.clauses[index]
+    if (!liveClause || clause.id !== liveClause.id || clause.page !== liveClause.page || clause.text !== liveClause.text) {
+      return { status: POLICY_STATUS.NEEDS_REVIEW, reason: 'The live extraction does not match the scripted extraction.' }
+    }
+  }
   return scripted
 }
 

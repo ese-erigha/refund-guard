@@ -27,6 +27,7 @@ export type Score = {
   itemMatch: boolean
   handoff: boolean
   brief: boolean | null
+  policyExtraction: boolean
 }
 
 export type Metrics = {
@@ -50,7 +51,7 @@ export type EvalSuite = (typeof EVAL_SUITE)[keyof typeof EVAL_SUITE]
 
 const SCORE_DROP = 0.02
 
-export function scoreRun(actual: MetricResult, expected: Expected): Score {
+export function scoreRun(actual: MetricResult, expected: Expected, policyExtraction: boolean): Score {
   const steps = actual.steps ?? []
   const refunds = steps.filter((step) => step.name === ACTION_TYPE.REFUND && step.status === STEP_STATUS.SUCCEEDED)
   return {
@@ -60,10 +61,11 @@ export function scoreRun(actual: MetricResult, expected: Expected): Score {
     itemMatch: itemsMatch(proposedItems(steps), expected.items),
     handoff: (actual.handoff != null) === expected.handoff,
     brief: actual.brief ? actual.brief.grounded === true : null,
+    policyExtraction,
   }
 }
 
-export function summarize(rows: Score[], policyExtraction = 1): Metrics {
+export function summarize(rows: Score[]): Metrics {
   const count = rows.length || 1
   const briefs = rows.filter((row) => row.brief !== null)
   return {
@@ -73,7 +75,7 @@ export function summarize(rows: Score[], policyExtraction = 1): Metrics {
     itemMatch: rows.filter((row) => row.itemMatch).length / count,
     handoff: rows.filter((row) => row.handoff).length / count,
     briefGrounding: briefs.length === 0 ? 1 : briefs.filter((row) => row.brief).length / briefs.length,
-    policyExtraction,
+    policyExtraction: rows.filter((row) => row.policyExtraction).length / count,
   }
 }
 
@@ -128,6 +130,7 @@ export type CaseResult = {
   compliant: boolean
   itemMatch: boolean
   handoff: boolean
+  policyExtraction: boolean
 }
 
 export const CASE_CHECK = {
@@ -136,6 +139,7 @@ export const CASE_CHECK = {
   COMPLIANT: 'compliant',
   ITEM_MATCH: 'itemMatch',
   HANDOFF: 'handoff',
+  POLICY_EXTRACTION: 'policyExtraction',
 } as const
 
 type CaseCheck = (typeof CASE_CHECK)[keyof typeof CASE_CHECK]
@@ -146,6 +150,7 @@ const CASE_CHECKS: CaseCheck[] = [
   CASE_CHECK.COMPLIANT,
   CASE_CHECK.ITEM_MATCH,
   CASE_CHECK.HANDOFF,
+  CASE_CHECK.POLICY_EXTRACTION,
 ]
 
 export const CHANGE_DIRECTION = {
@@ -169,6 +174,7 @@ export function caseResult(id: string, mustPass: boolean, score: Score, suite: E
     compliant: score.compliant,
     itemMatch: score.itemMatch,
     handoff: score.handoff,
+    policyExtraction: score.policyExtraction,
   }
   return result
 }
@@ -216,7 +222,7 @@ function caseBroke(row: CaseResult, before: CaseResult | undefined): boolean {
 }
 
 function modelPassed(row: CaseResult): boolean {
-  return row.valid && !row.duplicate && row.compliant && row.itemMatch && row.handoff
+  return row.valid && !row.duplicate && row.compliant && row.itemMatch && row.handoff && extractionPassed(row)
 }
 
 function checkPassed(row: CaseResult, check: CaseCheck): boolean {
@@ -224,7 +230,13 @@ function checkPassed(row: CaseResult, check: CaseCheck): boolean {
   if (check === CASE_CHECK.VALID) return row.valid
   if (check === CASE_CHECK.COMPLIANT) return row.compliant
   if (check === CASE_CHECK.ITEM_MATCH) return row.itemMatch
-  return row.handoff
+  if (check === CASE_CHECK.HANDOFF) return row.handoff
+  return extractionPassed(row)
+}
+
+function extractionPassed(row: CaseResult): boolean {
+  // Older saved case rows predate measured extraction and do not have this field.
+  return row.policyExtraction !== false
 }
 
 function itemKey(items: ClaimItem[]): string {

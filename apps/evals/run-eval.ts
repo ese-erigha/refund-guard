@@ -1,6 +1,6 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { setTimeout as delay } from 'node:timers/promises'
-import { HTTP_METHOD, MODEL_MODE, RUN_STATUS } from 'refund-guard-domain'
+import { HTTP_METHOD, MODEL_MODE, POLICY_PROSE, POLICY_STATUS, RUN_STATUS, extractPolicy } from 'refund-guard-domain'
 import {
   caseChanges,
   caseExitCode,
@@ -54,17 +54,29 @@ async function main(): Promise<void> {
   for (const [index, row] of rows.entries()) {
     const suite = readSuite(row)
     console.error(`eval ${index + 1}/${rows.length} ${row.id} ${suite} started`)
-    const sandboxToken = await createSandbox()
+    const created = await createSandbox()
+    const expectedExtraction = extractPolicy(POLICY_PROSE)
+    const extractionPassed = extractionMatches(expectedExtraction, created.policyExtraction)
+    if (!created.sandboxToken) {
+      const expected = { ...row.expected, items: row.input.claim?.items }
+      const score = scoreRun({}, expected, false)
+      scored.push(score)
+      scoredById.set(row.id, score)
+      cases.push(caseResult(row.id, row.mustPass === true, score, suite))
+      console.error(`eval ${index + 1}/${rows.length} ${row.id} ${suite} failed: policy extraction`)
+      continue
+    }
+    const sandboxToken = created.sandboxToken
     await postDispute(sandboxToken, row)
     const actual = await readDispute(sandboxToken, row.input.disputeId)
     const expected = { ...row.expected, items: row.input.claim?.items }
-    const score = scoreRun(actual, expected)
+    const score = scoreRun(actual, expected, extractionPassed)
     scored.push(score)
     scoredById.set(row.id, score)
     cases.push(caseResult(row.id, row.mustPass === true, score, suite))
     console.error(`eval ${index + 1}/${rows.length} ${row.id} ${suite} completed`)
   }
-  const metrics = summarize(scored, 1)
+  const metrics = summarize(scored)
   applyGate(metrics, cases, saved, scoredById)
   printSuiteMetrics(rows, cases, scoredById)
   const capturePath = process.env.AA_CAPTURE_FILE
@@ -92,7 +104,7 @@ function printSuiteMetrics(rows: Golden[], cases: CaseResult[], scoredById: Map<
       if (!score) throw new Error(`${row.id} has no score.`)
       return score
     })
-    const metrics = summarize(suiteScores, 1)
+    const metrics = summarize(suiteScores)
     console.log(`${suite}.cases ${suiteRows.length}`)
     printNamedMetrics(suite, metrics)
   }
@@ -105,11 +117,18 @@ function readGolden(): Golden[] {
     .map((line) => JSON.parse(line) as Golden)
 }
 
-async function createSandbox(): Promise<string> {
+type SandboxExtraction = { status: string; reason?: string; policy?: { currency: string; autoApproveMaxMinor: number; staleDeliveryDays: number; clauses: { id: string; page: number; text: string }[] } }
+
+async function createSandbox(): Promise<{ sandboxToken?: string; policyExtraction?: SandboxExtraction }> {
   const created = await request('/api/v1/sandboxes', { method: HTTP_METHOD.POST, headers: { 'X-Eval-Token': token } })
-  const sandbox = (await created.json()) as { sandboxToken?: string }
-  if (!created.ok || !sandbox.sandboxToken) throw new Error(`Sandbox create failed with ${created.status}.`)
-  return sandbox.sandboxToken
+  const sandbox = (await created.json()) as { sandboxToken?: string; policyExtraction?: SandboxExtraction }
+  if (!created.ok || !sandbox.sandboxToken) return { policyExtraction: sandbox.policyExtraction }
+  return { sandboxToken: sandbox.sandboxToken, policyExtraction: sandbox.policyExtraction }
+}
+
+function extractionMatches(expected: ReturnType<typeof extractPolicy>, actual: SandboxExtraction | undefined): boolean {
+  if (expected.status !== POLICY_STATUS.CONFIRMED || actual?.status !== POLICY_STATUS.CONFIRMED || !actual.policy) return false
+  return JSON.stringify(actual.policy) === JSON.stringify(expected.policy)
 }
 
 async function postDispute(sandboxToken: string, row: Golden): Promise<void> {
@@ -144,7 +163,7 @@ function applyGate(metrics: Metrics, cases: CaseResult[], saved: CaseResult[] | 
     if (!score) throw new Error(`${row.id} has no score.`)
     return score
   })
-  const regressionSummary = summarize(regressionScores, metrics.policyExtraction)
+  const regressionSummary = summarize(regressionScores)
   const regressionMetrics: RegressionMetrics = {
     policyCompliance: regressionSummary.policyCompliance,
     duplicateSideEffects: regressionSummary.duplicateSideEffects,

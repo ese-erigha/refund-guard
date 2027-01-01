@@ -1,6 +1,6 @@
 import { createHmac, randomUUID, timingSafeEqual } from 'node:crypto'
 import { MemoryCommerce, type Commerce } from 'commerce'
-import { ERROR_CODE, HTTP_METHOD, MODEL_MODE, POLICY_PROSE, POLICY_STATUS, SANDBOX_MAX_RUNS, SANDBOX_TTL_HOURS, extractPolicy, readPolicyText, renderPolicyPdf } from 'refund-guard-domain'
+import { ERROR_CODE, HTTP_METHOD, MODEL_MODE, POLICY_PROSE, SANDBOX_MAX_RUNS, SANDBOX_TTL_HOURS, confirmExtraction, extractPolicy, readPolicyText, renderPolicyPdf } from 'refund-guard-domain'
 import { LIST_LIMIT, listDisputes } from './engine/project-dispute.ts'
 import { MemoryTenantDirectory, type PolicyRow, type SqlDatabase, type TenantDirectory, type TenantRow } from './engine/tenant-directory.ts'
 import { MemoryRunDirectory, type RunDirectory } from './engine/run-directory.ts'
@@ -110,19 +110,25 @@ export class Shop {
   private async insertSandbox(isEval: boolean, now: number): Promise<{ status: number; body: unknown }> {
     const pdf = renderPolicyPdf(POLICY_PROSE)
     const extracted = extractPolicy(readPolicyText(pdf))
-    if (extracted.status !== POLICY_STATUS.CONFIRMED) return fail(500, ERROR_CODE.POLICY, 'The policy could not be confirmed.')
+    const expected = extractPolicy(POLICY_PROSE)
+    const confirmed = confirmExtraction(expected, extracted)
+    if (!('policy' in confirmed)) {
+      const result = fail(500, ERROR_CODE.POLICY, 'The policy could not be confirmed.')
+      return isEval ? { ...result, body: { ...(result.body as Record<string, unknown>), policyExtraction: extracted } } : result
+    }
     const id = randomUUID()
     const expiresAt = now + SANDBOX_TTL_HOURS * 60 * 60 * 1000
     const row: TenantRow = { id, isEval, expiresAt, createdAt: now, updatedAt: now, runCount: 0 }
     const policy: PolicyRow = {
       pdf,
-      status: POLICY_STATUS.CONFIRMED,
-      policyJson: JSON.stringify(extracted.policy),
+      status: confirmed.status,
+      policyJson: JSON.stringify(confirmed.policy),
       reviewReason: null,
     }
     await this.tenants.insert(row, policy)
     await this.commerce.seedSandbox(id)
-    return { status: 201, body: { sandboxToken: signToken(id, expiresAt, this.signingKey), expiresAt } }
+    const body = { sandboxToken: signToken(id, expiresAt, this.signingKey), expiresAt }
+    return { status: 201, body: isEval ? { ...body, policyExtraction: extracted } : body }
   }
 
   private async admitVisitor(token: string | undefined): Promise<boolean> {
