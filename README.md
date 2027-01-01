@@ -298,7 +298,7 @@ The evaluation process has three parts.
 - The baseline is `apps/evals/baseline.json`. It stores the median for each score and the measured A/A fail lines. `apps/evals/baseline-cases.jsonl` stores one representative row per dispute.
 - A pull request deploys a copy of the API and sends the 32 disputes to that copy. The job gates regression scores against the measured A/A fail lines and fails when a passing regression case fails. Capability scores and flips stay visible but do not fail the job by themselves.
 
-The longer method is in [docs/evaluation.md](docs/evaluation.md) and [docs/agent-evaluation-playbook.md](docs/agent-evaluation-playbook.md).
+The longer method is in [docs/evaluation.md](docs/evaluation.md) and [docs/evaluation-playbook.md](docs/evaluation-playbook.md).
 
 The dispute file is here:
 

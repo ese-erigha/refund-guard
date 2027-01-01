@@ -10,7 +10,7 @@ This file is the live product spec. It says what the product does and why.
 - [user_walkthrough.md](user_walkthrough.md) follows one demo visit, including what the app does at each step.
 - [dev_walkthrough.md](dev_walkthrough.md) expands the case itself: what starts, where the model is used, and how a rule wins.
 - [orchestrator.md](orchestrator.md) explains the agent loop, and which part is Anthropic and which part is Cloudflare.
-- [agent-evaluation-playbook.md](agent-evaluation-playbook.md) is the evaluation order.
+- [evaluation-playbook.md](evaluation-playbook.md) explains the evaluation scores and workflow.
 
 ## 1. Summary
 
